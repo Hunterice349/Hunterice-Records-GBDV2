@@ -136,8 +136,9 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float expanderReleaseMs = parameters.getRawParameterValue ("expanderRelease")->load();
     const float expanderDetectorAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * expanderAttackMs * 0.001));
     const float expanderDetectorReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * expanderReleaseMs * 0.001));
-    const float expanderGainAttackCoeff = expanderDetectorAttackCoeff;
-    const float expanderGainReleaseCoeff = expanderDetectorReleaseCoeff;
+    // Detector timing follows the user controls; gain smoothing stays short to avoid zipper noise.
+    const float expanderGainAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.005));
+    const float expanderGainReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.080));
     const bool compEnabled = parameters.getRawParameterValue ("compressorEnabled")->load() > 0.5f;
     const float compThreshold = parameters.getRawParameterValue ("compressorThreshold")->load();
     const float compRatio = juce::jmax (1.0f, parameters.getRawParameterValue ("compressorRatio")->load());
