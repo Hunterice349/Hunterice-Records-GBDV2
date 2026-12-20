@@ -19,7 +19,7 @@ public:
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
-    int getNumPrograms() override { return 1; }
+        int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
     void setCurrentProgram (int) override {}
     const juce::String getProgramName (int) override { return {}; }
@@ -37,7 +37,7 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> polaritySmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> balanceLeftSmoother, balanceRightSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compressorMakeupSmoother;
-    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> limiterMixSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> limiterMixSmoother, limiterCeilingSmoother;
     std::vector<float> limiterDelayLeft, limiterDelayRight;
     int limiterLookaheadSamples = 1, limiterDelayPosition = 0, limiterHoldSamples = 0;
     float limiterEnvelope = 0.0f;
