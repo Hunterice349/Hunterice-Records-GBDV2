@@ -44,6 +44,7 @@ private:
     double processingSampleRate = 44100.0;
     float gateEnvelope = 0.0f, gateGain = 1.0f;
     bool gateIsOpen = true;
+    float expanderEnvelope = 0.0f, expanderGain = 1.0f;
     float compressorEnvelope = 0.0f, compressorGain = 1.0f;
     std::atomic<int> lastEditorWidth { 760 }, lastEditorHeight { 460 };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HuntericeGPProcessor)
