@@ -23,10 +23,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
 
 void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
 {
-    // A short ramp is long enough to suppress zipper/click artifacts while
-    // remaining responsive to automation. Reset also handles sample-rate changes.
     gainSmoother.reset (sampleRate, 0.02);
-
     const auto inputDb = parameters.getRawParameterValue ("inputGain")->load();
     const auto outputDb = parameters.getRawParameterValue ("outputGain")->load();
     gainSmoother.setCurrentAndTargetValue (
@@ -49,19 +46,13 @@ bool HuntericeGPProcessor::isBusesLayoutSupported (const BusesLayout& layouts) c
 void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
-
     const auto inputDb = parameters.getRawParameterValue ("inputGain")->load();
     const auto outputDb = parameters.getRawParameterValue ("outputGain")->load();
-    const auto targetGain = juce::Decibels::decibelsToGain (inputDb + outputDb);
-    gainSmoother.setTargetValue (targetGain);
+    gainSmoother.setTargetValue (juce::Decibels::decibelsToGain (inputDb + outputDb));
 
-    const auto inputChannels = getTotalNumInputChannels();
-    const auto outputChannels = getTotalNumOutputChannels();
-    const auto channelsToProcess = juce::jmin (inputChannels, outputChannels);
+    const auto channelsToProcess = juce::jmin (getTotalNumInputChannels(), getTotalNumOutputChannels());
     const auto numSamples = buffer.getNumSamples();
 
-    // Advance the smoother once per sample, then apply the same gain to every
-    // channel so stereo image and channel phase alignment are preserved.
     for (int sample = 0; sample < numSamples; ++sample)
     {
         const auto gain = gainSmoother.getNextValue();
@@ -69,8 +60,20 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             buffer.getWritePointer (channel)[sample] *= gain;
     }
 
-    for (int channel = inputChannels; channel < outputChannels; ++channel)
+    for (int channel = getTotalNumInputChannels(); channel < getTotalNumOutputChannels(); ++channel)
         buffer.clear (channel, 0, numSamples);
+}
+
+void HuntericeGPProcessor::setLastEditorSize (int width, int height) noexcept
+{
+    lastEditorWidth.store (juce::jlimit (660, 1520, width), std::memory_order_relaxed);
+    lastEditorHeight.store (juce::jlimit (400, 920, height), std::memory_order_relaxed);
+}
+
+juce::Point<int> HuntericeGPProcessor::getLastEditorSize() const noexcept
+{
+    return { lastEditorWidth.load (std::memory_order_relaxed),
+             lastEditorHeight.load (std::memory_order_relaxed) };
 }
 
 juce::AudioProcessorEditor* HuntericeGPProcessor::createEditor()
@@ -81,14 +84,32 @@ juce::AudioProcessorEditor* HuntericeGPProcessor::createEditor()
 void HuntericeGPProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     if (auto state = parameters.copyState(); auto xml = state.createXml())
+    {
+        auto* editorSettings = xml->createNewChildElement ("EDITOR_SETTINGS");
+        const auto editorSize = getLastEditorSize();
+        editorSettings->setAttribute ("width", editorSize.x);
+        editorSettings->setAttribute ("height", editorSize.y);
         copyXmlToBinary (*xml, destData);
+    }
 }
 
 void HuntericeGPProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
-        if (xml->hasTagName (parameters.state.getType()))
-            parameters.replaceState (juce::ValueTree::fromXml (*xml));
+    {
+        if (! xml->hasTagName (parameters.state.getType()))
+            return;
+
+        if (auto* editorSettings = xml->getChildByName ("EDITOR_SETTINGS"))
+        {
+            const auto width = editorSettings->getIntAttribute ("width", 760);
+            const auto height = editorSettings->getIntAttribute ("height", 460);
+            setLastEditorSize (width, height);
+            xml->removeChildElement (editorSettings, true);
+        }
+
+        parameters.replaceState (juce::ValueTree::fromXml (*xml));
+    }
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

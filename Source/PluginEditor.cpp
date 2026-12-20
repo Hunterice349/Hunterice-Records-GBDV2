@@ -3,17 +3,23 @@
 HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     : AudioProcessorEditor (&p), processor (p)
 {
-    setSize (760, 460);
+    const auto savedSize = processor.getLastEditorSize();
+    setResizable (true, true);
+    setResizeLimits (660, 400, 1520, 920);
+    if (auto* constrainer = getConstrainer())
+        constrainer->setFixedAspectRatio (760.0 / 460.0);
+    setSize (savedSize.x, savedSize.y);
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
-    titleLabel.setFont (juce::Font (juce::FontOptions (25.0f, juce::Font::bold)));
     titleLabel.setColour (juce::Label::textColourId, juce::Colour (0xfff0f0f0));
     addAndMakeVisible (titleLabel);
 
     auto setupSlider = [this] (juce::Slider& slider, juce::Label& label, const juce::String& text)
     {
         slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+        slider.setRotaryParameters (juce::MathConstants<float>::pi * 1.2f,
+                                    juce::MathConstants<float>::pi * 2.8f, true);
         slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 82, 22);
         slider.setColour (juce::Slider::rotarySliderFillColourId, juce::Colour (0xffd49b48));
         slider.setColour (juce::Slider::thumbColourId, juce::Colour (0xfff3c878));
@@ -26,38 +32,53 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
         addAndMakeVisible (label);
     };
 
-    setupSlider (inputSlider, inputLabel, "INPUT GAIN");
-    setupSlider (outputSlider, outputLabel, "OUTPUT GAIN");
+    setupSlider (inputSlider, inputLabel, "INPUT TRIM");
+    setupSlider (outputSlider, outputLabel, "MASTER");
     inputAttachment = std::make_unique<SliderAttachment> (processor.parameters, "inputGain", inputSlider);
     outputAttachment = std::make_unique<SliderAttachment> (processor.parameters, "outputGain", outputSlider);
 }
 
 void HuntericeGPEditor::paint (juce::Graphics& g)
 {
+    const auto scale = static_cast<float> (getWidth()) / 760.0f;
     g.fillAll (juce::Colour (0xff111315));
-    auto panel = getLocalBounds().reduced (18);
+    auto panel = getLocalBounds().reduced (juce::roundToInt (18.0f * scale));
     g.setColour (juce::Colour (0xff25292d));
-    g.fillRoundedRectangle (panel.toFloat(), 14.0f);
+    g.fillRoundedRectangle (panel.toFloat(), 14.0f * scale);
     g.setColour (juce::Colour (0xff9a7138));
-    g.drawRoundedRectangle (panel.toFloat(), 14.0f, 1.5f);
+    g.drawRoundedRectangle (panel.toFloat(), 14.0f * scale, 1.5f * scale);
     g.setColour (juce::Colour (0xffd49b48));
-    g.fillRoundedRectangle (panel.removeFromTop (5).toFloat(), 2.0f);
+    g.fillRoundedRectangle (juce::Rectangle<float> (static_cast<float> (panel.getX()),
+                                                    static_cast<float> (panel.getY()),
+                                                    static_cast<float> (panel.getWidth()),
+                                                    5.0f * scale), 2.0f * scale);
     g.setColour (juce::Colour (0xff8e969d));
-    g.setFont (12.0f);
-    g.drawFittedText ("UNIVERSAL AUDIO MULTI-PROCESSOR  |  FOUNDATION BUILD", 30, getHeight() - 42,
-                      getWidth() - 60, 20, juce::Justification::centred, 1);
+    g.setFont (12.0f * scale);
+    g.drawFittedText ("UNIVERSAL AUDIO MULTI-PROCESSOR  |  STAGE 2 FOUNDATION",
+                      30 * static_cast<int> (scale), getHeight() - juce::roundToInt (42.0f * scale),
+                      getWidth() - juce::roundToInt (60.0f * scale),
+                      juce::roundToInt (20.0f * scale), juce::Justification::centred, 1);
 }
 
 void HuntericeGPEditor::resized()
 {
-    auto area = getLocalBounds().reduced (34);
-    titleLabel.setBounds (area.removeFromTop (76));
-    auto controls = area.removeFromTop (260);
-    const int knobWidth = 180;
-    const int gap = 70;
-    const int startX = (getWidth() - (knobWidth * 2 + gap)) / 2;
-    inputSlider.setBounds (startX, controls.getY() + 12, knobWidth, 190);
-    outputSlider.setBounds (startX + knobWidth + gap, controls.getY() + 12, knobWidth, 190);
-    inputLabel.setBounds (inputSlider.getX(), inputSlider.getBottom() - 2, knobWidth, 28);
-    outputLabel.setBounds (outputSlider.getX(), outputSlider.getBottom() - 2, knobWidth, 28);
+    const auto scale = static_cast<float> (getWidth()) / 760.0f;
+    const auto scaled = [scale] (int value) { return juce::roundToInt (value * scale); };
+
+    titleLabel.setFont (juce::Font (juce::FontOptions (scaled (25) * 1.0f, juce::Font::bold)));
+    titleLabel.setBounds (scaled (34), scaled (34), scaled (692), scaled (76));
+
+    constexpr int knobWidth = 180;
+    constexpr int gap = 70;
+    const int startX = (760 - (knobWidth * 2 + gap)) / 2;
+    const int knobY = 122;
+    inputSlider.setBounds (scaled (startX), scaled (knobY), scaled (knobWidth), scaled (190));
+    outputSlider.setBounds (scaled (startX + knobWidth + gap), scaled (knobY),
+                            scaled (knobWidth), scaled (190));
+    inputLabel.setBounds (inputSlider.getX(), inputSlider.getBottom() - scaled (2),
+                          inputSlider.getWidth(), scaled (28));
+    outputLabel.setBounds (outputSlider.getX(), outputSlider.getBottom() - scaled (2),
+                           outputSlider.getWidth(), scaled (28));
+
+    processor.setLastEditorSize (getWidth(), getHeight());
 }

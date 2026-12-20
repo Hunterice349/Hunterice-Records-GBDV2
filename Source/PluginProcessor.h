@@ -1,6 +1,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include <atomic>
 
 class HuntericeGPProcessor final : public juce::AudioProcessor
 {
@@ -31,6 +32,9 @@ public:
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
 
+    void setLastEditorSize (int width, int height) noexcept;
+    juce::Point<int> getLastEditorSize() const noexcept;
+
     juce::AudioProcessorValueTreeState parameters;
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
@@ -38,6 +42,8 @@ private:
     // One shared linear gain ramp keeps both channels sample-aligned and avoids
     // clicks when either gain parameter is automated or changed from the UI.
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> gainSmoother;
+    std::atomic<int> lastEditorWidth { 760 };
+    std::atomic<int> lastEditorHeight { 460 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HuntericeGPProcessor)
 };
