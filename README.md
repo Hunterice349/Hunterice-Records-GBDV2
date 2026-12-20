@@ -1,6 +1,6 @@
-# HUNTERICE GP
+# Hunterice Records - GBDV 2
 
-A Windows-first VST3 guitar multi-effects processor inspired by compact hardware units such as the Valeton GP-5, with an original Hunterice Records identity and interface.
+A compact, Windows-first VST3 universal audio multi-processor for guitar, bass, vocals, synthesizers and other audio sources. The product identity and interface are original to Hunterice Records.
 
 ## Stage 1 — Foundation
 
@@ -12,11 +12,11 @@ A Windows-first VST3 guitar multi-effects processor inspired by compact hardware
 - Input and output gain controls.
 - Real-time safe basic audio processing (no allocations or blocking calls in the audio callback).
 
-## Planned signal architecture
+## Planned architecture
 
-Input → Gate → Stomp effects → Amplifier → Cabinet / IR → Modulation → Delay → Reverb → Output.
+The plugin is being designed around a modular, reorderable effect chain and a shared effect library. Presets will store compact parameter and chain data rather than audio recordings. Effects will be implemented and validated in stages after the plugin foundation is built and tested in a DAW.
 
-The signal chain will be modular and reorderable. Effects will be added in later stages after the plugin foundation is built and validated.
+The long-term control layout includes PRESET, LIBRARY, CHAIN SELECT, MASTER, six SMART KNOBS, a POSITION slider, two footswitches and a chain/library screen.
 
 ## Build
 
@@ -24,7 +24,7 @@ Use CMake 3.22+ and a supported Visual Studio C++ toolchain:
 
 ```powershell
 cmake -S . -B build -A x64
-cmake --build build --config Release --target HUNTERICE_GP_VST3
+cmake --build build --config Release --target HUNTERICE_GBDV_2_VST3
 ```
 
 JUCE is fetched at configure time from its pinned upstream tag.

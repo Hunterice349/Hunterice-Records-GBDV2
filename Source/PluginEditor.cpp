@@ -5,9 +5,9 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     setSize (760, 460);
 
-    titleLabel.setText ("HUNTERICE GP", juce::dontSendNotification);
+    titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
-    titleLabel.setFont (juce::Font (juce::FontOptions (28.0f, juce::Font::bold)));
+    titleLabel.setFont (juce::Font (juce::FontOptions (25.0f, juce::Font::bold)));
     titleLabel.setColour (juce::Label::textColourId, juce::Colour (0xfff0f0f0));
     addAndMakeVisible (titleLabel);
 
@@ -44,7 +44,7 @@ void HuntericeGPEditor::paint (juce::Graphics& g)
     g.fillRoundedRectangle (panel.removeFromTop (5).toFloat(), 2.0f);
     g.setColour (juce::Colour (0xff8e969d));
     g.setFont (12.0f);
-    g.drawFittedText ("GUITAR MULTI-EFFECTS PROCESSOR  |  STAGE 1", 30, getHeight() - 42,
+    g.drawFittedText ("UNIVERSAL AUDIO MULTI-PROCESSOR  |  FOUNDATION BUILD", 30, getHeight() - 42,
                       getWidth() - 60, 20, juce::Justification::centred, 1);
 }
 
