@@ -16,7 +16,7 @@ The control layout is fixed as follows:
 - Main screen: library browsing, chain cards, selected effect, parameter names/values, preset name and bypass state.
 
 ## Signal and processing model
-Input trim → linked gate → linked downward expander → linked compressor → output/master gain → 5 ms lookahead sample-peak limiter → stereo balance. The limiter reports fixed latency even while bypassed to avoid host latency jumps. The limiter reports its fixed latency to the host, including while bypassed, to avoid latency changes during automation.
+Input trim → polarity inversion → linked gate → linked downward expander → linked compressor → output/master gain → 5 ms lookahead sample-peak limiter → stereo balance. The limiter reports fixed latency even while bypassed to avoid host latency jumps. The limiter reports its fixed latency to the host, including while bypassed, to avoid latency changes during automation.
 The chain is modular and reorderable. A bounded maximum number of slots and a CPU/resource guard prevent unbounded memory or processing cost. The UI must never imply an effect was inserted if insertion failed. Reordering changes both the visual order and the actual DSP order atomically at a safe processing boundary.
 
 ## Initial effect catalogue
