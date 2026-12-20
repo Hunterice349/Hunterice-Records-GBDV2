@@ -89,7 +89,8 @@ int main()
     near (flangerFeedbackSample (1.0f, 0.5f, -0.5f), 0.75f, 1.0e-6f, "flanger negative feedback");
     near (flangerFeedbackSample (1.0f, 100.0f, 1.0f), 64.0f, 1.0e-6f, "flanger feedback safety clamp");
     float allpassX = 0.0f, allpassY = 0.0f;
-    near (phaserAllpassSample (1.0f, 0.0f, allpassX, allpassY), 1.0f, 1.0e-6f, "phaser zero coefficient impulse");
+    near (phaserAllpassSample (1.0f, 0.0f, allpassX, allpassY), 0.0f, 1.0e-6f, "phaser zero coefficient first sample");
+    near (phaserAllpassSample (0.0f, 0.0f, allpassX, allpassY), 1.0f, 1.0e-6f, "phaser zero coefficient one-sample delay");
     near (phaserAllpassSample (0.0f, 0.0f, allpassX, allpassY), 0.0f, 1.0e-6f, "phaser zero coefficient tail");
     allpassX = allpassY = 0.0f;
     check (std::isfinite (phaserAllpassSample (1.0f, 0.98f, allpassX, allpassY)), "phaser positive coefficient finite");
