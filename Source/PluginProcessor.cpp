@@ -311,6 +311,11 @@ void HuntericeGPProcessor::getStateInformation (juce::MemoryBlock& destData)
 }
 void HuntericeGPProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
+    // Hosts may restore an empty or invalid chunk after a failed/aborted state load.
+    // Reject it before asking JUCE to parse the binary XML payload.
+    if (data == nullptr || sizeInBytes <= 0)
+        return;
+
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
     {
         if (! xml->hasTagName (parameters.state.getType())) return;
