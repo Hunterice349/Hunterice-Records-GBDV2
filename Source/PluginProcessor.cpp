@@ -265,8 +265,10 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
 
 void HuntericeGPProcessor::setLastEditorSize (int width, int height) noexcept
 {
-    lastEditorWidth.store (juce::jlimit (660, 1520, width), std::memory_order_relaxed);
-    lastEditorHeight.store (juce::jlimit (500, 1120, height), std::memory_order_relaxed);
+    const int safeWidth = juce::jlimit (660, 1520, width);
+    const int aspectHeight = juce::roundToInt (safeWidth * 560.0 / 760.0);
+    lastEditorWidth.store (safeWidth, std::memory_order_relaxed);
+    lastEditorHeight.store (juce::jlimit (aspectHeight, 1120, height), std::memory_order_relaxed);
 }
 juce::Point<int> HuntericeGPProcessor::getLastEditorSize() const noexcept
 {
@@ -292,7 +294,7 @@ void HuntericeGPProcessor::setStateInformation (const void* data, int sizeInByte
         if (! xml->hasTagName (parameters.state.getType())) return;
         if (auto* settings = xml->getChildByName ("EDITOR_SETTINGS"))
         {
-            setLastEditorSize (settings->getIntAttribute ("width", 760), settings->getIntAttribute ("height", 460));
+            setLastEditorSize (settings->getIntAttribute ("width", 760), settings->getIntAttribute ("height", 560));
             xml->removeChildElement (settings, true);
         }
         parameters.replaceState (juce::ValueTree::fromXml (*xml));
