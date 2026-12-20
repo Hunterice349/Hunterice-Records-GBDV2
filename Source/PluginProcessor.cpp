@@ -25,6 +25,22 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("gateThreshold", "Gate Threshold",
         juce::NormalisableRange<float> (-80.0f, 0.0f, 0.1f), -60.0f,
         juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("expanderEnabled", "Expander", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("expanderThreshold", "Expander Threshold",
+        juce::NormalisableRange<float> (-80.0f, 0.0f, 0.1f), -45.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("expanderRatio", "Expander Ratio",
+        juce::NormalisableRange<float> (1.0f, 10.0f, 0.1f), 2.0f,
+        juce::AudioParameterFloatAttributes().withLabel (":1")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("expanderRange", "Expander Range",
+        juce::NormalisableRange<float> (0.0f, 48.0f, 0.1f), 24.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("expanderAttack", "Expander Attack",
+        juce::NormalisableRange<float> (0.1f, 100.0f, 0.1f), 5.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("ms")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("expanderRelease", "Expander Release",
+        juce::NormalisableRange<float> (10.0f, 1000.0f, 1.0f), 120.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("ms")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("compressorEnabled", "Compressor", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("compressorThreshold", "Compressor Threshold",
         juce::NormalisableRange<float> (-60.0f, 0.0f, 0.1f), -18.0f,
@@ -81,6 +97,7 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
         parameters.getRawParameterValue ("compressorEnabled")->load() > 0.5f
             ? parameters.getRawParameterValue ("compressorMakeup")->load() : 0.0f));
     gateEnvelope = 0.0f; gateGain = 1.0f; gateIsOpen = true;
+    expanderEnvelope = 0.0f; expanderGain = 1.0f;
     compressorEnvelope = 0.0f; compressorGain = 1.0f;
 }
 
@@ -109,6 +126,12 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float gateAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.002));
     const float gateReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.080));
 
+    const bool expanderEnabled = parameters.getRawParameterValue ("expanderEnabled")->load() > 0.5f;
+    const float expanderThreshold = parameters.getRawParameterValue ("expanderThreshold")->load();
+    const float expanderRatio = juce::jmax (1.0f, parameters.getRawParameterValue ("expanderRatio")->load());
+    const float expanderRange = parameters.getRawParameterValue ("expanderRange")->load();
+    const float expanderAttackMs = parameters.getRawParameterValue ("expanderAttack")->load();
+    const float expanderReleaseMs = parameters.getRawParameterValue ("expanderRelease")->load();
     const bool compEnabled = parameters.getRawParameterValue ("compressorEnabled")->load() > 0.5f;
     const float compThreshold = parameters.getRawParameterValue ("compressorThreshold")->load();
     const float compRatio = juce::jmax (1.0f, parameters.getRawParameterValue ("compressorRatio")->load());
@@ -154,6 +177,28 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         gateGain += gateGainCoeff * (gateTarget - gateGain);
         for (int ch = 0; ch < channels; ++ch)
             data[ch][i] *= gateGain;
+
+        float expanderDetector = 0.0f;
+        for (int ch = 0; ch < channels; ++ch)
+            expanderDetector = juce::jmax (expanderDetector, std::abs (data[ch][i]));
+        const float expanderDetectorCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate
+            * (expanderDetector > expanderEnvelope ? expanderAttackMs : expanderReleaseMs) * 0.001));
+        expanderEnvelope += expanderDetectorCoeff * (expanderDetector - expanderEnvelope);
+        float targetExpanderGain = 1.0f;
+        if (expanderEnabled && expanderEnvelope > 1.0e-9f)
+        {
+            const float levelDb = juce::Decibels::gainToDecibels (expanderEnvelope, -180.0f);
+            if (levelDb < expanderThreshold)
+                targetExpanderGain = juce::Decibels::decibelsToGain (
+                    juce::jmax (-expanderRange, (levelDb - expanderThreshold) * (expanderRatio - 1.0f)));
+        }
+        else if (expanderEnabled)
+            targetExpanderGain = juce::Decibels::decibelsToGain (-expanderRange);
+        const float expanderGainTime = targetExpanderGain < expanderGain ? expanderAttackMs : expanderReleaseMs;
+        const float expanderGainCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * expanderGainTime * 0.001));
+        expanderGain += expanderGainCoeff * (targetExpanderGain - expanderGain);
+        for (int ch = 0; ch < channels; ++ch)
+            data[ch][i] *= expanderGain;
 
         float compDetector = 0.0f;
         for (int ch = 0; ch < channels; ++ch)
