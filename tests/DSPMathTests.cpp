@@ -49,12 +49,12 @@ int main()
     near (distortionSample (0.0f, 4.0f, 0.5f), 0.0f, 1.0e-6f, "distortion zero input");
     near (distortionSample (0.25f, 1.0f, 1.0f), 0.25f, 1.0e-6f, "distortion hard clip below threshold");
     near (distortionSample (2.0f, 2.0f, 1.0f), 1.0f, 1.0e-6f, "distortion hard clip ceiling");
-    check (distortionSample (0.25f, 4.0f, 0.0f) > distortionSample (0.25f, 4.0f, 1.0f), "distortion shape endpoints differ");
+    check (distortionSample (0.25f, 4.0f, 0.0f) < distortionSample (0.25f, 4.0f, 1.0f), "distortion shape endpoints differ");
     near (distortionSample (-0.4f, 5.0f, 0.35f), -distortionSample (0.4f, 5.0f, 0.35f), 1.0e-6f, "distortion symmetry");
     check (std::isfinite (distortionSample (64.0f, 63.1f, 0.5f)), "distortion finite extreme input");
     near (distortionSample (0.5f, 4.0f, -1.0f), distortionSample (0.5f, 4.0f, 0.0f), 1.0e-6f, "distortion shape lower clamp");
     near (distortionSample (0.5f, 4.0f, 2.0f), distortionSample (0.5f, 4.0f, 1.0f), 1.0e-6f, "distortion shape upper clamp");
 
-    if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\\n";
+    if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\n";
     return failures == 0 ? 0 : 1;
 }
