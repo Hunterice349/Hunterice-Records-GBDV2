@@ -128,11 +128,11 @@ void HuntericeGPEditor::resized()
     inputSlider.setBounds (s (startX), s (104), s (knobWidth), s (165));
     outputSlider.setBounds (s (startX + knobWidth + gap), s (104), s (knobWidth), s (165));
     balanceSlider.setBounds (s (startX + (knobWidth + gap) * 2), s (104), s (knobWidth), s (165));
-    polarityButton.setBounds (s (22), s (274), s (174), s (30));
-    gateButton.setBounds (s (204), s (274), s (160), s (30));
-    expanderButton.setBounds (s (372), s (274), s (180), s (30));
-    compButton.setBounds (s (560), s (274), s (178), s (30));
-    limiterButton.setBounds (s (560), s (274), s (178), s (30));
+    polarityButton.setBounds (s (18), s (274), s (140), s (30));
+    gateButton.setBounds (s (166), s (274), s (130), s (30));
+    expanderButton.setBounds (s (304), s (274), s (140), s (30));
+    compButton.setBounds (s (452), s (274), s (140), s (30));
+    limiterButton.setBounds (s (600), s (274), s (140), s (30));
 
     gateLabel.setBounds (s (24), s (307), s (135), s (18));
     gateThresholdSlider.setBounds (s (160), s (304), s (575), s (30));
