@@ -80,6 +80,22 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("overdriveLevel", "Overdrive Level",
         juce::NormalisableRange<float> (-24.0f, 12.0f, 0.1f), 0.0f,
         juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("distortionEnabled", "Distortion", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("distortionDrive", "Distortion Drive",
+        juce::NormalisableRange<float> (0.0f, 36.0f, 0.1f), 12.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("distortionShape", "Distortion Shape",
+        juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 50.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("distortionTone", "Distortion Tone",
+        juce::NormalisableRange<float> (500.0f, 16000.0f, 1.0f, 0.35f), 7000.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("distortionMix", "Distortion Mix",
+        juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("distortionLevel", "Distortion Level",
+        juce::NormalisableRange<float> (-24.0f, 12.0f, 0.1f), 0.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("dB")));
     return layout;
 }
 
@@ -102,6 +118,11 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     overdriveToneSmoother.reset (processingSampleRate, 0.02);
     overdriveMixSmoother.reset (processingSampleRate, 0.005);
     overdriveLevelSmoother.reset (processingSampleRate, 0.02);
+    distortionDriveSmoother.reset (processingSampleRate, 0.02);
+    distortionShapeSmoother.reset (processingSampleRate, 0.02);
+    distortionToneSmoother.reset (processingSampleRate, 0.02);
+    distortionMixSmoother.reset (processingSampleRate, 0.005);
+    distortionLevelSmoother.reset (processingSampleRate, 0.02);
     limiterLookaheadSamples = juce::jmax (1, juce::roundToInt (processingSampleRate * 0.005));
     limiterDelayLeft.assign (static_cast<size_t> (limiterLookaheadSamples), 0.0f);
     limiterDelayRight.assign (static_cast<size_t> (limiterLookaheadSamples), 0.0f);
@@ -117,6 +138,14 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
         ? parameters.getRawParameterValue ("overdriveMix")->load() * 0.01f : 0.0f);
     overdriveLevelSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("overdriveLevel")->load()));
     overdriveToneState = { 0.0f, 0.0f };
+    distortionDriveSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("distortionDrive")->load()));
+    distortionShapeSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("distortionShape")->load() * 0.01f);
+    distortionToneSmoother.setCurrentAndTargetValue (std::exp (-juce::MathConstants<float>::twoPi
+        * parameters.getRawParameterValue ("distortionTone")->load() / static_cast<float> (processingSampleRate)));
+    distortionMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("distortionEnabled")->load() > 0.5f
+        ? parameters.getRawParameterValue ("distortionMix")->load() * 0.01f : 0.0f);
+    distortionLevelSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("distortionLevel")->load()));
+    distortionToneState = { 0.0f, 0.0f };
     setLatencySamples (limiterLookaheadSamples);
     inputGainSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("inputGain")->load()));
     outputGainSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("outputGain")->load()));
@@ -196,6 +225,18 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         * overdriveToneHz / static_cast<float> (processingSampleRate)));
     overdriveMixSmoother.setTargetValue (overdriveMix);
     overdriveLevelSmoother.setTargetValue (juce::Decibels::decibelsToGain (overdriveLevelDb));
+    const bool distortionEnabled = parameters.getRawParameterValue ("distortionEnabled")->load() > 0.5f;
+    const float distortionDriveDb = parameters.getRawParameterValue ("distortionDrive")->load();
+    const float distortionShape = parameters.getRawParameterValue ("distortionShape")->load() * 0.01f;
+    const float distortionToneHz = parameters.getRawParameterValue ("distortionTone")->load();
+    const float distortionMix = distortionEnabled ? parameters.getRawParameterValue ("distortionMix")->load() * 0.01f : 0.0f;
+    const float distortionLevelDb = parameters.getRawParameterValue ("distortionLevel")->load();
+    distortionDriveSmoother.setTargetValue (juce::Decibels::decibelsToGain (distortionDriveDb));
+    distortionShapeSmoother.setTargetValue (distortionShape);
+    distortionToneSmoother.setTargetValue (std::exp (-juce::MathConstants<float>::twoPi
+        * distortionToneHz / static_cast<float> (processingSampleRate)));
+    distortionMixSmoother.setTargetValue (distortionMix);
+    distortionLevelSmoother.setTargetValue (juce::Decibels::decibelsToGain (distortionLevelDb));
     const float compAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * compAttackMs * 0.001));
     const float compReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * compReleaseMs * 0.001));
 
@@ -204,7 +245,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     float* data[2] = { nullptr, nullptr };
     for (int ch = 0; ch < channels; ++ch) data[ch] = buffer.getWritePointer (ch);
 
-    // Input trim -> polarity -> gate -> expander -> compressor -> overdrive -> master -> limiter -> balance.
+    // Input trim -> polarity -> gate -> expander -> compressor -> overdrive -> distortion -> master -> limiter -> balance.
     for (int i = 0; i < samples; ++i)
     {
         const float input = inputGainSmoother.getNextValue();
@@ -298,6 +339,23 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
                 * (saturated - overdriveToneState[static_cast<size_t> (ch)]);
             const float wet = overdriveToneState[static_cast<size_t> (ch)] * odLevel;
             const float output = dry + odMix * (wet - dry);
+            data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
+        }
+
+        // Distortion uses a distinct soft-to-hard transfer blend from Overdrive.
+        const float distortionDrive = distortionDriveSmoother.getNextValue();
+        const float distortionShapeValue = distortionShapeSmoother.getNextValue();
+        const float distortionToneCoeff = distortionToneSmoother.getNextValue();
+        const float distortionMixValue = distortionMixSmoother.getNextValue();
+        const float distortionLevel = distortionLevelSmoother.getNextValue();
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            const float dry = data[ch][i];
+            const float shaped = gbdv::dsp::distortionSample (dry, distortionDrive, distortionShapeValue);
+            distortionToneState[static_cast<size_t> (ch)] += distortionToneCoeff
+                * (shaped - distortionToneState[static_cast<size_t> (ch)]);
+            const float wet = distortionToneState[static_cast<size_t> (ch)] * distortionLevel;
+            const float output = dry + distortionMixValue * (wet - dry);
             data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
         }
 

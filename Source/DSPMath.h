@@ -47,4 +47,20 @@ inline float overdriveSample (float input, float driveGain) noexcept
     const float normaliser = std::max (1.0e-6f, std::tanh (safeDrive));
     return std::tanh (std::clamp (input, -64.0f, 64.0f) * safeDrive) / normaliser;
 }
+
+// Distortion blends a normalised soft clip with a harder, flat-topped clip.
+// shape: 0 = smooth saturation, 1 = hard clipping.
+inline float distortionSample (float input, float driveGain, float shape) noexcept
+{
+    if (! std::isfinite (input) || ! std::isfinite (driveGain) || ! std::isfinite (shape))
+        return 0.0f;
+    const float drive = std::clamp (driveGain, 1.0f, 64.0f);
+    const float x = std::clamp (input, -64.0f, 64.0f) * drive;
+    const float softNormaliser = std::max (1.0e-6f, std::tanh (drive));
+    const float soft = std::tanh (x) / softNormaliser;
+    const float hard = std::clamp (x, -1.0f, 1.0f);
+    const float blend = std::clamp (shape, 0.0f, 1.0f);
+    return soft + blend * (hard - soft);
+}
+
 }

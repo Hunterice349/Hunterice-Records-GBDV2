@@ -41,7 +41,10 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> limiterMixSmoother, limiterCeilingSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> overdriveDriveSmoother, overdriveToneSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> overdriveMixSmoother, overdriveLevelSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> distortionDriveSmoother, distortionShapeSmoother, distortionToneSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> distortionMixSmoother, distortionLevelSmoother;
     std::array<float, 2> overdriveToneState { 0.0f, 0.0f };
+    std::array<float, 2> distortionToneState { 0.0f, 0.0f };
     std::vector<float> limiterDelayLeft, limiterDelayRight;
     int limiterLookaheadSamples = 1, limiterDelayPosition = 0, limiterHoldSamples = 0;
     float limiterEnvelope = 0.0f;

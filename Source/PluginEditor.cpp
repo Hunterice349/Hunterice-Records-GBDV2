@@ -5,10 +5,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 538, 1520, 1240);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 620.0);
+    setResizeLimits (660, 625, 1520, 1360);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 720.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 620.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 720.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -87,6 +87,16 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     overdriveToneAttachment = std::make_unique<SliderAttachment> (processor.parameters, "overdriveTone", overdriveToneSlider);
     overdriveMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "overdriveMix", overdriveMixSlider);
     overdriveLevelAttachment = std::make_unique<SliderAttachment> (processor.parameters, "overdriveLevel", overdriveLevelSlider);
+    setupLinear (distortionDriveSlider, distortionDriveLabel, "DIST DRIVE", " dB", 0.0, 36.0, 0.1);
+    setupLinear (distortionShapeSlider, distortionShapeLabel, "DIST SHAPE", " %", 0.0, 100.0, 0.1);
+    setupLinear (distortionToneSlider, distortionToneLabel, "DIST TONE", " Hz", 500.0, 16000.0, 1.0);
+    setupLinear (distortionMixSlider, distortionMixLabel, "DIST MIX", " %", 0.0, 100.0, 0.1);
+    setupLinear (distortionLevelSlider, distortionLevelLabel, "DIST LEVEL", " dB", -24.0, 12.0, 0.1);
+    distortionDriveAttachment = std::make_unique<SliderAttachment> (processor.parameters, "distortionDrive", distortionDriveSlider);
+    distortionShapeAttachment = std::make_unique<SliderAttachment> (processor.parameters, "distortionShape", distortionShapeSlider);
+    distortionToneAttachment = std::make_unique<SliderAttachment> (processor.parameters, "distortionTone", distortionToneSlider);
+    distortionMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "distortionMix", distortionMixSlider);
+    distortionLevelAttachment = std::make_unique<SliderAttachment> (processor.parameters, "distortionLevel", distortionLevelSlider);
 
     auto setupButton = [this] (juce::ToggleButton& button, const juce::String& text)
     {
@@ -102,12 +112,14 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (compButton, "COMPRESSOR ENABLE");
     setupButton (limiterButton, "LIMITER ENABLE");
     setupButton (overdriveButton, "OVERDRIVE ENABLE");
+    setupButton (distortionButton, "DISTORTION ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
     gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
     expanderAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "expanderEnabled", expanderButton);
     compAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "compressorEnabled", compButton);
     limiterAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "limiterEnabled", limiterButton);
     overdriveAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "overdriveEnabled", overdriveButton);
+    distortionAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "distortionEnabled", distortionButton);
 }
 
 void HuntericeGPEditor::paint (juce::Graphics& g)
@@ -145,6 +157,7 @@ void HuntericeGPEditor::resized()
     compButton.setBounds (s (452), s (274), s (140), s (30));
     limiterButton.setBounds (s (600), s (274), s (140), s (30));
     overdriveButton.setBounds (s (18), s (510), s (180), s (30));
+    distortionButton.setBounds (s (18), s (648), s (180), s (30));
 
     gateLabel.setBounds (s (24), s (307), s (135), s (18));
     gateThresholdSlider.setBounds (s (160), s (304), s (575), s (30));
@@ -176,6 +189,14 @@ void HuntericeGPEditor::resized()
         const int x = 210 + i * 136;
         odLabels[i]->setBounds (s (x), s (512), s (128), s (17));
         odSliders[i]->setBounds (s (x), s (530), s (128), s (40));
+    }
+    juce::Slider* distSliders[] = { &distortionDriveSlider, &distortionShapeSlider, &distortionToneSlider, &distortionMixSlider, &distortionLevelSlider };
+    juce::Label* distLabels[] = { &distortionDriveLabel, &distortionShapeLabel, &distortionToneLabel, &distortionMixLabel, &distortionLevelLabel };
+    for (int i = 0; i < 5; ++i)
+    {
+        const int x = 18 + i * 146;
+        distLabels[i]->setBounds (s (x), s (578), s (138), s (17));
+        distSliders[i]->setBounds (s (x), s (596), s (138), s (40));
     }
     processor.setLastEditorSize (getWidth(), getHeight());
 }
