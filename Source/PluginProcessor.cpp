@@ -71,9 +71,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
 
 void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
 {
-    // Keep host-provided rates finite and within a practical range before sizing DSP buffers.
-    const double safeSampleRate = std::isfinite (sampleRate) ? sampleRate : 44100.0;
-    processingSampleRate = juce::jlimit (8000.0, 384000.0, safeSampleRate);
+    // Preserve valid host rates so envelope timing and the 5 ms lookahead stay time-correct.
+    // Fall back only for invalid or implausible values; the maximum bounds delay-buffer allocation.
+    processingSampleRate = (std::isfinite (sampleRate) && sampleRate >= 1000.0 && sampleRate <= 768000.0)
+        ? sampleRate : 44100.0;
     inputGainSmoother.reset (processingSampleRate, 0.02);
     outputGainSmoother.reset (processingSampleRate, 0.02);
     polaritySmoother.reset (processingSampleRate, 0.005);
