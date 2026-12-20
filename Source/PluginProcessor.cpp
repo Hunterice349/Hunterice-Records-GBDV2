@@ -1,6 +1,8 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 
+#include <cmath>
+
 HuntericeGPProcessor::HuntericeGPProcessor()
     : AudioProcessor (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
                                       .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
@@ -278,10 +280,11 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
 
 void HuntericeGPProcessor::setLastEditorSize (int width, int height) noexcept
 {
+    juce::ignoreUnused (height);
     const int safeWidth = juce::jlimit (660, 1520, width);
     const int aspectHeight = juce::roundToInt (safeWidth * 560.0 / 760.0);
     lastEditorWidth.store (safeWidth, std::memory_order_relaxed);
-    lastEditorHeight.store (juce::jlimit (aspectHeight, 1120, height), std::memory_order_relaxed);
+    lastEditorHeight.store (aspectHeight, std::memory_order_relaxed);
 }
 juce::Point<int> HuntericeGPProcessor::getLastEditorSize() const noexcept
 {
