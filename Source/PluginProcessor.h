@@ -1,6 +1,7 @@
 #pragma once
 #include <JuceHeader.h>
 #include <atomic>
+#include <vector>
 
 class HuntericeGPProcessor final : public juce::AudioProcessor
 {
@@ -18,6 +19,7 @@ public:
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
+    int getLatencySamples() const override { return limiterLookaheadSamples; }
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
     void setCurrentProgram (int) override {}
@@ -36,6 +38,10 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> polaritySmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> balanceLeftSmoother, balanceRightSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compressorMakeupSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> limiterMixSmoother;
+    std::vector<float> limiterDelayLeft, limiterDelayRight;
+    int limiterLookaheadSamples = 1, limiterDelayPosition = 0, limiterHoldSamples = 0;
+    float limiterEnvelope = 0.0f;
     double processingSampleRate = 44100.0;
     float gateEnvelope = 0.0f, gateGain = 1.0f;
     bool gateIsOpen = true;

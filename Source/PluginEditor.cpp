@@ -64,6 +64,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     compAttackAttachment = std::make_unique<SliderAttachment> (processor.parameters, "compressorAttack", compAttackSlider);
     compReleaseAttachment = std::make_unique<SliderAttachment> (processor.parameters, "compressorRelease", compReleaseSlider);
     compMakeupAttachment = std::make_unique<SliderAttachment> (processor.parameters, "compressorMakeup", compMakeupSlider);
+    setupLinear (limiterCeilingSlider, limiterCeilingLabel, "LIMITER CEILING", " dBFS", -12.0, 0.0, 0.1);
+    setupLinear (limiterReleaseSlider, limiterReleaseLabel, "LIMITER RELEASE", " ms", 10.0, 500.0, 1.0);
+    limiterCeilingAttachment = std::make_unique<SliderAttachment> (processor.parameters, "limiterCeiling", limiterCeilingSlider);
+    limiterReleaseAttachment = std::make_unique<SliderAttachment> (processor.parameters, "limiterRelease", limiterReleaseSlider);
 
     auto setupButton = [this] (juce::ToggleButton& button, const juce::String& text)
     {
@@ -76,9 +80,11 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (polarityButton, "POLARITY INVERT");
     setupButton (gateButton, "GATE ENABLE");
     setupButton (compButton, "COMPRESSOR ENABLE");
+    setupButton (limiterButton, "LIMITER ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
     gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
     compAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "compressorEnabled", compButton);
+    limiterAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "limiterEnabled", limiterButton);
 }
 
 void HuntericeGPEditor::paint (juce::Graphics& g)
@@ -110,19 +116,25 @@ void HuntericeGPEditor::resized()
     inputSlider.setBounds (s (startX), s (104), s (knobWidth), s (165));
     outputSlider.setBounds (s (startX + knobWidth + gap), s (104), s (knobWidth), s (165));
     balanceSlider.setBounds (s (startX + (knobWidth + gap) * 2), s (104), s (knobWidth), s (165));
-    polarityButton.setBounds (s (30), s (278), s (220), s (30));
-    gateButton.setBounds (s (270), s (278), s (210), s (30));
-    compButton.setBounds (s (500), s (278), s (230), s (30));
-    gateLabel.setBounds (s (100), s (312), s (160), s (20));
-    gateThresholdSlider.setBounds (s (270), s (308), s (390), s (30));
+    polarityButton.setBounds (s (22), s (274), s (174), s (30));
+    gateButton.setBounds (s (204), s (274), s (160), s (30));
+    compButton.setBounds (s (372), s (274), s (180), s (30));
+    limiterButton.setBounds (s (560), s (274), s (178), s (30));
+
+    gateLabel.setBounds (s (24), s (307), s (135), s (18));
+    gateThresholdSlider.setBounds (s (160), s (304), s (575), s (30));
+    limiterCeilingLabel.setBounds (s (24), s (337), s (135), s (18));
+    limiterCeilingSlider.setBounds (s (160), s (334), s (260), s (30));
+    limiterReleaseLabel.setBounds (s (430), s (337), s (135), s (18));
+    limiterReleaseSlider.setBounds (s (565), s (334), s (170), s (30));
+
     juce::Slider* sliders[] = { &compThresholdSlider, &compRatioSlider, &compAttackSlider, &compReleaseSlider, &compMakeupSlider };
     juce::Label* labels[] = { &compThresholdLabel, &compRatioLabel, &compAttackLabel, &compReleaseLabel, &compMakeupLabel };
-    const juce::String names[] = { "COMP THRESH", "RATIO", "ATTACK", "RELEASE", "MAKEUP" };
     for (int i = 0; i < 5; ++i)
     {
-        const int x = 24 + i * 144;
-        labels[i]->setBounds (s (x), s (345), s (136), s (18));
-        sliders[i]->setBounds (s (x), s (364), s (136), s (48));
+        const int x = 18 + i * 146;
+        labels[i]->setBounds (s (x), s (374), s (138), s (17));
+        sliders[i]->setBounds (s (x), s (392), s (138), s (40));
     }
     processor.setLastEditorSize (getWidth(), getHeight());
 }
