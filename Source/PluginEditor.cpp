@@ -55,7 +55,7 @@ void HuntericeGPEditor::paint (juce::Graphics& g)
     g.setColour (juce::Colour (0xff8e969d));
     g.setFont (12.0f * scale);
     g.drawFittedText ("UNIVERSAL AUDIO MULTI-PROCESSOR  |  STAGE 2 FOUNDATION",
-                      30 * static_cast<int> (scale), getHeight() - juce::roundToInt (42.0f * scale),
+                      juce::roundToInt (30.0f * scale), getHeight() - juce::roundToInt (42.0f * scale),
                       getWidth() - juce::roundToInt (60.0f * scale),
                       juce::roundToInt (20.0f * scale), juce::Justification::centred, 1);
 }
