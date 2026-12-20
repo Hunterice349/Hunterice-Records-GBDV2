@@ -5,10 +5,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 798, 1520, 1840);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 920.0);
+    setResizeLimits (660, 920, 1520, 2120);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 1060.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 920.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 1060.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -115,6 +115,16 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     saturationWarmthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "saturationWarmth", saturationWarmthSlider);
     saturationMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "saturationMix", saturationMixSlider);
     saturationLevelAttachment = std::make_unique<SliderAttachment> (processor.parameters, "saturationLevel", saturationLevelSlider);
+    setupLinear (chorusRateSlider, chorusRateLabel, "CHORUS RATE", " Hz", 0.1, 8.0, 0.01);
+    setupLinear (chorusDepthSlider, chorusDepthLabel, "CHORUS DEPTH", " %", 0.0, 100.0, 0.1);
+    setupLinear (chorusDelaySlider, chorusDelayLabel, "CHORUS DELAY", " ms", 5.0, 25.0, 0.1);
+    setupLinear (chorusMixSlider, chorusMixLabel, "CHORUS MIX", " %", 0.0, 100.0, 0.1);
+    setupLinear (chorusWidthSlider, chorusWidthLabel, "CHORUS WIDTH", " %", 0.0, 100.0, 0.1);
+    chorusRateAttachment = std::make_unique<SliderAttachment> (processor.parameters, "chorusRate", chorusRateSlider);
+    chorusDepthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "chorusDepth", chorusDepthSlider);
+    chorusDelayAttachment = std::make_unique<SliderAttachment> (processor.parameters, "chorusDelay", chorusDelaySlider);
+    chorusMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "chorusMix", chorusMixSlider);
+    chorusWidthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "chorusWidth", chorusWidthSlider);
 
     auto setupButton = [this] (juce::ToggleButton& button, const juce::String& text)
     {
@@ -133,6 +143,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (distortionButton, "DISTORTION ENABLE");
     setupButton (fuzzButton, "FUZZ ENABLE");
     setupButton (saturationButton, "SATURATION ENABLE");
+    setupButton (chorusButton, "CHORUS ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
     gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
     expanderAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "expanderEnabled", expanderButton);
@@ -142,6 +153,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     distortionAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "distortionEnabled", distortionButton);
     fuzzAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "fuzzEnabled", fuzzButton);
     saturationAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "saturationEnabled", saturationButton);
+    chorusAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "chorusEnabled", chorusButton);
 }
 
 void HuntericeGPEditor::paint (juce::Graphics& g)
@@ -182,6 +194,7 @@ void HuntericeGPEditor::resized()
     distortionButton.setBounds (s (18), s (648), s (180), s (30));
     fuzzButton.setBounds (s (18), s (744), s (180), s (30));
     saturationButton.setBounds (s (18), s (840), s (200), s (30));
+    chorusButton.setBounds (s (18), s (936), s (180), s (30));
 
     gateLabel.setBounds (s (24), s (307), s (135), s (18));
     gateThresholdSlider.setBounds (s (160), s (304), s (575), s (30));
@@ -237,6 +250,14 @@ void HuntericeGPEditor::resized()
         const int x = 18 + i * 184;
         satLabels[i]->setBounds (s (x), s (866), s (174), s (17));
         satSliders[i]->setBounds (s (x), s (884), s (174), s (40));
+    }
+    juce::Slider* chorusSliders[] = { &chorusRateSlider, &chorusDepthSlider, &chorusDelaySlider, &chorusMixSlider, &chorusWidthSlider };
+    juce::Label* chorusLabels[] = { &chorusRateLabel, &chorusDepthLabel, &chorusDelayLabel, &chorusMixLabel, &chorusWidthLabel };
+    for (int i = 0; i < 5; ++i)
+    {
+        const int x = 18 + i * 146;
+        chorusLabels[i]->setBounds (s (x), s (970), s (138), s (17));
+        chorusSliders[i]->setBounds (s (x), s (988), s (138), s (40));
     }
     processor.setLastEditorSize (getWidth(), getHeight());
 }

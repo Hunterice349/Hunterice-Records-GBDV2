@@ -125,6 +125,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("saturationLevel", "Saturation Level",
         juce::NormalisableRange<float> (-24.0f, 12.0f, 0.1f), 0.0f,
         juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("chorusEnabled", "Chorus", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("chorusRate", "Chorus Rate", juce::NormalisableRange<float> (0.1f, 8.0f, 0.01f), 0.8f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("chorusDepth", "Chorus Depth", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 55.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("chorusDelay", "Chorus Delay", juce::NormalisableRange<float> (5.0f, 25.0f, 0.1f), 15.0f, juce::AudioParameterFloatAttributes().withLabel ("ms")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("chorusMix", "Chorus Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 35.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("chorusWidth", "Chorus Width", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 75.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     return layout;
 }
 
@@ -161,6 +167,15 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     saturationWarmthSmoother.reset (processingSampleRate, 0.02);
     saturationMixSmoother.reset (processingSampleRate, 0.005);
     saturationLevelSmoother.reset (processingSampleRate, 0.02);
+    chorusRateSmoother.reset (processingSampleRate, 0.02);
+    chorusDepthSmoother.reset (processingSampleRate, 0.02);
+    chorusDelaySmoother.reset (processingSampleRate, 0.02);
+    chorusMixSmoother.reset (processingSampleRate, 0.005);
+    chorusWidthSmoother.reset (processingSampleRate, 0.02);
+    const auto chorusBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.040) + 4));
+    for (auto& channel : chorusDelayBuffer) channel.assign (chorusBufferSize, 0.0f);
+    chorusDelayPosition = 0;
+    chorusPhase = 0.0;
     limiterLookaheadSamples = juce::jmax (1, juce::roundToInt (processingSampleRate * 0.005));
     limiterDelayLeft.assign (static_cast<size_t> (limiterLookaheadSamples), 0.0f);
     limiterDelayRight.assign (static_cast<size_t> (limiterLookaheadSamples), 0.0f);
@@ -197,6 +212,11 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     saturationMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("saturationEnabled")->load() > 0.5f
         ? parameters.getRawParameterValue ("saturationMix")->load() * 0.01f : 0.0f);
     saturationLevelSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("saturationLevel")->load()));
+    chorusRateSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("chorusRate")->load());
+    chorusDepthSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("chorusDepth")->load() * 0.01f);
+    chorusDelaySmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("chorusDelay")->load());
+    chorusMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("chorusEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("chorusMix")->load() * 0.01f : 0.0f);
+    chorusWidthSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("chorusWidth")->load() * 0.01f);
     setLatencySamples (limiterLookaheadSamples);
     inputGainSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("inputGain")->load()));
     outputGainSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("outputGain")->load()));
@@ -305,6 +325,17 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float saturationWarmth = parameters.getRawParameterValue ("saturationWarmth")->load() * 0.01f;
     const float saturationMix = saturationEnabled ? parameters.getRawParameterValue ("saturationMix")->load() * 0.01f : 0.0f;
     const float saturationLevelDb = parameters.getRawParameterValue ("saturationLevel")->load();
+    const bool chorusEnabled = parameters.getRawParameterValue ("chorusEnabled")->load() > 0.5f;
+    const float chorusRate = parameters.getRawParameterValue ("chorusRate")->load();
+    const float chorusDepth = parameters.getRawParameterValue ("chorusDepth")->load() * 0.01f;
+    const float chorusDelay = parameters.getRawParameterValue ("chorusDelay")->load();
+    const float chorusMix = chorusEnabled ? parameters.getRawParameterValue ("chorusMix")->load() * 0.01f : 0.0f;
+    const float chorusWidth = parameters.getRawParameterValue ("chorusWidth")->load() * 0.01f;
+    chorusRateSmoother.setTargetValue (chorusRate);
+    chorusDepthSmoother.setTargetValue (chorusDepth);
+    chorusDelaySmoother.setTargetValue (chorusDelay);
+    chorusMixSmoother.setTargetValue (chorusMix);
+    chorusWidthSmoother.setTargetValue (chorusWidth);
     saturationDriveSmoother.setTargetValue (juce::Decibels::decibelsToGain (saturationDriveDb));
     saturationWarmthSmoother.setTargetValue (saturationWarmth);
     saturationMixSmoother.setTargetValue (saturationMix);
@@ -317,7 +348,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     float* data[2] = { nullptr, nullptr };
     for (int ch = 0; ch < channels; ++ch) data[ch] = buffer.getWritePointer (ch);
 
-    // Input trim -> polarity -> gate -> expander -> compressor -> overdrive -> distortion -> fuzz -> saturation -> master -> limiter -> balance.
+    // Input trim -> polarity -> gate -> expander -> compressor -> overdrive -> distortion -> fuzz -> saturation -> chorus -> master -> limiter -> balance.
     for (int i = 0; i < samples; ++i)
     {
         const float input = inputGainSmoother.getNextValue();
@@ -462,6 +493,35 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
         }
 
+        // Modulated fractional delay; delay storage is preallocated outside the audio callback.
+        const float chorusRateValue = chorusRateSmoother.getNextValue();
+        const float chorusDepthValue = chorusDepthSmoother.getNextValue();
+        const float chorusBaseDelay = chorusDelaySmoother.getNextValue();
+        const float chorusMixValue = chorusMixSmoother.getNextValue();
+        const float chorusWidthValue = chorusWidthSmoother.getNextValue();
+        const double phaseIncrement = juce::MathConstants<double>::twoPi * static_cast<double> (chorusRateValue) / processingSampleRate;
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            auto& delay = chorusDelayBuffer[static_cast<size_t> (ch)];
+            const int delaySize = static_cast<int> (delay.size());
+            const float dry = data[ch][i];
+            delay[static_cast<size_t> (chorusDelayPosition)] = dry;
+            const double channelPhase = chorusPhase + (ch == 1 ? static_cast<double> (chorusWidthValue) * juce::MathConstants<double>::pi : 0.0);
+            const float delayMs = gbdv::dsp::chorusModulationDelayMs (chorusBaseDelay, chorusDepthValue * 10.0f, static_cast<float> (channelPhase));
+            const float delaySamples = juce::jlimit (1.0f, static_cast<float> (delaySize - 2), delayMs * 0.001f * static_cast<float> (processingSampleRate));
+            const int wholeDelay = static_cast<int> (delaySamples);
+            const float fraction = delaySamples - static_cast<float> (wholeDelay);
+            int readA = chorusDelayPosition - wholeDelay;
+            while (readA < 0) readA += delaySize;
+            const int readB = (readA - 1 + delaySize) % delaySize;
+            const float delayed = gbdv::dsp::linearInterpolate (delay[static_cast<size_t> (readA)], delay[static_cast<size_t> (readB)], fraction);
+            const float output = dry + chorusMixValue * (delayed - dry);
+            data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
+        }
+        chorusPhase += phaseIncrement;
+        if (chorusPhase >= juce::MathConstants<double>::twoPi) chorusPhase -= juce::MathConstants<double>::twoPi;
+        if (++chorusDelayPosition >= static_cast<int> (chorusDelayBuffer[0].size())) chorusDelayPosition = 0;
+
         const float leftBalance = channels == 2 ? balanceLeftSmoother.getNextValue() : 1.0f;
         const float rightBalance = channels == 2 ? balanceRightSmoother.getNextValue() : 1.0f;
         const float master = outputGainSmoother.getNextValue();
@@ -512,7 +572,7 @@ void HuntericeGPProcessor::setLastEditorSize (int width, int height) noexcept
 {
     juce::ignoreUnused (height);
     const int safeWidth = juce::jlimit (660, 1520, width);
-    const int aspectHeight = juce::roundToInt (safeWidth * 920.0 / 760.0);
+    const int aspectHeight = juce::roundToInt (safeWidth * 1060.0 / 760.0);
     lastEditorWidth.store (safeWidth, std::memory_order_relaxed);
     lastEditorHeight.store (aspectHeight, std::memory_order_relaxed);
 }

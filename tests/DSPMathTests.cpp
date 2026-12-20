@@ -74,5 +74,12 @@ int main()
     check (std::isfinite (saturationSample (64.0f, 63.0f, 0.2f)), "saturation finite extreme input");
 
     if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\n";
+    near (chorusModulationDelayMs (15.0f, 5.0f, 0.0f), 15.0f, 1.0e-5f, "chorus centre delay");
+    near (chorusModulationDelayMs (15.0f, 5.0f, 1.5707963f), 20.0f, 1.0e-4f, "chorus maximum modulation");
+    near (chorusModulationDelayMs (15.0f, 5.0f, -1.5707963f), 10.0f, 1.0e-4f, "chorus minimum modulation");
+    near (chorusModulationDelayMs (2.0f, 8.0f, -1.5707963f), 1.0f, 1.0e-5f, "chorus minimum delay clamp");
+    near (linearInterpolate (0.0f, 1.0f, 0.5f), 0.5f, 1.0e-6f, "chorus fractional interpolation");
+    near (linearInterpolate (1.0f, 3.0f, 0.0f), 1.0f, 1.0e-6f, "chorus interpolation start");
+    near (linearInterpolate (1.0f, 3.0f, 1.0f), 3.0f, 1.0e-6f, "chorus interpolation end");
     return failures == 0 ? 0 : 1;
 }

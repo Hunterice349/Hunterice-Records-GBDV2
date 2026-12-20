@@ -100,4 +100,18 @@ inline float saturationSample (float input, float driveGain, float warmth) noexc
     return std::copysign (shaped, x);
 }
 
+ 
+inline float chorusModulationDelayMs (float baseDelayMs, float depthMs, float phase) noexcept
+{
+    if (! std::isfinite (baseDelayMs) || ! std::isfinite (depthMs) || ! std::isfinite (phase))
+        return 12.0f;
+    return std::max (1.0f, baseDelayMs + std::max (0.0f, depthMs) * std::sin (phase));
+}
+inline float linearInterpolate (float a, float b, float fraction) noexcept
+{
+    if (! std::isfinite (a) || ! std::isfinite (b) || ! std::isfinite (fraction)) return 0.0f;
+    const float t = std::clamp (fraction, 0.0f, 1.0f);
+    return a + t * (b - a);
+}
+
 }

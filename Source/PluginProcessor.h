@@ -47,9 +47,13 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> fuzzMixSmoother, fuzzLevelSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> saturationDriveSmoother, saturationWarmthSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> saturationMixSmoother, saturationLevelSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> chorusRateSmoother, chorusDepthSmoother, chorusDelaySmoother, chorusMixSmoother, chorusWidthSmoother;
     std::array<float, 2> overdriveToneState { 0.0f, 0.0f };
     std::array<float, 2> distortionToneState { 0.0f, 0.0f };
     std::array<float, 2> fuzzToneState { 0.0f, 0.0f };
+    std::array<std::vector<float>, 2> chorusDelayBuffer;
+    int chorusDelayPosition = 0;
+    double chorusPhase = 0.0;
     std::vector<float> limiterDelayLeft, limiterDelayRight;
     int limiterLookaheadSamples = 1, limiterDelayPosition = 0, limiterHoldSamples = 0;
     float limiterEnvelope = 0.0f;
