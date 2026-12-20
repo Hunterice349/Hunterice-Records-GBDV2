@@ -71,14 +71,14 @@ void HuntericeGPEditor::resized()
     constexpr int knobWidth = 180;
     constexpr int gap = 70;
     const int startX = (760 - (knobWidth * 2 + gap)) / 2;
-    const int knobY = 122;
+    constexpr int knobY = 151;
+    constexpr int labelY = 119;
+    inputLabel.setBounds (scaled (startX), scaled (labelY), scaled (knobWidth), scaled (25));
+    outputLabel.setBounds (scaled (startX + knobWidth + gap), scaled (labelY),
+                           scaled (knobWidth), scaled (25));
     inputSlider.setBounds (scaled (startX), scaled (knobY), scaled (knobWidth), scaled (190));
     outputSlider.setBounds (scaled (startX + knobWidth + gap), scaled (knobY),
                             scaled (knobWidth), scaled (190));
-    inputLabel.setBounds (inputSlider.getX(), inputSlider.getBottom() - scaled (2),
-                          inputSlider.getWidth(), scaled (28));
-    outputLabel.setBounds (outputSlider.getX(), outputSlider.getBottom() - scaled (2),
-                           outputSlider.getWidth(), scaled (28));
 
     processor.setLastEditorSize (getWidth(), getHeight());
 }

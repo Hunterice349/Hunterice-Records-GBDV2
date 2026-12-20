@@ -39,9 +39,10 @@ public:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
 private:
-    // One shared linear gain ramp keeps both channels sample-aligned and avoids
-    // clicks when either gain parameter is automated or changed from the UI.
-    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> gainSmoother;
+    // Keep input trim and master as separate stages so future chain DSP sits
+    // between them without changing parameter IDs or gain semantics.
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> inputGainSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> outputGainSmoother;
     std::atomic<int> lastEditorWidth { 760 };
     std::atomic<int> lastEditorHeight { 460 };
 

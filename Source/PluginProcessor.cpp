@@ -23,11 +23,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
 
 void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
 {
-    gainSmoother.reset (sampleRate, 0.02);
+    inputGainSmoother.reset (sampleRate, 0.02);
+    outputGainSmoother.reset (sampleRate, 0.02);
+
     const auto inputDb = parameters.getRawParameterValue ("inputGain")->load();
     const auto outputDb = parameters.getRawParameterValue ("outputGain")->load();
-    gainSmoother.setCurrentAndTargetValue (
-        juce::Decibels::decibelsToGain (inputDb + outputDb));
+    inputGainSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (inputDb));
+    outputGainSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (outputDb));
 }
 
 void HuntericeGPProcessor::releaseResources()
@@ -46,22 +48,41 @@ bool HuntericeGPProcessor::isBusesLayoutSupported (const BusesLayout& layouts) c
 void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
+
     const auto inputDb = parameters.getRawParameterValue ("inputGain")->load();
     const auto outputDb = parameters.getRawParameterValue ("outputGain")->load();
-    gainSmoother.setTargetValue (juce::Decibels::decibelsToGain (inputDb + outputDb));
+    inputGainSmoother.setTargetValue (juce::Decibels::decibelsToGain (inputDb));
+    outputGainSmoother.setTargetValue (juce::Decibels::decibelsToGain (outputDb));
 
-    const auto channelsToProcess = juce::jmin (getTotalNumInputChannels(), getTotalNumOutputChannels());
+    const auto channelsToProcess = juce::jmin (getTotalNumInputChannels(),
+                                                getTotalNumOutputChannels(),
+                                                buffer.getNumChannels());
     const auto numSamples = buffer.getNumSamples();
+
+    // Cache channel pointers once per block; avoid repeated pointer lookups in
+    // the sample loop. Both gain stages remain sample-aligned across channels.
+    float* channelData[2] = { nullptr, nullptr };
+    for (int channel = 0; channel < channelsToProcess; ++channel)
+        channelData[channel] = buffer.getWritePointer (channel);
 
     for (int sample = 0; sample < numSamples; ++sample)
     {
-        const auto gain = gainSmoother.getNextValue();
+        const auto inputGain = inputGainSmoother.getNextValue();
         for (int channel = 0; channel < channelsToProcess; ++channel)
-            buffer.getWritePointer (channel)[sample] *= gain;
+            channelData[channel][sample] *= inputGain;
     }
 
-    for (int channel = getTotalNumInputChannels(); channel < getTotalNumOutputChannels(); ++channel)
-        buffer.clear (channel, 0, numSamples);
+    // Future effect-chain processing belongs between input trim and master.
+    for (int sample = 0; sample < numSamples; ++sample)
+    {
+        const auto outputGain = outputGainSmoother.getNextValue();
+        for (int channel = 0; channel < channelsToProcess; ++channel)
+            channelData[channel][sample] *= outputGain;
+    }
+
+    for (int channel = channelsToProcess; channel < getTotalNumOutputChannels(); ++channel)
+        if (channel < buffer.getNumChannels())
+            buffer.clear (channel, 0, numSamples);
 }
 
 void HuntericeGPProcessor::setLastEditorSize (int width, int height) noexcept
