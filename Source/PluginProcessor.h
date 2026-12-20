@@ -46,6 +46,6 @@ private:
     bool gateIsOpen = true;
     float expanderEnvelope = 0.0f, expanderGain = 1.0f;
     float compressorEnvelope = 0.0f, compressorGain = 1.0f;
-    std::atomic<int> lastEditorWidth { 760 }, lastEditorHeight { 460 };
+    std::atomic<int> lastEditorWidth { 760 }, lastEditorHeight { 560 };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HuntericeGPProcessor)
 };
