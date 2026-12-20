@@ -67,6 +67,19 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("limiterRelease", "Limiter Release",
         juce::NormalisableRange<float> (10.0f, 500.0f, 1.0f), 80.0f,
         juce::AudioParameterFloatAttributes().withLabel ("ms")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("overdriveEnabled", "Overdrive", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("overdriveDrive", "Overdrive Drive",
+        juce::NormalisableRange<float> (0.0f, 30.0f, 0.1f), 8.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("overdriveTone", "Overdrive Tone",
+        juce::NormalisableRange<float> (500.0f, 16000.0f, 1.0f, 0.35f), 8000.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("overdriveMix", "Overdrive Mix",
+        juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("overdriveLevel", "Overdrive Level",
+        juce::NormalisableRange<float> (-24.0f, 12.0f, 0.1f), 0.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("dB")));
     return layout;
 }
 
@@ -85,6 +98,10 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     compressorMixSmoother.reset (processingSampleRate, 0.005);
     limiterMixSmoother.reset (processingSampleRate, 0.005);
     limiterCeilingSmoother.reset (processingSampleRate, 0.02);
+    overdriveDriveSmoother.reset (processingSampleRate, 0.02);
+    overdriveToneSmoother.reset (processingSampleRate, 0.02);
+    overdriveMixSmoother.reset (processingSampleRate, 0.005);
+    overdriveLevelSmoother.reset (processingSampleRate, 0.02);
     limiterLookaheadSamples = juce::jmax (1, juce::roundToInt (processingSampleRate * 0.005));
     limiterDelayLeft.assign (static_cast<size_t> (limiterLookaheadSamples), 0.0f);
     limiterDelayRight.assign (static_cast<size_t> (limiterLookaheadSamples), 0.0f);
@@ -93,6 +110,13 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     limiterEnvelope = 0.0f;
     limiterMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("limiterEnabled")->load() > 0.5f ? 1.0f : 0.0f);
     limiterCeilingSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("limiterCeiling")->load()));
+    overdriveDriveSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("overdriveDrive")->load()));
+    overdriveToneSmoother.setCurrentAndTargetValue (std::exp (-juce::MathConstants<float>::twoPi
+        * parameters.getRawParameterValue ("overdriveTone")->load() / static_cast<float> (processingSampleRate)));
+    overdriveMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("overdriveEnabled")->load() > 0.5f
+        ? parameters.getRawParameterValue ("overdriveMix")->load() * 0.01f : 0.0f);
+    overdriveLevelSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("overdriveLevel")->load()));
+    overdriveToneState = { 0.0f, 0.0f };
     setLatencySamples (limiterLookaheadSamples);
     inputGainSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("inputGain")->load()));
     outputGainSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("outputGain")->load()));
@@ -162,6 +186,16 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     limiterCeilingSmoother.setTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("limiterCeiling")->load()));
     compressorMakeupSmoother.setTargetValue (juce::Decibels::decibelsToGain (compEnabled ? makeupDb : 0.0f));
     compressorMixSmoother.setTargetValue (compEnabled ? 1.0f : 0.0f);
+    const bool overdriveEnabled = parameters.getRawParameterValue ("overdriveEnabled")->load() > 0.5f;
+    const float overdriveDriveDb = parameters.getRawParameterValue ("overdriveDrive")->load();
+    const float overdriveToneHz = parameters.getRawParameterValue ("overdriveTone")->load();
+    const float overdriveMix = overdriveEnabled ? parameters.getRawParameterValue ("overdriveMix")->load() * 0.01f : 0.0f;
+    const float overdriveLevelDb = parameters.getRawParameterValue ("overdriveLevel")->load();
+    overdriveDriveSmoother.setTargetValue (juce::Decibels::decibelsToGain (overdriveDriveDb));
+    overdriveToneSmoother.setTargetValue (std::exp (-juce::MathConstants<float>::twoPi
+        * overdriveToneHz / static_cast<float> (processingSampleRate)));
+    overdriveMixSmoother.setTargetValue (overdriveMix);
+    overdriveLevelSmoother.setTargetValue (juce::Decibels::decibelsToGain (overdriveLevelDb));
     const float compAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * compAttackMs * 0.001));
     const float compReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * compReleaseMs * 0.001));
 
@@ -170,7 +204,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     float* data[2] = { nullptr, nullptr };
     for (int ch = 0; ch < channels; ++ch) data[ch] = buffer.getWritePointer (ch);
 
-    // Input trim -> polarity -> linked gate -> downward expander -> linked compressor -> master -> lookahead limiter -> stereo balance.
+    // Input trim -> polarity -> gate -> expander -> compressor -> overdrive -> master -> limiter -> balance.
     for (int i = 0; i < samples; ++i)
     {
         const float input = inputGainSmoother.getNextValue();
@@ -250,6 +284,24 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         const float wetCompressorGain = compressorGain * makeup;
         const float effectiveCompressorGain = 1.0f + compressorMix * (wetCompressorGain - 1.0f);
 
+        // Musical soft-clipping overdrive. The wet path is level-normalised at full scale,
+        // then shaped by a one-pole tone low-pass; all audible controls are smoothed.
+        const float drive = overdriveDriveSmoother.getNextValue();
+        const float toneCoeff = overdriveToneSmoother.getNextValue();
+        const float driveNorm = juce::jmax (1.0e-6f, std::tanh (drive));
+        const float odMix = overdriveMixSmoother.getNextValue();
+        const float odLevel = overdriveLevelSmoother.getNextValue();
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            const float dry = data[ch][i];
+            const float saturated = std::tanh (dry * drive) / driveNorm;
+            overdriveToneState[static_cast<size_t> (ch)] += toneCoeff
+                * (saturated - overdriveToneState[static_cast<size_t> (ch)]);
+            const float wet = overdriveToneState[static_cast<size_t> (ch)] * odLevel;
+            const float output = dry + odMix * (wet - dry);
+            data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
+        }
+
         const float leftBalance = channels == 2 ? balanceLeftSmoother.getNextValue() : 1.0f;
         const float rightBalance = channels == 2 ? balanceRightSmoother.getNextValue() : 1.0f;
         const float master = outputGainSmoother.getNextValue();
@@ -300,7 +352,7 @@ void HuntericeGPProcessor::setLastEditorSize (int width, int height) noexcept
 {
     juce::ignoreUnused (height);
     const int safeWidth = juce::jlimit (660, 1520, width);
-    const int aspectHeight = juce::roundToInt (safeWidth * 560.0 / 760.0);
+    const int aspectHeight = juce::roundToInt (safeWidth * 620.0 / 760.0);
     lastEditorWidth.store (safeWidth, std::memory_order_relaxed);
     lastEditorHeight.store (aspectHeight, std::memory_order_relaxed);
 }
@@ -333,7 +385,7 @@ void HuntericeGPProcessor::setStateInformation (const void* data, int sizeInByte
         if (! xml->hasTagName (parameters.state.getType())) return;
         if (auto* settings = xml->getChildByName ("EDITOR_SETTINGS"))
         {
-            setLastEditorSize (settings->getIntAttribute ("width", 760), settings->getIntAttribute ("height", 560));
+            setLastEditorSize (settings->getIntAttribute ("width", 760), settings->getIntAttribute ("height", 620));
             xml->removeChildElement (settings, true);
         }
         parameters.replaceState (juce::ValueTree::fromXml (*xml));

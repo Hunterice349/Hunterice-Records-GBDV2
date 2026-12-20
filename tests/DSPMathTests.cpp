@@ -39,6 +39,12 @@ int main()
     near (1.0f * limiterGainForPeak (1.0f, 0.5f), 0.5f, 1.0e-6f, "limiter peak at ceiling");
     near (limiterGainForPeak (1.0f, 0.0f), 1.0f, 1.0e-6f, "limiter invalid zero ceiling safe");
 
+    // Overdrive: unity-scale reference, saturation and finite output for extreme samples.
+    near (overdriveSample (1.0f, 1.0f), 1.0f, 1.0e-6f, "overdrive unity reference");
+    near (overdriveSample (0.0f, 8.0f), 0.0f, 1.0e-6f, "overdrive zero input");
+    check (overdriveSample (0.8f, 12.0f) < 1.0f, "overdrive soft clipping");
+    check (std::isfinite (overdriveSample (64.0f, 31.6f)), "overdrive finite extreme input");
+
     if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\\n";
     return failures == 0 ? 0 : 1;
 }

@@ -5,10 +5,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 486, 1520, 1120);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 560.0);
+    setResizeLimits (660, 538, 1520, 1240);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 620.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 560.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 620.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -79,6 +79,14 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupLinear (limiterReleaseSlider, limiterReleaseLabel, "LIMITER RELEASE", " ms", 10.0, 500.0, 1.0);
     limiterCeilingAttachment = std::make_unique<SliderAttachment> (processor.parameters, "limiterCeiling", limiterCeilingSlider);
     limiterReleaseAttachment = std::make_unique<SliderAttachment> (processor.parameters, "limiterRelease", limiterReleaseSlider);
+    setupLinear (overdriveDriveSlider, overdriveDriveLabel, "OD DRIVE", " dB", 0.0, 30.0, 0.1);
+    setupLinear (overdriveToneSlider, overdriveToneLabel, "OD TONE", " Hz", 500.0, 16000.0, 1.0);
+    setupLinear (overdriveMixSlider, overdriveMixLabel, "OD MIX", " %", 0.0, 100.0, 0.1);
+    setupLinear (overdriveLevelSlider, overdriveLevelLabel, "OD LEVEL", " dB", -24.0, 12.0, 0.1);
+    overdriveDriveAttachment = std::make_unique<SliderAttachment> (processor.parameters, "overdriveDrive", overdriveDriveSlider);
+    overdriveToneAttachment = std::make_unique<SliderAttachment> (processor.parameters, "overdriveTone", overdriveToneSlider);
+    overdriveMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "overdriveMix", overdriveMixSlider);
+    overdriveLevelAttachment = std::make_unique<SliderAttachment> (processor.parameters, "overdriveLevel", overdriveLevelSlider);
 
     auto setupButton = [this] (juce::ToggleButton& button, const juce::String& text)
     {
@@ -93,11 +101,13 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (expanderButton, "EXPANDER ENABLE");
     setupButton (compButton, "COMPRESSOR ENABLE");
     setupButton (limiterButton, "LIMITER ENABLE");
+    setupButton (overdriveButton, "OVERDRIVE ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
     gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
     expanderAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "expanderEnabled", expanderButton);
     compAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "compressorEnabled", compButton);
     limiterAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "limiterEnabled", limiterButton);
+    overdriveAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "overdriveEnabled", overdriveButton);
 }
 
 void HuntericeGPEditor::paint (juce::Graphics& g)
@@ -111,7 +121,7 @@ void HuntericeGPEditor::paint (juce::Graphics& g)
     g.fillRoundedRectangle (juce::Rectangle<float> (static_cast<float> (panel.getX()), static_cast<float> (panel.getY()),
         static_cast<float> (panel.getWidth()), 5.0f * scale), 2.0f * scale);
     g.setColour (juce::Colour (0xff8e969d)); g.setFont (12.0f * scale);
-    g.drawFittedText ("UNIVERSAL AUDIO MULTI-PROCESSOR  |  DYNAMICS STAGE",
+    g.drawFittedText ("UNIVERSAL AUDIO MULTI-PROCESSOR  |  DYNAMICS + DRIVE",
         juce::roundToInt (30.0f * scale), getHeight() - juce::roundToInt (25.0f * scale),
         getWidth() - juce::roundToInt (60.0f * scale), juce::roundToInt (20.0f * scale), juce::Justification::centred, 1);
 }
@@ -134,6 +144,7 @@ void HuntericeGPEditor::resized()
     expanderButton.setBounds (s (304), s (274), s (140), s (30));
     compButton.setBounds (s (452), s (274), s (140), s (30));
     limiterButton.setBounds (s (600), s (274), s (140), s (30));
+    overdriveButton.setBounds (s (18), s (510), s (180), s (30));
 
     gateLabel.setBounds (s (24), s (307), s (135), s (18));
     gateThresholdSlider.setBounds (s (160), s (304), s (575), s (30));
@@ -157,6 +168,14 @@ void HuntericeGPEditor::resized()
         const int x = 18 + i * 146;
         labels[i]->setBounds (s (x), s (444), s (138), s (17));
         sliders[i]->setBounds (s (x), s (462), s (138), s (40));
+    }
+    juce::Slider* odSliders[] = { &overdriveDriveSlider, &overdriveToneSlider, &overdriveMixSlider, &overdriveLevelSlider };
+    juce::Label* odLabels[] = { &overdriveDriveLabel, &overdriveToneLabel, &overdriveMixLabel, &overdriveLevelLabel };
+    for (int i = 0; i < 4; ++i)
+    {
+        const int x = 210 + i * 136;
+        odLabels[i]->setBounds (s (x), s (512), s (128), s (17));
+        odSliders[i]->setBounds (s (x), s (530), s (128), s (40));
     }
     processor.setLastEditorSize (getWidth(), getHeight());
 }

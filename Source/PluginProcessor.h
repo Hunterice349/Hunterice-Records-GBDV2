@@ -1,6 +1,7 @@
 #pragma once
 #include <JuceHeader.h>
 #include <atomic>
+#include <array>
 #include <vector>
 
 class HuntericeGPProcessor final : public juce::AudioProcessor
@@ -38,6 +39,9 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> balanceLeftSmoother, balanceRightSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compressorMakeupSmoother, compressorMixSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> limiterMixSmoother, limiterCeilingSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> overdriveDriveSmoother, overdriveToneSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> overdriveMixSmoother, overdriveLevelSmoother;
+    std::array<float, 2> overdriveToneState { 0.0f, 0.0f };
     std::vector<float> limiterDelayLeft, limiterDelayRight;
     int limiterLookaheadSamples = 1, limiterDelayPosition = 0, limiterHoldSamples = 0;
     float limiterEnvelope = 0.0f;
