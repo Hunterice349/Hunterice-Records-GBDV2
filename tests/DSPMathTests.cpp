@@ -73,7 +73,6 @@ int main()
     check (std::abs (saturationSample (0.7f, 12.0f, 0.0f) - saturationSample (0.7f, 12.0f, 1.0f)) > 1.0e-3f, "saturation warmth changes curve");
     check (std::isfinite (saturationSample (64.0f, 63.0f, 0.2f)), "saturation finite extreme input");
 
-    if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\n";
     near (chorusModulationDelayMs (15.0f, 5.0f, 0.0f), 15.0f, 1.0e-5f, "chorus centre delay");
     near (chorusModulationDelayMs (15.0f, 5.0f, 1.5707963f), 20.0f, 1.0e-4f, "chorus maximum modulation");
     near (chorusModulationDelayMs (15.0f, 5.0f, -1.5707963f), 10.0f, 1.0e-4f, "chorus minimum modulation");
@@ -81,5 +80,14 @@ int main()
     near (linearInterpolate (0.0f, 1.0f, 0.5f), 0.5f, 1.0e-6f, "chorus fractional interpolation");
     near (linearInterpolate (1.0f, 3.0f, 0.0f), 1.0f, 1.0e-6f, "chorus interpolation start");
     near (linearInterpolate (1.0f, 3.0f, 1.0f), 3.0f, 1.0e-6f, "chorus interpolation end");
+    near (flangerModulationDelayMs (2.0f, 1.0f, 0.0f), 2.0f, 1.0e-6f, "flanger centre delay");
+    near (flangerModulationDelayMs (2.0f, 1.0f, 1.5707963f), 3.0f, 1.0e-4f, "flanger maximum sweep");
+    near (flangerModulationDelayMs (2.0f, 1.0f, -1.5707963f), 1.0f, 1.0e-4f, "flanger minimum sweep");
+    near (flangerModulationDelayMs (0.1f, 0.0f, 0.0f), 0.2f, 1.0e-6f, "flanger minimum delay clamp");
+    near (flangerModulationDelayMs (14.0f, 5.0f, 1.5707963f), 15.0f, 1.0e-4f, "flanger maximum delay clamp");
+    near (flangerFeedbackSample (1.0f, 0.5f, 0.5f), 1.25f, 1.0e-6f, "flanger positive feedback");
+    near (flangerFeedbackSample (1.0f, 0.5f, -0.5f), 0.75f, 1.0e-6f, "flanger negative feedback");
+    near (flangerFeedbackSample (1.0f, 100.0f, 1.0f), 64.0f, 1.0e-6f, "flanger feedback safety clamp");
+    if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\\n";
     return failures == 0 ? 0 : 1;
 }

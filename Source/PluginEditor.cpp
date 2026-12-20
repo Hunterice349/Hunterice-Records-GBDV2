@@ -5,10 +5,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 920, 1520, 2120);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 1060.0);
+    setResizeLimits (660, 1024, 1520, 2360);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 1180.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 1060.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 1180.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -125,6 +125,16 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     chorusDelayAttachment = std::make_unique<SliderAttachment> (processor.parameters, "chorusDelay", chorusDelaySlider);
     chorusMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "chorusMix", chorusMixSlider);
     chorusWidthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "chorusWidth", chorusWidthSlider);
+    setupLinear (flangerRateSlider, flangerRateLabel, "FLANGER RATE", " Hz", 0.05, 5.0, 0.01);
+    setupLinear (flangerDepthSlider, flangerDepthLabel, "FLANGER DEPTH", " ms", 0.0, 5.0, 0.01);
+    setupLinear (flangerManualSlider, flangerManualLabel, "FLANGER MANUAL", " ms", 0.2, 10.0, 0.01);
+    setupLinear (flangerFeedbackSlider, flangerFeedbackLabel, "FLANGER FEEDBACK", " %", -95.0, 95.0, 0.1);
+    setupLinear (flangerMixSlider, flangerMixLabel, "FLANGER MIX", " %", 0.0, 100.0, 0.1);
+    flangerRateAttachment = std::make_unique<SliderAttachment> (processor.parameters, "flangerRate", flangerRateSlider);
+    flangerDepthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "flangerDepth", flangerDepthSlider);
+    flangerManualAttachment = std::make_unique<SliderAttachment> (processor.parameters, "flangerManual", flangerManualSlider);
+    flangerFeedbackAttachment = std::make_unique<SliderAttachment> (processor.parameters, "flangerFeedback", flangerFeedbackSlider);
+    flangerMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "flangerMix", flangerMixSlider);
 
     auto setupButton = [this] (juce::ToggleButton& button, const juce::String& text)
     {
@@ -144,6 +154,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (fuzzButton, "FUZZ ENABLE");
     setupButton (saturationButton, "SATURATION ENABLE");
     setupButton (chorusButton, "CHORUS ENABLE");
+    setupButton (flangerButton, "FLANGER ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
     gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
     expanderAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "expanderEnabled", expanderButton);
@@ -154,6 +165,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     fuzzAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "fuzzEnabled", fuzzButton);
     saturationAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "saturationEnabled", saturationButton);
     chorusAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "chorusEnabled", chorusButton);
+    flangerAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "flangerEnabled", flangerButton);
 }
 
 void HuntericeGPEditor::paint (juce::Graphics& g)
@@ -195,6 +207,7 @@ void HuntericeGPEditor::resized()
     fuzzButton.setBounds (s (18), s (744), s (180), s (30));
     saturationButton.setBounds (s (18), s (840), s (200), s (30));
     chorusButton.setBounds (s (18), s (936), s (180), s (30));
+    flangerButton.setBounds (s (18), s (1050), s (180), s (30));
 
     gateLabel.setBounds (s (24), s (307), s (135), s (18));
     gateThresholdSlider.setBounds (s (160), s (304), s (575), s (30));
@@ -258,6 +271,14 @@ void HuntericeGPEditor::resized()
         const int x = 18 + i * 146;
         chorusLabels[i]->setBounds (s (x), s (970), s (138), s (17));
         chorusSliders[i]->setBounds (s (x), s (988), s (138), s (40));
+    }
+    juce::Slider* flangerSliders[] = { &flangerRateSlider, &flangerDepthSlider, &flangerManualSlider, &flangerFeedbackSlider, &flangerMixSlider };
+    juce::Label* flangerLabels[] = { &flangerRateLabel, &flangerDepthLabel, &flangerManualLabel, &flangerFeedbackLabel, &flangerMixLabel };
+    for (int i = 0; i < 5; ++i)
+    {
+        const int x = 18 + i * 146;
+        flangerLabels[i]->setBounds (s (x), s (1084), s (138), s (17));
+        flangerSliders[i]->setBounds (s (x), s (1102), s (138), s (40));
     }
     processor.setLastEditorSize (getWidth(), getHeight());
 }

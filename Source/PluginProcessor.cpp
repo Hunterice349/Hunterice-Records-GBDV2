@@ -131,6 +131,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("chorusDelay", "Chorus Delay", juce::NormalisableRange<float> (5.0f, 25.0f, 0.1f), 15.0f, juce::AudioParameterFloatAttributes().withLabel ("ms")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("chorusMix", "Chorus Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 35.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("chorusWidth", "Chorus Width", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 75.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("flangerEnabled", "Flanger", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("flangerRate", "Flanger Rate", juce::NormalisableRange<float> (0.05f, 5.0f, 0.01f), 0.35f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("flangerDepth", "Flanger Depth", juce::NormalisableRange<float> (0.0f, 5.0f, 0.01f), 2.5f, juce::AudioParameterFloatAttributes().withLabel ("ms")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("flangerManual", "Flanger Manual", juce::NormalisableRange<float> (0.2f, 10.0f, 0.01f), 2.0f, juce::AudioParameterFloatAttributes().withLabel ("ms")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("flangerFeedback", "Flanger Feedback", juce::NormalisableRange<float> (-95.0f, 95.0f, 0.1f), 35.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("flangerMix", "Flanger Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 50.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     return layout;
 }
 
@@ -172,6 +178,15 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     chorusDelaySmoother.reset (processingSampleRate, 0.02);
     chorusMixSmoother.reset (processingSampleRate, 0.005);
     chorusWidthSmoother.reset (processingSampleRate, 0.02);
+    flangerRateSmoother.reset (processingSampleRate, 0.02);
+    flangerDepthSmoother.reset (processingSampleRate, 0.02);
+    flangerManualSmoother.reset (processingSampleRate, 0.02);
+    flangerFeedbackSmoother.reset (processingSampleRate, 0.02);
+    flangerMixSmoother.reset (processingSampleRate, 0.005);
+    const auto flangerBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.020) + 4));
+    for (auto& channel : flangerDelayBuffer) channel.assign (flangerBufferSize, 0.0f);
+    flangerDelayPosition = 0;
+    flangerPhase = 0.0;
     const auto chorusBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.040) + 4));
     for (auto& channel : chorusDelayBuffer) channel.assign (chorusBufferSize, 0.0f);
     chorusDelayPosition = 0;
@@ -217,6 +232,11 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     chorusDelaySmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("chorusDelay")->load());
     chorusMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("chorusEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("chorusMix")->load() * 0.01f : 0.0f);
     chorusWidthSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("chorusWidth")->load() * 0.01f);
+    flangerRateSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("flangerRate")->load());
+    flangerDepthSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("flangerDepth")->load());
+    flangerManualSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("flangerManual")->load());
+    flangerFeedbackSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("flangerEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("flangerFeedback")->load() * 0.01f : 0.0f);
+    flangerMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("flangerEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("flangerMix")->load() * 0.01f : 0.0f);
     setLatencySamples (limiterLookaheadSamples);
     inputGainSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("inputGain")->load()));
     outputGainSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("outputGain")->load()));
@@ -331,6 +351,17 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float chorusDelay = parameters.getRawParameterValue ("chorusDelay")->load();
     const float chorusMix = chorusEnabled ? parameters.getRawParameterValue ("chorusMix")->load() * 0.01f : 0.0f;
     const float chorusWidth = parameters.getRawParameterValue ("chorusWidth")->load() * 0.01f;
+    const bool flangerEnabled = parameters.getRawParameterValue ("flangerEnabled")->load() > 0.5f;
+    const float flangerRate = parameters.getRawParameterValue ("flangerRate")->load();
+    const float flangerDepth = parameters.getRawParameterValue ("flangerDepth")->load();
+    const float flangerManual = parameters.getRawParameterValue ("flangerManual")->load();
+    const float flangerFeedback = flangerEnabled ? parameters.getRawParameterValue ("flangerFeedback")->load() * 0.01f : 0.0f;
+    const float flangerMix = flangerEnabled ? parameters.getRawParameterValue ("flangerMix")->load() * 0.01f : 0.0f;
+    flangerRateSmoother.setTargetValue (flangerRate);
+    flangerDepthSmoother.setTargetValue (flangerDepth);
+    flangerManualSmoother.setTargetValue (flangerManual);
+    flangerFeedbackSmoother.setTargetValue (flangerFeedback);
+    flangerMixSmoother.setTargetValue (flangerMix);
     chorusRateSmoother.setTargetValue (chorusRate);
     chorusDepthSmoother.setTargetValue (chorusDepth);
     chorusDelaySmoother.setTargetValue (chorusDelay);
@@ -521,6 +552,36 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         chorusPhase += phaseIncrement;
         if (chorusPhase >= juce::MathConstants<double>::twoPi) chorusPhase -= juce::MathConstants<double>::twoPi;
         if (++chorusDelayPosition >= static_cast<int> (chorusDelayBuffer[0].size())) chorusDelayPosition = 0;
+
+        // Flanger: short modulated delay with bounded regenerative/negative feedback.
+        const float flangerRateValue = flangerRateSmoother.getNextValue();
+        const float flangerDepthValue = flangerDepthSmoother.getNextValue();
+        const float flangerManualValue = flangerManualSmoother.getNextValue();
+        const float flangerFeedbackValue = flangerFeedbackSmoother.getNextValue();
+        const float flangerMixValue = flangerMixSmoother.getNextValue();
+        const double flangerPhaseIncrement = juce::MathConstants<double>::twoPi * static_cast<double> (flangerRateValue) / processingSampleRate;
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            auto& delay = flangerDelayBuffer[static_cast<size_t> (ch)];
+            const int delaySize = static_cast<int> (delay.size());
+            const float dry = data[ch][i];
+            const float delayMs = gbdv::dsp::flangerModulationDelayMs (
+                flangerManualValue, flangerDepthValue, static_cast<float> (flangerPhase + (ch == 1 ? juce::MathConstants<double>::pi : 0.0)));
+            const float delaySamples = juce::jlimit (1.0f, static_cast<float> (delaySize - 2), delayMs * 0.001f * static_cast<float> (processingSampleRate));
+            const int wholeDelay = static_cast<int> (delaySamples);
+            const float fraction = delaySamples - static_cast<float> (wholeDelay);
+            int readA = flangerDelayPosition - wholeDelay;
+            while (readA < 0) readA += delaySize;
+            const int readB = (readA - 1 + delaySize) % delaySize;
+            const float delayed = gbdv::dsp::linearInterpolate (delay[static_cast<size_t> (readA)], delay[static_cast<size_t> (readB)], fraction);
+            delay[static_cast<size_t> (flangerDelayPosition)] = gbdv::dsp::flangerFeedbackSample (dry, delayed, flangerFeedbackValue);
+            const float wet = 0.5f * (dry + delayed);
+            const float output = dry + flangerMixValue * (wet - dry);
+            data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
+        }
+        flangerPhase += flangerPhaseIncrement;
+        if (flangerPhase >= juce::MathConstants<double>::twoPi) flangerPhase -= juce::MathConstants<double>::twoPi;
+        if (++flangerDelayPosition >= static_cast<int> (flangerDelayBuffer[0].size())) flangerDelayPosition = 0;
 
         const float leftBalance = channels == 2 ? balanceLeftSmoother.getNextValue() : 1.0f;
         const float rightBalance = channels == 2 ? balanceRightSmoother.getNextValue() : 1.0f;

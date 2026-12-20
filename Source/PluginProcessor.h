@@ -19,7 +19,7 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 0.0; }
+    double getTailLengthSeconds() const override { return 0.5; }
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
     void setCurrentProgram (int) override {}
@@ -48,12 +48,16 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> saturationDriveSmoother, saturationWarmthSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> saturationMixSmoother, saturationLevelSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> chorusRateSmoother, chorusDepthSmoother, chorusDelaySmoother, chorusMixSmoother, chorusWidthSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> flangerRateSmoother, flangerDepthSmoother, flangerManualSmoother, flangerFeedbackSmoother, flangerMixSmoother;
     std::array<float, 2> overdriveToneState { 0.0f, 0.0f };
     std::array<float, 2> distortionToneState { 0.0f, 0.0f };
     std::array<float, 2> fuzzToneState { 0.0f, 0.0f };
     std::array<std::vector<float>, 2> chorusDelayBuffer;
     int chorusDelayPosition = 0;
     double chorusPhase = 0.0;
+    std::array<std::vector<float>, 2> flangerDelayBuffer;
+    int flangerDelayPosition = 0;
+    double flangerPhase = 0.0;
     std::vector<float> limiterDelayLeft, limiterDelayRight;
     int limiterLookaheadSamples = 1, limiterDelayPosition = 0, limiterHoldSamples = 0;
     float limiterEnvelope = 0.0f;

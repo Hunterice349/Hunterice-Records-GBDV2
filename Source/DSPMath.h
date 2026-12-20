@@ -114,4 +114,17 @@ inline float linearInterpolate (float a, float b, float fraction) noexcept
     return a + t * (b - a);
 }
 
+ 
+inline float flangerModulationDelayMs (float manualMs, float depthMs, float phase) noexcept
+{
+    if (! std::isfinite (manualMs) || ! std::isfinite (depthMs) || ! std::isfinite (phase)) return 2.0f;
+    return std::clamp (manualMs + std::max (0.0f, depthMs) * std::sin (phase), 0.2f, 15.0f);
+}
+inline float flangerFeedbackSample (float input, float delayed, float feedback) noexcept
+{
+    if (! std::isfinite (input) || ! std::isfinite (delayed) || ! std::isfinite (feedback)) return 0.0f;
+    const float fb = std::clamp (feedback, -0.95f, 0.95f);
+    return std::clamp (input + delayed * fb, -64.0f, 64.0f);
+}
+
 }
