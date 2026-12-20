@@ -55,6 +55,15 @@ int main()
     near (distortionSample (0.5f, 4.0f, -1.0f), distortionSample (0.5f, 4.0f, 0.0f), 1.0e-6f, "distortion shape lower clamp");
     near (distortionSample (0.5f, 4.0f, 2.0f), distortionSample (0.5f, 4.0f, 1.0f), 1.0e-6f, "distortion shape upper clamp");
 
+    // Fuzz: symmetric at neutral bias, even-harmonic asymmetry away from centre.
+    near (fuzzSample (0.0f, 8.0f, 0.7f), 0.0f, 1.0e-6f, "fuzz zero input has no DC offset");
+    near (fuzzSample (0.35f, 5.0f, 0.0f), -fuzzSample (-0.35f, 5.0f, 0.0f), 1.0e-6f, "fuzz neutral bias symmetry");
+    check (std::abs (fuzzSample (0.35f, 5.0f, 0.8f) + fuzzSample (-0.35f, 5.0f, 0.8f)) > 1.0e-3f,
+        "fuzz bias creates asymmetric harmonics");
+    check (std::isfinite (fuzzSample (64.0f, 63.1f, 1.0f)), "fuzz finite extreme input");
+    near (fuzzSample (0.5f, 4.0f, -2.0f), fuzzSample (0.5f, 4.0f, -1.0f), 1.0e-6f, "fuzz bias lower clamp");
+    near (fuzzSample (0.5f, 4.0f, 2.0f), fuzzSample (0.5f, 4.0f, 1.0f), 1.0e-6f, "fuzz bias upper clamp");
+
     if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\n";
     return failures == 0 ? 0 : 1;
 }

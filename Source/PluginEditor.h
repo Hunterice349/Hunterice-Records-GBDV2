@@ -16,13 +16,15 @@ private:
     juce::Slider limiterCeilingSlider, limiterReleaseSlider;
     juce::Slider overdriveDriveSlider, overdriveToneSlider, overdriveMixSlider, overdriveLevelSlider;
     juce::Slider distortionDriveSlider, distortionShapeSlider, distortionToneSlider, distortionMixSlider, distortionLevelSlider;
-    juce::ToggleButton polarityButton { "POLARITY INVERT" }, gateButton { "GATE ENABLE" }, expanderButton { "EXPANDER ENABLE" }, compButton { "COMPRESSOR ENABLE" }, limiterButton { "LIMITER ENABLE" }, overdriveButton { "OVERDRIVE ENABLE" }, distortionButton { "DISTORTION ENABLE" };
+    juce::Slider fuzzDriveSlider, fuzzBiasSlider, fuzzToneSlider, fuzzMixSlider, fuzzLevelSlider;
+    juce::ToggleButton polarityButton { "POLARITY INVERT" }, gateButton { "GATE ENABLE" }, expanderButton { "EXPANDER ENABLE" }, compButton { "COMPRESSOR ENABLE" }, limiterButton { "LIMITER ENABLE" }, overdriveButton { "OVERDRIVE ENABLE" }, distortionButton { "DISTORTION ENABLE" }, fuzzButton { "FUZZ ENABLE" };
     juce::Label titleLabel, inputLabel, outputLabel, balanceLabel, gateLabel;
     juce::Label expanderThresholdLabel, expanderRatioLabel, expanderRangeLabel, expanderAttackLabel, expanderReleaseLabel;
     juce::Label compThresholdLabel, compRatioLabel, compAttackLabel, compReleaseLabel, compMakeupLabel;
     juce::Label limiterCeilingLabel, limiterReleaseLabel;
     juce::Label overdriveDriveLabel, overdriveToneLabel, overdriveMixLabel, overdriveLevelLabel;
     juce::Label distortionDriveLabel, distortionShapeLabel, distortionToneLabel, distortionMixLabel, distortionLevelLabel;
+    juce::Label fuzzDriveLabel, fuzzBiasLabel, fuzzToneLabel, fuzzMixLabel, fuzzLevelLabel;
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
     std::unique_ptr<SliderAttachment> inputAttachment, outputAttachment, balanceAttachment, gateThresholdAttachment;
@@ -31,6 +33,7 @@ private:
     std::unique_ptr<SliderAttachment> limiterCeilingAttachment, limiterReleaseAttachment;
     std::unique_ptr<SliderAttachment> overdriveDriveAttachment, overdriveToneAttachment, overdriveMixAttachment, overdriveLevelAttachment;
     std::unique_ptr<SliderAttachment> distortionDriveAttachment, distortionShapeAttachment, distortionToneAttachment, distortionMixAttachment, distortionLevelAttachment;
-    std::unique_ptr<ButtonAttachment> polarityAttachment, gateAttachment, expanderAttachment, compAttachment, limiterAttachment, overdriveAttachment, distortionAttachment;
+    std::unique_ptr<SliderAttachment> fuzzDriveAttachment, fuzzBiasAttachment, fuzzToneAttachment, fuzzMixAttachment, fuzzLevelAttachment;
+    std::unique_ptr<ButtonAttachment> polarityAttachment, gateAttachment, expanderAttachment, compAttachment, limiterAttachment, overdriveAttachment, distortionAttachment, fuzzAttachment;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HuntericeGPEditor)
 };

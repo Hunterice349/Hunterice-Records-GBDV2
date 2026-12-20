@@ -63,4 +63,24 @@ inline float distortionSample (float input, float driveGain, float shape) noexce
     return soft + blend * (hard - soft);
 }
 
+// Asymmetric, bias-controlled fuzz transfer. Positive and negative half-cycles
+// use different drive curves, creating even harmonics without a DC offset.
+inline float fuzzSample (float input, float driveGain, float bias) noexcept
+{
+    if (! std::isfinite (input) || ! std::isfinite (driveGain) || ! std::isfinite (bias))
+        return 0.0f;
+    const float drive = std::clamp (driveGain, 1.0f, 64.0f);
+    const float asymmetry = std::clamp (bias, -1.0f, 1.0f);
+    const float positiveDrive = drive * (1.0f + 0.85f * asymmetry);
+    const float negativeDrive = drive * (1.0f - 0.85f * asymmetry);
+    const float x = std::clamp (input, -64.0f, 64.0f);
+    if (x >= 0.0f)
+    {
+        const float normaliser = std::max (1.0e-6f, std::tanh (positiveDrive));
+        return std::tanh (x * positiveDrive) / normaliser;
+    }
+    const float normaliser = std::max (1.0e-6f, std::tanh (negativeDrive));
+    return std::tanh (x * negativeDrive) / normaliser;
+}
+
 }

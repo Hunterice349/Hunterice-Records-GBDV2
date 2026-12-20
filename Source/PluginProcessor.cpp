@@ -96,6 +96,22 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("distortionLevel", "Distortion Level",
         juce::NormalisableRange<float> (-24.0f, 12.0f, 0.1f), 0.0f,
         juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("fuzzEnabled", "Fuzz", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("fuzzDrive", "Fuzz Drive",
+        juce::NormalisableRange<float> (0.0f, 36.0f, 0.1f), 18.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("fuzzBias", "Fuzz Bias",
+        juce::NormalisableRange<float> (-100.0f, 100.0f, 0.1f), 0.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("fuzzTone", "Fuzz Tone",
+        juce::NormalisableRange<float> (500.0f, 16000.0f, 1.0f, 0.35f), 4500.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("fuzzMix", "Fuzz Mix",
+        juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("fuzzLevel", "Fuzz Level",
+        juce::NormalisableRange<float> (-24.0f, 12.0f, 0.1f), 0.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("dB")));
     return layout;
 }
 
@@ -123,6 +139,11 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     distortionToneSmoother.reset (processingSampleRate, 0.02);
     distortionMixSmoother.reset (processingSampleRate, 0.005);
     distortionLevelSmoother.reset (processingSampleRate, 0.02);
+    fuzzDriveSmoother.reset (processingSampleRate, 0.02);
+    fuzzBiasSmoother.reset (processingSampleRate, 0.02);
+    fuzzToneSmoother.reset (processingSampleRate, 0.02);
+    fuzzMixSmoother.reset (processingSampleRate, 0.005);
+    fuzzLevelSmoother.reset (processingSampleRate, 0.02);
     limiterLookaheadSamples = juce::jmax (1, juce::roundToInt (processingSampleRate * 0.005));
     limiterDelayLeft.assign (static_cast<size_t> (limiterLookaheadSamples), 0.0f);
     limiterDelayRight.assign (static_cast<size_t> (limiterLookaheadSamples), 0.0f);
@@ -146,6 +167,14 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
         ? parameters.getRawParameterValue ("distortionMix")->load() * 0.01f : 0.0f);
     distortionLevelSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("distortionLevel")->load()));
     distortionToneState = { 0.0f, 0.0f };
+    fuzzDriveSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("fuzzDrive")->load()));
+    fuzzBiasSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("fuzzBias")->load() * 0.01f);
+    fuzzToneSmoother.setCurrentAndTargetValue (std::exp (-juce::MathConstants<float>::twoPi
+        * parameters.getRawParameterValue ("fuzzTone")->load() / static_cast<float> (processingSampleRate)));
+    fuzzMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("fuzzEnabled")->load() > 0.5f
+        ? parameters.getRawParameterValue ("fuzzMix")->load() * 0.01f : 0.0f);
+    fuzzLevelSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("fuzzLevel")->load()));
+    fuzzToneState = { 0.0f, 0.0f };
     setLatencySamples (limiterLookaheadSamples);
     inputGainSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("inputGain")->load()));
     outputGainSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("outputGain")->load()));
@@ -237,6 +266,18 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         * distortionToneHz / static_cast<float> (processingSampleRate)));
     distortionMixSmoother.setTargetValue (distortionMix);
     distortionLevelSmoother.setTargetValue (juce::Decibels::decibelsToGain (distortionLevelDb));
+    const bool fuzzEnabled = parameters.getRawParameterValue ("fuzzEnabled")->load() > 0.5f;
+    const float fuzzDriveDb = parameters.getRawParameterValue ("fuzzDrive")->load();
+    const float fuzzBias = parameters.getRawParameterValue ("fuzzBias")->load() * 0.01f;
+    const float fuzzToneHz = parameters.getRawParameterValue ("fuzzTone")->load();
+    const float fuzzMix = fuzzEnabled ? parameters.getRawParameterValue ("fuzzMix")->load() * 0.01f : 0.0f;
+    const float fuzzLevelDb = parameters.getRawParameterValue ("fuzzLevel")->load();
+    fuzzDriveSmoother.setTargetValue (juce::Decibels::decibelsToGain (fuzzDriveDb));
+    fuzzBiasSmoother.setTargetValue (fuzzBias);
+    fuzzToneSmoother.setTargetValue (std::exp (-juce::MathConstants<float>::twoPi
+        * fuzzToneHz / static_cast<float> (processingSampleRate)));
+    fuzzMixSmoother.setTargetValue (fuzzMix);
+    fuzzLevelSmoother.setTargetValue (juce::Decibels::decibelsToGain (fuzzLevelDb));
     const float compAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * compAttackMs * 0.001));
     const float compReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * compReleaseMs * 0.001));
 
@@ -245,7 +286,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     float* data[2] = { nullptr, nullptr };
     for (int ch = 0; ch < channels; ++ch) data[ch] = buffer.getWritePointer (ch);
 
-    // Input trim -> polarity -> gate -> expander -> compressor -> overdrive -> distortion -> master -> limiter -> balance.
+    // Input trim -> polarity -> gate -> expander -> compressor -> overdrive -> distortion -> fuzz -> master -> limiter -> balance.
     for (int i = 0; i < samples; ++i)
     {
         const float input = inputGainSmoother.getNextValue();
@@ -356,6 +397,24 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
                 * (shaped - distortionToneState[static_cast<size_t> (ch)]);
             const float wet = distortionToneState[static_cast<size_t> (ch)] * distortionLevel;
             const float output = dry + distortionMixValue * (wet - dry);
+            data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
+        }
+
+        // Fuzz adds controllable even-harmonic character through asymmetric half-cycle saturation.
+        // Bias, drive, tone, mix and output level are smoothed; bypass blends to exact dry unity.
+        const float fuzzDrive = fuzzDriveSmoother.getNextValue();
+        const float fuzzBiasValue = fuzzBiasSmoother.getNextValue();
+        const float fuzzToneCoeff = fuzzToneSmoother.getNextValue();
+        const float fuzzMixValue = fuzzMixSmoother.getNextValue();
+        const float fuzzLevel = fuzzLevelSmoother.getNextValue();
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            const float dry = data[ch][i];
+            const float shaped = gbdv::dsp::fuzzSample (dry, fuzzDrive, fuzzBiasValue);
+            fuzzToneState[static_cast<size_t> (ch)] += fuzzToneCoeff
+                * (shaped - fuzzToneState[static_cast<size_t> (ch)]);
+            const float wet = fuzzToneState[static_cast<size_t> (ch)] * fuzzLevel;
+            const float output = dry + fuzzMixValue * (wet - dry);
             data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
         }
 
