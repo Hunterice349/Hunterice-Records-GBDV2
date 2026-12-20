@@ -125,6 +125,8 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float gateClose = gateOpen * 0.70710678f;
     const float gateAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.002));
     const float gateReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.080));
+    const float gateGainAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.005));
+    const float gateGainReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.100));
 
     const bool expanderEnabled = parameters.getRawParameterValue ("expanderEnabled")->load() > 0.5f;
     const float expanderThreshold = parameters.getRawParameterValue ("expanderThreshold")->load();
@@ -132,6 +134,10 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float expanderRange = parameters.getRawParameterValue ("expanderRange")->load();
     const float expanderAttackMs = parameters.getRawParameterValue ("expanderAttack")->load();
     const float expanderReleaseMs = parameters.getRawParameterValue ("expanderRelease")->load();
+    const float expanderDetectorAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * expanderAttackMs * 0.001));
+    const float expanderDetectorReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * expanderReleaseMs * 0.001));
+    const float expanderGainAttackCoeff = expanderDetectorAttackCoeff;
+    const float expanderGainReleaseCoeff = expanderDetectorReleaseCoeff;
     const bool compEnabled = parameters.getRawParameterValue ("compressorEnabled")->load() > 0.5f;
     const float compThreshold = parameters.getRawParameterValue ("compressorThreshold")->load();
     const float compRatio = juce::jmax (1.0f, parameters.getRawParameterValue ("compressorRatio")->load());
@@ -172,8 +178,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         }
         else gateIsOpen = true;
         const float gateTarget = gateIsOpen ? 1.0f : 0.0f;
-        const float gateTime = gateTarget > gateGain ? 0.005f : 0.100f;
-        const float gateGainCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * gateTime));
+        const float gateGainCoeff = gateTarget > gateGain ? gateGainAttackCoeff : gateGainReleaseCoeff;
         gateGain += gateGainCoeff * (gateTarget - gateGain);
         for (int ch = 0; ch < channels; ++ch)
             data[ch][i] *= gateGain;
@@ -181,8 +186,8 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         float expanderDetector = 0.0f;
         for (int ch = 0; ch < channels; ++ch)
             expanderDetector = juce::jmax (expanderDetector, std::abs (data[ch][i]));
-        const float expanderDetectorCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate
-            * (expanderDetector > expanderEnvelope ? expanderAttackMs : expanderReleaseMs) * 0.001));
+        const float expanderDetectorCoeff = expanderDetector > expanderEnvelope
+            ? expanderDetectorAttackCoeff : expanderDetectorReleaseCoeff;
         expanderEnvelope += expanderDetectorCoeff * (expanderDetector - expanderEnvelope);
         float targetExpanderGain = 1.0f;
         if (expanderEnabled && expanderEnvelope > 1.0e-9f)
@@ -194,8 +199,8 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         }
         else if (expanderEnabled)
             targetExpanderGain = juce::Decibels::decibelsToGain (-expanderRange);
-        const float expanderGainTime = targetExpanderGain < expanderGain ? expanderAttackMs : expanderReleaseMs;
-        const float expanderGainCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * expanderGainTime * 0.001));
+        const float expanderGainCoeff = targetExpanderGain < expanderGain
+            ? expanderGainAttackCoeff : expanderGainReleaseCoeff;
         expanderGain += expanderGainCoeff * (targetExpanderGain - expanderGain);
         for (int ch = 0; ch < channels; ++ch)
             data[ch][i] *= expanderGain;
