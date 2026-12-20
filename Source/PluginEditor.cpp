@@ -37,11 +37,31 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     inputAttachment = std::make_unique<SliderAttachment> (processor.parameters, "inputGain", inputSlider);
     outputAttachment = std::make_unique<SliderAttachment> (processor.parameters, "outputGain", outputSlider);
 
+    gateThresholdSlider.setSliderStyle (juce::Slider::LinearHorizontal);
+    gateThresholdSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 72, 22);
+    gateThresholdSlider.setRange (-80.0, 0.0, 0.1);
+    gateThresholdSlider.setTextValueSuffix (" dB");
+    gateThresholdSlider.setColour (juce::Slider::trackColourId, juce::Colour (0xffd49b48));
+    gateThresholdSlider.setColour (juce::Slider::textBoxTextColourId, juce::Colours::white);
+    gateThresholdSlider.setColour (juce::Slider::textBoxOutlineColourId, juce::Colour (0xff555555));
+    gateLabel.setText ("GATE THRESHOLD", juce::dontSendNotification);
+    gateLabel.setJustificationType (juce::Justification::centred);
+    gateLabel.setColour (juce::Label::textColourId, juce::Colour (0xffd9d9d9));
+    addAndMakeVisible (gateThresholdSlider);
+    addAndMakeVisible (gateLabel);
+    gateThresholdAttachment = std::make_unique<SliderAttachment> (processor.parameters, "gateThreshold", gateThresholdSlider);
+
     polarityButton.setClickingTogglesState (true);
     polarityButton.setColour (juce::ToggleButton::textColourId, juce::Colours::white);
     polarityButton.setColour (juce::ToggleButton::tickColourId, juce::Colour (0xffd49b48));
     addAndMakeVisible (polarityButton);
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
+
+    gateButton.setClickingTogglesState (true);
+    gateButton.setColour (juce::ToggleButton::textColourId, juce::Colours::white);
+    gateButton.setColour (juce::ToggleButton::tickColourId, juce::Colour (0xffd49b48));
+    addAndMakeVisible (gateButton);
+    gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
 }
 
 void HuntericeGPEditor::paint (juce::Graphics& g)
@@ -55,7 +75,7 @@ void HuntericeGPEditor::paint (juce::Graphics& g)
     g.fillRoundedRectangle (juce::Rectangle<float> (static_cast<float> (panel.getX()), static_cast<float> (panel.getY()),
         static_cast<float> (panel.getWidth()), 5.0f * scale), 2.0f * scale);
     g.setColour (juce::Colour (0xff8e969d)); g.setFont (12.0f * scale);
-    g.drawFittedText ("UNIVERSAL AUDIO MULTI-PROCESSOR  |  STAGE 2 FOUNDATION",
+    g.drawFittedText ("UNIVERSAL AUDIO MULTI-PROCESSOR  |  DSP UTILITY STAGE",
         juce::roundToInt (30.0f * scale), getHeight() - juce::roundToInt (42.0f * scale),
         getWidth() - juce::roundToInt (60.0f * scale), juce::roundToInt (20.0f * scale), juce::Justification::centred, 1);
 }
@@ -64,15 +84,18 @@ void HuntericeGPEditor::resized()
     const auto scale = static_cast<float> (getWidth()) / 760.0f;
     const auto s = [scale] (int v) { return juce::roundToInt (v * scale); };
     titleLabel.setFont (juce::Font (juce::FontOptions (s (25) * 1.0f, juce::Font::bold)));
-    titleLabel.setBounds (s (34), s (28), s (692), s (70));
+    titleLabel.setBounds (s (34), s (22), s (692), s (60));
     constexpr int knobWidth = 160, gap = 30;
     const int startX = (760 - (knobWidth * 3 + gap * 2)) / 2;
-    inputLabel.setBounds (s (startX), s (108), s (knobWidth), s (25));
-    outputLabel.setBounds (s (startX + knobWidth + gap), s (108), s (knobWidth), s (25));
-    balanceLabel.setBounds (s (startX + (knobWidth + gap) * 2), s (108), s (knobWidth), s (25));
-    inputSlider.setBounds (s (startX), s (140), s (knobWidth), s (190));
-    outputSlider.setBounds (s (startX + knobWidth + gap), s (140), s (knobWidth), s (190));
-    balanceSlider.setBounds (s (startX + (knobWidth + gap) * 2), s (140), s (knobWidth), s (190));
-    polarityButton.setBounds (s (250), s (345), s (260), s (34));
+    inputLabel.setBounds (s (startX), s (92), s (knobWidth), s (25));
+    outputLabel.setBounds (s (startX + knobWidth + gap), s (92), s (knobWidth), s (25));
+    balanceLabel.setBounds (s (startX + (knobWidth + gap) * 2), s (92), s (knobWidth), s (25));
+    inputSlider.setBounds (s (startX), s (120), s (knobWidth), s (170));
+    outputSlider.setBounds (s (startX + knobWidth + gap), s (120), s (knobWidth), s (170));
+    balanceSlider.setBounds (s (startX + (knobWidth + gap) * 2), s (120), s (knobWidth), s (170));
+    polarityButton.setBounds (s (90), s (310), s (220), s (34));
+    gateButton.setBounds (s (450), s (310), s (220), s (34));
+    gateLabel.setBounds (s (110), s (356), s (170), s (24));
+    gateThresholdSlider.setBounds (s (280), s (350), s (370), s (36));
     processor.setLastEditorSize (getWidth(), getHeight());
 }
