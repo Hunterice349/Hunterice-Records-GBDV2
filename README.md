@@ -2,14 +2,14 @@
 
 A compact, Windows-first VST3 universal audio multi-processor for guitar, bass, vocals, synthesizers, keyboards, drum buses and other mono/stereo sources. It is an audio effect, not an instrument. FL Studio is the first DAW validation target, with host-neutral VST3 compatibility as a design goal.
 
-## Current verified state — Stage 1
+## Current verified state
 - JUCE 8.0.4 / C++17 / CMake project.
 - Windows x64 VST3 GitHub Actions build.
 - Mono and stereo layouts.
 - Parameter state persistence.
-- Basic input and output gain processing.
+- Basic input and output gain processing, now with a 20 ms shared gain ramp to reduce clicks/zipper noise during automation.
 - Initial dark hardware-inspired interface.
-- Build #5 succeeded, including configure, compile and artifact upload. This confirms CI packaging, not yet operation inside FL Studio.
+- Build #6 succeeded: configure, compile and artifact upload. This confirms CI packaging, not operation inside FL Studio.
 
 ## Product control layout
 PRESET encoder, LIBRARY encoder (press to insert effect), CHAIN SELECT encoder, MASTER encoder, six context-sensitive SMART KNOBS, POSITION slider, FS1 selected-effect bypass, FS2 global bypass and one screen for library, chain, selected effect, parameter values and preset status.
@@ -17,7 +17,7 @@ PRESET encoder, LIBRARY encoder (press to insert effect), CHAIN SELECT encoder, 
 The six smart knobs display their current parameter labels and values. Their travel is bounded (minimum to maximum), not endless 360-degree rotation. The screen order and actual DSP order must always agree.
 
 ## Processing concept
-Input trim → ordered, reorderable effect chain → output/master stage. The chain will have a bounded capacity and CPU/resource guard. Presets store effect IDs, order, bypass states and parameter values—not audio recordings. Presets and optional assets are loaded on demand.
+Input trim → ordered, reorderable effect chain → output/master stage. The chain will have a bounded capacity and CPU/resource guard. Presets store effect IDs, order, bypass states and parameter values—not audio. Presets and optional assets are loaded on demand.
 
 ## Effect catalogue (phased)
 - Utility: trim, polarity, mono/stereo tools, pan/balance, gate.

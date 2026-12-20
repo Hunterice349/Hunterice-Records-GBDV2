@@ -35,5 +35,9 @@ public:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
 private:
+    // One shared linear gain ramp keeps both channels sample-aligned and avoids
+    // clicks when either gain parameter is automated or changed from the UI.
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> gainSmoother;
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HuntericeGPProcessor)
 };
