@@ -169,9 +169,10 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         for (int ch = 0; ch < channels; ++ch)
         {
             // Prevent invalid host/input samples from poisoning detectors and smoother state.
-            if (! std::isfinite (data[ch][i]))
-                data[ch][i] = 0.0f;
-            data[ch][i] *= input * polarity;
+            const float gainedSample = data[ch][i] * input * polarity;
+            // Keep extreme but finite host samples from overflowing linked detectors.
+            data[ch][i] = std::isfinite (gainedSample)
+                ? juce::jlimit (-64.0f, 64.0f, gainedSample) : 0.0f;
         }
 
         float detector = 0.0f;
