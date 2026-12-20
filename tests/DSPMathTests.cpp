@@ -1,6 +1,7 @@
 #include "DSPMath.h"
 #include <cmath>
 #include <iostream>
+#include <limits>
 
 namespace
 {
