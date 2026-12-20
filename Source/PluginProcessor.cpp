@@ -137,6 +137,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("flangerManual", "Flanger Manual", juce::NormalisableRange<float> (0.2f, 10.0f, 0.01f), 2.0f, juce::AudioParameterFloatAttributes().withLabel ("ms")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("flangerFeedback", "Flanger Feedback", juce::NormalisableRange<float> (-95.0f, 95.0f, 0.1f), 35.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("flangerMix", "Flanger Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 50.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("phaserEnabled", "Phaser", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("phaserRate", "Phaser Rate", juce::NormalisableRange<float> (0.05f, 5.0f, 0.01f), 0.4f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("phaserDepth", "Phaser Depth", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 65.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("phaserCentre", "Phaser Centre", juce::NormalisableRange<float> (150.0f, 2500.0f, 1.0f, 0.35f), 700.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("phaserFeedback", "Phaser Feedback", juce::NormalisableRange<float> (-90.0f, 90.0f, 0.1f), 35.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("phaserMix", "Phaser Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 50.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     return layout;
 }
 
@@ -183,6 +189,15 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     flangerManualSmoother.reset (processingSampleRate, 0.02);
     flangerFeedbackSmoother.reset (processingSampleRate, 0.02);
     flangerMixSmoother.reset (processingSampleRate, 0.005);
+    phaserRateSmoother.reset (processingSampleRate, 0.02);
+    phaserDepthSmoother.reset (processingSampleRate, 0.02);
+    phaserCentreSmoother.reset (processingSampleRate, 0.02);
+    phaserFeedbackSmoother.reset (processingSampleRate, 0.02);
+    phaserMixSmoother.reset (processingSampleRate, 0.005);
+    phaserXState = {};
+    phaserYState = {};
+    phaserFeedbackState = { 0.0f, 0.0f };
+    phaserPhase = 0.0;
     const auto flangerBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.020) + 4));
     for (auto& channel : flangerDelayBuffer) channel.assign (flangerBufferSize, 0.0f);
     flangerDelayPosition = 0;
@@ -362,6 +377,17 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     flangerManualSmoother.setTargetValue (flangerManual);
     flangerFeedbackSmoother.setTargetValue (flangerFeedback);
     flangerMixSmoother.setTargetValue (flangerMix);
+    const bool phaserEnabled = parameters.getRawParameterValue ("phaserEnabled")->load() > 0.5f;
+    const float phaserRate = parameters.getRawParameterValue ("phaserRate")->load();
+    const float phaserDepth = parameters.getRawParameterValue ("phaserDepth")->load() * 0.01f;
+    const float phaserCentre = parameters.getRawParameterValue ("phaserCentre")->load();
+    const float phaserFeedback = phaserEnabled ? parameters.getRawParameterValue ("phaserFeedback")->load() * 0.01f : 0.0f;
+    const float phaserMix = phaserEnabled ? parameters.getRawParameterValue ("phaserMix")->load() * 0.01f : 0.0f;
+    phaserRateSmoother.setTargetValue (phaserRate);
+    phaserDepthSmoother.setTargetValue (phaserDepth);
+    phaserCentreSmoother.setTargetValue (phaserCentre);
+    phaserFeedbackSmoother.setTargetValue (phaserFeedback);
+    phaserMixSmoother.setTargetValue (phaserMix);
     chorusRateSmoother.setTargetValue (chorusRate);
     chorusDepthSmoother.setTargetValue (chorusDepth);
     chorusDelaySmoother.setTargetValue (chorusDelay);
@@ -379,7 +405,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     float* data[2] = { nullptr, nullptr };
     for (int ch = 0; ch < channels; ++ch) data[ch] = buffer.getWritePointer (ch);
 
-    // Input trim -> polarity -> gate -> expander -> compressor -> overdrive -> distortion -> fuzz -> saturation -> chorus -> master -> limiter -> balance.
+    // Input trim -> polarity -> gate -> expander -> compressor -> overdrive -> distortion -> fuzz -> saturation -> chorus -> flanger -> phaser -> master -> limiter -> balance.
     for (int i = 0; i < samples; ++i)
     {
         const float input = inputGainSmoother.getNextValue();
@@ -583,6 +609,31 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         if (flangerPhase >= juce::MathConstants<double>::twoPi) flangerPhase -= juce::MathConstants<double>::twoPi;
         if (++flangerDelayPosition >= static_cast<int> (flangerDelayBuffer[0].size())) flangerDelayPosition = 0;
 
+        // Phaser: four cascaded first-order all-pass stages with bounded feedback.
+        const float phaserRateValue = phaserRateSmoother.getNextValue();
+        const float phaserDepthValue = phaserDepthSmoother.getNextValue();
+        const float phaserCentreValue = phaserCentreSmoother.getNextValue();
+        const float phaserFeedbackValue = phaserFeedbackSmoother.getNextValue();
+        const float phaserMixValue = phaserMixSmoother.getNextValue();
+        const double phaserIncrement = juce::MathConstants<double>::twoPi * static_cast<double> (phaserRateValue) / processingSampleRate;
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            const float dry = data[ch][i];
+            const double channelPhase = phaserPhase + (ch == 1 ? juce::MathConstants<double>::halfPi : 0.0);
+            const float sweepOctaves = phaserDepthValue * 2.0f * static_cast<float> (std::sin (channelPhase));
+            const float frequency = juce::jlimit (80.0f, static_cast<float> (processingSampleRate * 0.20), phaserCentreValue * std::pow (2.0f, sweepOctaves));
+            const float tangent = std::tan (juce::MathConstants<float>::pi * frequency / static_cast<float> (processingSampleRate));
+            const float coefficient = juce::jlimit (-0.98f, 0.98f, (tangent - 1.0f) / (tangent + 1.0f));
+            float stageSample = dry + phaserFeedbackValue * phaserFeedbackState[static_cast<size_t> (ch)];
+            for (size_t stage = 0; stage < 4; ++stage)
+                stageSample = gbdv::dsp::phaserAllpassSample (stageSample, coefficient, phaserXState[static_cast<size_t> (ch)][stage], phaserYState[static_cast<size_t> (ch)][stage]);
+            phaserFeedbackState[static_cast<size_t> (ch)] = juce::jlimit (-8.0f, 8.0f, stageSample);
+            const float output = dry + phaserMixValue * (stageSample - dry);
+            data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
+        }
+        phaserPhase += phaserIncrement;
+        if (phaserPhase >= juce::MathConstants<double>::twoPi) phaserPhase -= juce::MathConstants<double>::twoPi;
+
         const float leftBalance = channels == 2 ? balanceLeftSmoother.getNextValue() : 1.0f;
         const float rightBalance = channels == 2 ? balanceRightSmoother.getNextValue() : 1.0f;
         const float master = outputGainSmoother.getNextValue();
@@ -633,7 +684,7 @@ void HuntericeGPProcessor::setLastEditorSize (int width, int height) noexcept
 {
     juce::ignoreUnused (height);
     const int safeWidth = juce::jlimit (660, 1520, width);
-    const int aspectHeight = juce::roundToInt (safeWidth * 1060.0 / 760.0);
+    const int aspectHeight = juce::roundToInt (safeWidth * 1280.0 / 760.0);
     lastEditorWidth.store (safeWidth, std::memory_order_relaxed);
     lastEditorHeight.store (aspectHeight, std::memory_order_relaxed);
 }

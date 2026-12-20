@@ -20,7 +20,8 @@ private:
     juce::Slider saturationDriveSlider, saturationWarmthSlider, saturationMixSlider, saturationLevelSlider;
     juce::Slider chorusRateSlider, chorusDepthSlider, chorusDelaySlider, chorusMixSlider, chorusWidthSlider;
     juce::Slider flangerRateSlider, flangerDepthSlider, flangerManualSlider, flangerFeedbackSlider, flangerMixSlider;
-    juce::ToggleButton polarityButton { "POLARITY INVERT" }, gateButton { "GATE ENABLE" }, expanderButton { "EXPANDER ENABLE" }, compButton { "COMPRESSOR ENABLE" }, limiterButton { "LIMITER ENABLE" }, overdriveButton { "OVERDRIVE ENABLE" }, distortionButton { "DISTORTION ENABLE" }, fuzzButton { "FUZZ ENABLE" }, saturationButton { "SATURATION ENABLE" }, chorusButton { "CHORUS ENABLE" }, flangerButton { "FLANGER ENABLE" };
+    juce::Slider phaserRateSlider, phaserDepthSlider, phaserCentreSlider, phaserFeedbackSlider, phaserMixSlider;
+    juce::ToggleButton polarityButton { "POLARITY INVERT" }, gateButton { "GATE ENABLE" }, expanderButton { "EXPANDER ENABLE" }, compButton { "COMPRESSOR ENABLE" }, limiterButton { "LIMITER ENABLE" }, overdriveButton { "OVERDRIVE ENABLE" }, distortionButton { "DISTORTION ENABLE" }, fuzzButton { "FUZZ ENABLE" }, saturationButton { "SATURATION ENABLE" }, chorusButton { "CHORUS ENABLE" }, flangerButton { "FLANGER ENABLE" }, phaserButton { "PHASER ENABLE" };
     juce::Label titleLabel, inputLabel, outputLabel, balanceLabel, gateLabel;
     juce::Label expanderThresholdLabel, expanderRatioLabel, expanderRangeLabel, expanderAttackLabel, expanderReleaseLabel;
     juce::Label compThresholdLabel, compRatioLabel, compAttackLabel, compReleaseLabel, compMakeupLabel;
@@ -31,6 +32,7 @@ private:
     juce::Label saturationDriveLabel, saturationWarmthLabel, saturationMixLabel, saturationLevelLabel;
     juce::Label chorusRateLabel, chorusDepthLabel, chorusDelayLabel, chorusMixLabel, chorusWidthLabel;
     juce::Label flangerRateLabel, flangerDepthLabel, flangerManualLabel, flangerFeedbackLabel, flangerMixLabel;
+    juce::Label phaserRateLabel, phaserDepthLabel, phaserCentreLabel, phaserFeedbackLabel, phaserMixLabel;
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
     std::unique_ptr<SliderAttachment> inputAttachment, outputAttachment, balanceAttachment, gateThresholdAttachment;
@@ -43,6 +45,7 @@ private:
     std::unique_ptr<SliderAttachment> saturationDriveAttachment, saturationWarmthAttachment, saturationMixAttachment, saturationLevelAttachment;
     std::unique_ptr<SliderAttachment> chorusRateAttachment, chorusDepthAttachment, chorusDelayAttachment, chorusMixAttachment, chorusWidthAttachment;
     std::unique_ptr<SliderAttachment> flangerRateAttachment, flangerDepthAttachment, flangerManualAttachment, flangerFeedbackAttachment, flangerMixAttachment;
-    std::unique_ptr<ButtonAttachment> polarityAttachment, gateAttachment, expanderAttachment, compAttachment, limiterAttachment, overdriveAttachment, distortionAttachment, fuzzAttachment, saturationAttachment, chorusAttachment, flangerAttachment;
+    std::unique_ptr<SliderAttachment> phaserRateAttachment, phaserDepthAttachment, phaserCentreAttachment, phaserFeedbackAttachment, phaserMixAttachment;
+    std::unique_ptr<ButtonAttachment> polarityAttachment, gateAttachment, expanderAttachment, compAttachment, limiterAttachment, overdriveAttachment, distortionAttachment, fuzzAttachment, saturationAttachment, chorusAttachment, flangerAttachment, phaserAttachment;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HuntericeGPEditor)
 };

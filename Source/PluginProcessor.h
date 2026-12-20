@@ -49,6 +49,10 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> saturationMixSmoother, saturationLevelSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> chorusRateSmoother, chorusDepthSmoother, chorusDelaySmoother, chorusMixSmoother, chorusWidthSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> flangerRateSmoother, flangerDepthSmoother, flangerManualSmoother, flangerFeedbackSmoother, flangerMixSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> phaserRateSmoother, phaserDepthSmoother, phaserCentreSmoother, phaserFeedbackSmoother, phaserMixSmoother;
+    std::array<std::array<float, 4>, 2> phaserXState {}, phaserYState {};
+    std::array<float, 2> phaserFeedbackState { 0.0f, 0.0f };
+    double phaserPhase = 0.0;
     std::array<float, 2> overdriveToneState { 0.0f, 0.0f };
     std::array<float, 2> distortionToneState { 0.0f, 0.0f };
     std::array<float, 2> fuzzToneState { 0.0f, 0.0f };

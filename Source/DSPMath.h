@@ -127,4 +127,16 @@ inline float flangerFeedbackSample (float input, float delayed, float feedback) 
     return std::clamp (input + delayed * fb, -64.0f, 64.0f);
 }
 
+
+// One stable first-order all-pass section; state is owned by the processor.
+inline float phaserAllpassSample (float input, float coefficient, float& previousInput, float& previousOutput) noexcept
+{
+    if (! std::isfinite (input) || ! std::isfinite (coefficient)) { previousInput = previousOutput = 0.0f; return 0.0f; }
+    const float a = std::clamp (coefficient, -0.98f, 0.98f);
+    const float output = a * input + previousInput - a * previousOutput;
+    previousInput = std::clamp (input, -64.0f, 64.0f);
+    previousOutput = std::isfinite (output) ? std::clamp (output, -64.0f, 64.0f) : 0.0f;
+    return previousOutput;
+}
+
 }

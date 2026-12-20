@@ -6,9 +6,9 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
     setResizeLimits (660, 1024, 1520, 2360);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 1180.0);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 1280.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 1180.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 1280.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -135,6 +135,16 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     flangerManualAttachment = std::make_unique<SliderAttachment> (processor.parameters, "flangerManual", flangerManualSlider);
     flangerFeedbackAttachment = std::make_unique<SliderAttachment> (processor.parameters, "flangerFeedback", flangerFeedbackSlider);
     flangerMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "flangerMix", flangerMixSlider);
+    setupLinear (phaserRateSlider, phaserRateLabel, "PHASER RATE", " Hz", 0.05, 5.0, 0.01);
+    setupLinear (phaserDepthSlider, phaserDepthLabel, "PHASER DEPTH", " %", 0.0, 100.0, 0.1);
+    setupLinear (phaserCentreSlider, phaserCentreLabel, "PHASER CENTRE", " Hz", 150.0, 2500.0, 1.0);
+    setupLinear (phaserFeedbackSlider, phaserFeedbackLabel, "PHASER FEEDBACK", " %", -90.0, 90.0, 0.1);
+    setupLinear (phaserMixSlider, phaserMixLabel, "PHASER MIX", " %", 0.0, 100.0, 0.1);
+    phaserRateAttachment = std::make_unique<SliderAttachment> (processor.parameters, "phaserRate", phaserRateSlider);
+    phaserDepthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "phaserDepth", phaserDepthSlider);
+    phaserCentreAttachment = std::make_unique<SliderAttachment> (processor.parameters, "phaserCentre", phaserCentreSlider);
+    phaserFeedbackAttachment = std::make_unique<SliderAttachment> (processor.parameters, "phaserFeedback", phaserFeedbackSlider);
+    phaserMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "phaserMix", phaserMixSlider);
 
     auto setupButton = [this] (juce::ToggleButton& button, const juce::String& text)
     {
@@ -155,6 +165,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (saturationButton, "SATURATION ENABLE");
     setupButton (chorusButton, "CHORUS ENABLE");
     setupButton (flangerButton, "FLANGER ENABLE");
+    setupButton (phaserButton, "PHASER ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
     gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
     expanderAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "expanderEnabled", expanderButton);
@@ -166,6 +177,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     saturationAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "saturationEnabled", saturationButton);
     chorusAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "chorusEnabled", chorusButton);
     flangerAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "flangerEnabled", flangerButton);
+    phaserAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "phaserEnabled", phaserButton);
 }
 
 void HuntericeGPEditor::paint (juce::Graphics& g)
@@ -179,7 +191,7 @@ void HuntericeGPEditor::paint (juce::Graphics& g)
     g.fillRoundedRectangle (juce::Rectangle<float> (static_cast<float> (panel.getX()), static_cast<float> (panel.getY()),
         static_cast<float> (panel.getWidth()), 5.0f * scale), 2.0f * scale);
     g.setColour (juce::Colour (0xff8e969d)); g.setFont (12.0f * scale);
-    g.drawFittedText ("UNIVERSAL AUDIO MULTI-PROCESSOR  |  DYNAMICS + DRIVE",
+    g.drawFittedText ("UNIVERSAL AUDIO MULTI-PROCESSOR  |  DYNAMICS + DRIVE + MODULATION",
         juce::roundToInt (30.0f * scale), getHeight() - juce::roundToInt (25.0f * scale),
         getWidth() - juce::roundToInt (60.0f * scale), juce::roundToInt (20.0f * scale), juce::Justification::centred, 1);
 }
@@ -208,6 +220,7 @@ void HuntericeGPEditor::resized()
     saturationButton.setBounds (s (18), s (840), s (200), s (30));
     chorusButton.setBounds (s (18), s (936), s (180), s (30));
     flangerButton.setBounds (s (18), s (1050), s (180), s (30));
+    phaserButton.setBounds (s (18), s (1150), s (180), s (30));
 
     gateLabel.setBounds (s (24), s (307), s (135), s (18));
     gateThresholdSlider.setBounds (s (160), s (304), s (575), s (30));
@@ -279,6 +292,14 @@ void HuntericeGPEditor::resized()
         const int x = 18 + i * 146;
         flangerLabels[i]->setBounds (s (x), s (1084), s (138), s (17));
         flangerSliders[i]->setBounds (s (x), s (1102), s (138), s (40));
+    }
+    juce::Slider* phaserSliders[] = { &phaserRateSlider, &phaserDepthSlider, &phaserCentreSlider, &phaserFeedbackSlider, &phaserMixSlider };
+    juce::Label* phaserLabels[] = { &phaserRateLabel, &phaserDepthLabel, &phaserCentreLabel, &phaserFeedbackLabel, &phaserMixLabel };
+    for (int i = 0; i < 5; ++i)
+    {
+        const int x = 18 + i * 146;
+        phaserLabels[i]->setBounds (s (x), s (1184), s (138), s (17));
+        phaserSliders[i]->setBounds (s (x), s (1202), s (138), s (40));
     }
     processor.setLastEditorSize (getWidth(), getHeight());
 }

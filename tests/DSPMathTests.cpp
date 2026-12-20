@@ -88,6 +88,14 @@ int main()
     near (flangerFeedbackSample (1.0f, 0.5f, 0.5f), 1.25f, 1.0e-6f, "flanger positive feedback");
     near (flangerFeedbackSample (1.0f, 0.5f, -0.5f), 0.75f, 1.0e-6f, "flanger negative feedback");
     near (flangerFeedbackSample (1.0f, 100.0f, 1.0f), 64.0f, 1.0e-6f, "flanger feedback safety clamp");
+    float allpassX = 0.0f, allpassY = 0.0f;
+    near (phaserAllpassSample (1.0f, 0.0f, allpassX, allpassY), 1.0f, 1.0e-6f, "phaser zero coefficient impulse");
+    near (phaserAllpassSample (0.0f, 0.0f, allpassX, allpassY), 0.0f, 1.0e-6f, "phaser zero coefficient tail");
+    allpassX = allpassY = 0.0f;
+    check (std::isfinite (phaserAllpassSample (1.0f, 0.98f, allpassX, allpassY)), "phaser positive coefficient finite");
+    check (std::isfinite (phaserAllpassSample (-1.0f, -0.98f, allpassX, allpassY)), "phaser negative coefficient finite");
+    float clampedX = 0.0f, clampedY = 0.0f, boundedX = 0.0f, boundedY = 0.0f;
+    near (phaserAllpassSample (1.0f, 5.0f, clampedX, clampedY), phaserAllpassSample (1.0f, 0.98f, boundedX, boundedY), 1.0e-6f, "phaser coefficient upper clamp");
     if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\n";
     return failures == 0 ? 0 : 1;
 }
