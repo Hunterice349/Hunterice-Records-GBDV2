@@ -1,0 +1,40 @@
+#pragma once
+
+#include <algorithm>
+
+namespace gbdv::dsp
+{
+// Downward-expander gain reduction in dB. A zero range or 1:1 ratio is unity.
+inline float expanderGainDb (float levelDb, float thresholdDb, float ratio, float rangeDb) noexcept
+{
+    const float safeRatio = std::max (1.0f, ratio);
+    const float safeRange = std::max (0.0f, rangeDb);
+    if (levelDb >= thresholdDb || safeRange <= 0.0f || safeRatio <= 1.0f)
+        return 0.0f;
+    return std::max (-safeRange, (levelDb - thresholdDb) * (safeRatio - 1.0f));
+}
+
+// Positive compressor gain-reduction amount in dB, with a continuous soft knee.
+inline float compressorGainReductionDb (float overThresholdDb, float ratio, float kneeWidthDb) noexcept
+{
+    const float slope = 1.0f - 1.0f / std::max (1.0f, ratio);
+    const float width = std::max (0.0f, kneeWidthDb);
+    if (width <= 0.0f)
+        return std::max (0.0f, overThresholdDb) * slope;
+    const float half = width * 0.5f;
+    if (overThresholdDb >= half)
+        return overThresholdDb * slope;
+    if (overThresholdDb <= -half)
+        return 0.0f;
+    const float position = overThresholdDb + half;
+    return slope * position * position / (2.0f * width);
+}
+
+// Sample-peak limiter gain. Caller supplies positive linear peak and ceiling.
+inline float limiterGainForPeak (float peak, float ceiling) noexcept
+{
+    if (!(peak > ceiling) || !(peak > 0.0f) || !(ceiling > 0.0f))
+        return 1.0f;
+    return ceiling / peak;
+}
+}

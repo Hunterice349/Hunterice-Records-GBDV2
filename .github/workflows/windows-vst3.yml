@@ -17,8 +17,11 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -A x64
 
-      - name: Build VST3
-        run: cmake --build build --config Release --target HUNTERICE_GBDV_2_VST3 --parallel
+      - name: Build VST3 and DSP tests
+        run: cmake --build build --config Release --target HUNTERICE_GBDV_2_VST3 GBDV2_DSP_Tests --parallel
+
+      - name: Run DSP tests
+        run: ctest --test-dir build -C Release --output-on-failure
 
       - name: Upload VST3
         uses: actions/upload-artifact@v4

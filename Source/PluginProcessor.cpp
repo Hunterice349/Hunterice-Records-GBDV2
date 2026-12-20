@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "DSPMath.h"
 
 #include <cmath>
 
@@ -212,7 +213,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             const float levelDb = juce::Decibels::gainToDecibels (expanderEnvelope, -180.0f);
             if (levelDb < expanderThreshold)
                 targetExpanderGain = juce::Decibels::decibelsToGain (
-                    juce::jmax (-expanderRange, (levelDb - expanderThreshold) * (expanderRatio - 1.0f)));
+                    gbdv::dsp::expanderGainDb (levelDb, expanderThreshold, expanderRatio, expanderRange));
         }
         else if (expanderEnabled)
             targetExpanderGain = juce::Decibels::decibelsToGain (-expanderRange);
@@ -233,19 +234,8 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         {
             const float levelDb = juce::Decibels::gainToDecibels (compressorEnvelope, -180.0f);
             const float overDb = levelDb - compThreshold;
-            constexpr float kneeWidthDb = 6.0f;
-            const float kneeHalfDb = kneeWidthDb * 0.5f;
-            const float slope = 1.0f - 1.0f / compRatio;
-            float gainReductionDb = 0.0f;
-
-            // A fixed 6 dB soft knee avoids an abrupt slope change at threshold.
-            if (overDb >= kneeHalfDb)
-                gainReductionDb = overDb * slope;
-            else if (overDb > -kneeHalfDb)
-            {
-                const float kneePosition = overDb + kneeHalfDb;
-                gainReductionDb = slope * kneePosition * kneePosition / (2.0f * kneeWidthDb);
-            }
+            // Shared, unit-tested 6 dB soft-knee transfer curve.
+            const float gainReductionDb = gbdv::dsp::compressorGainReductionDb (overDb, compRatio, 6.0f);
             targetCompGain = juce::Decibels::decibelsToGain (-gainReductionDb);
         }
         // The envelope follower already applies the user-selected attack/release.
@@ -279,8 +269,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             limiterEnvelope = juce::jmax (limiterDetector, limiterEnvelope * limiterReleaseCoeff);
 
         const float limiterCeiling = limiterCeilingSmoother.getNextValue();
-        const float limiterGain = limiterEnvelope > limiterCeiling
-            ? limiterCeiling / juce::jmax (limiterEnvelope, 1.0e-9f) : 1.0f;
+        const float limiterGain = gbdv::dsp::limiterGainForPeak (limiterEnvelope, limiterCeiling);
         const float limiterMix = limiterMixSmoother.getNextValue();
         const float effectiveLimiterGain = 1.0f + limiterMix * (limiterGain - 1.0f);
 

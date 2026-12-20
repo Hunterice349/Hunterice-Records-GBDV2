@@ -54,3 +54,9 @@ target_link_libraries(HUNTERICE_GBDV_2 PRIVATE
     juce::juce_recommended_lto_flags
     juce::juce_recommended_warning_flags
 )
+
+# Lightweight deterministic DSP math tests (no audio device or DAW required).
+enable_testing()
+add_executable(GBDV2_DSP_Tests tests/DSPMathTests.cpp)
+target_include_directories(GBDV2_DSP_Tests PRIVATE Source)
+add_test(NAME GBDV2_DSP_Tests COMMAND GBDV2_DSP_Tests)

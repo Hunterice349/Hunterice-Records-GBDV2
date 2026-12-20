@@ -1,0 +1,44 @@
+#include "DSPMath.h"
+#include <cmath>
+#include <iostream>
+
+namespace
+{
+int failures = 0;
+void check (bool condition, const char* message)
+{
+    if (! condition) { std::cerr << "FAIL: " << message << '\\n'; ++failures; }
+}
+void near (float actual, float expected, float tolerance, const char* message)
+{
+    check (std::abs (actual - expected) <= tolerance, message);
+}
+}
+
+int main()
+{
+    using namespace gbdv::dsp;
+    // Compressor: unity below knee; exact endpoints and continuous transition.
+    near (compressorGainReductionDb (-3.01f, 4.0f, 6.0f), 0.0f, 1.0e-6f, "compressor below knee");
+    near (compressorGainReductionDb (-3.0f, 4.0f, 6.0f), 0.0f, 1.0e-6f, "compressor lower knee boundary");
+    near (compressorGainReductionDb (3.0f, 4.0f, 6.0f), 2.25f, 1.0e-5f, "compressor upper knee boundary");
+    near (compressorGainReductionDb (12.0f, 4.0f, 6.0f), 9.0f, 1.0e-5f, "compressor ratio curve");
+    near (compressorGainReductionDb (12.0f, 1.0f, 6.0f), 0.0f, 1.0e-6f, "compressor 1:1 unity");
+    near (compressorGainReductionDb (0.0f, 4.0f, 0.0f), 0.0f, 1.0e-6f, "hard-knee threshold boundary");
+
+    // Expander: threshold, ratio and range edge cases.
+    near (expanderGainDb (-20.0f, -20.0f, 4.0f, 24.0f), 0.0f, 1.0e-6f, "expander at threshold");
+    near (expanderGainDb (-30.0f, -20.0f, 1.0f, 24.0f), 0.0f, 1.0e-6f, "expander 1:1 unity");
+    near (expanderGainDb (-30.0f, -20.0f, 4.0f, 0.0f), 0.0f, 1.0e-6f, "expander zero range");
+    near (expanderGainDb (-60.0f, -20.0f, 4.0f, 24.0f), -24.0f, 1.0e-6f, "expander range floor");
+    near (expanderGainDb (-25.0f, -20.0f, 3.0f, 24.0f), -10.0f, 1.0e-6f, "expander ratio curve");
+
+    // Limiter gain must put the detected peak at or below the requested ceiling.
+    near (limiterGainForPeak (0.5f, 0.8f), 1.0f, 1.0e-6f, "limiter below ceiling unity");
+    near (limiterGainForPeak (1.0f, 0.5f), 0.5f, 1.0e-6f, "limiter ceiling ratio");
+    near (1.0f * limiterGainForPeak (1.0f, 0.5f), 0.5f, 1.0e-6f, "limiter peak at ceiling");
+    near (limiterGainForPeak (1.0f, 0.0f), 1.0f, 1.0e-6f, "limiter invalid zero ceiling safe");
+
+    if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\\n";
+    return failures == 0 ? 0 : 1;
+}
