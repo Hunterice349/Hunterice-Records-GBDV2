@@ -5,9 +5,9 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 400, 1520, 920);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 460.0);
-    setSize (savedSize.x, savedSize.y);
+    setResizeLimits (660, 500, 1520, 1120);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 560.0);
+    setSize (savedSize.x, juce::jmax (500, savedSize.y));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -54,6 +54,16 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     };
     setupLinear (gateThresholdSlider, gateLabel, "GATE THRESHOLD", " dB", -80.0, 0.0, 0.1);
     gateThresholdAttachment = std::make_unique<SliderAttachment> (processor.parameters, "gateThreshold", gateThresholdSlider);
+    setupLinear (expanderThresholdSlider, expanderThresholdLabel, "EXP THRESH", " dB", -80.0, 0.0, 0.1);
+    setupLinear (expanderRatioSlider, expanderRatioLabel, "EXP RATIO", ":1", 1.0, 10.0, 0.1);
+    setupLinear (expanderRangeSlider, expanderRangeLabel, "EXP RANGE", " dB", 0.0, 48.0, 0.1);
+    setupLinear (expanderAttackSlider, expanderAttackLabel, "EXP ATTACK", " ms", 0.1, 100.0, 0.1);
+    setupLinear (expanderReleaseSlider, expanderReleaseLabel, "EXP RELEASE", " ms", 10.0, 1000.0, 1.0);
+    expanderThresholdAttachment = std::make_unique<SliderAttachment> (processor.parameters, "expanderThreshold", expanderThresholdSlider);
+    expanderRatioAttachment = std::make_unique<SliderAttachment> (processor.parameters, "expanderRatio", expanderRatioSlider);
+    expanderRangeAttachment = std::make_unique<SliderAttachment> (processor.parameters, "expanderRange", expanderRangeSlider);
+    expanderAttackAttachment = std::make_unique<SliderAttachment> (processor.parameters, "expanderAttack", expanderAttackSlider);
+    expanderReleaseAttachment = std::make_unique<SliderAttachment> (processor.parameters, "expanderRelease", expanderReleaseSlider);
     setupLinear (compThresholdSlider, compThresholdLabel, "COMP THRESH", " dB", -60.0, 0.0, 0.1);
     setupLinear (compRatioSlider, compRatioLabel, "RATIO", ":1", 1.0, 20.0, 0.1);
     setupLinear (compAttackSlider, compAttackLabel, "ATTACK", " ms", 0.1, 100.0, 0.1);
@@ -79,10 +89,12 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     };
     setupButton (polarityButton, "POLARITY INVERT");
     setupButton (gateButton, "GATE ENABLE");
+    setupButton (expanderButton, "EXPANDER ENABLE");
     setupButton (compButton, "COMPRESSOR ENABLE");
     setupButton (limiterButton, "LIMITER ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
     gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
+    expanderAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "expanderEnabled", expanderButton);
     compAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "compressorEnabled", compButton);
     limiterAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "limiterEnabled", limiterButton);
 }
@@ -99,7 +111,7 @@ void HuntericeGPEditor::paint (juce::Graphics& g)
         static_cast<float> (panel.getWidth()), 5.0f * scale), 2.0f * scale);
     g.setColour (juce::Colour (0xff8e969d)); g.setFont (12.0f * scale);
     g.drawFittedText ("UNIVERSAL AUDIO MULTI-PROCESSOR  |  DYNAMICS STAGE",
-        juce::roundToInt (30.0f * scale), getHeight() - juce::roundToInt (42.0f * scale),
+        juce::roundToInt (30.0f * scale), getHeight() - juce::roundToInt (25.0f * scale),
         getWidth() - juce::roundToInt (60.0f * scale), juce::roundToInt (20.0f * scale), juce::Justification::centred, 1);
 }
 void HuntericeGPEditor::resized()
@@ -118,7 +130,8 @@ void HuntericeGPEditor::resized()
     balanceSlider.setBounds (s (startX + (knobWidth + gap) * 2), s (104), s (knobWidth), s (165));
     polarityButton.setBounds (s (22), s (274), s (174), s (30));
     gateButton.setBounds (s (204), s (274), s (160), s (30));
-    compButton.setBounds (s (372), s (274), s (180), s (30));
+    expanderButton.setBounds (s (372), s (274), s (180), s (30));
+    compButton.setBounds (s (560), s (274), s (178), s (30));
     limiterButton.setBounds (s (560), s (274), s (178), s (30));
 
     gateLabel.setBounds (s (24), s (307), s (135), s (18));
@@ -128,13 +141,21 @@ void HuntericeGPEditor::resized()
     limiterReleaseLabel.setBounds (s (430), s (337), s (135), s (18));
     limiterReleaseSlider.setBounds (s (565), s (334), s (170), s (30));
 
+    juce::Slider* expanderSliders[] = { &expanderThresholdSlider, &expanderRatioSlider, &expanderRangeSlider, &expanderAttackSlider, &expanderReleaseSlider };
+    juce::Label* expanderLabels[] = { &expanderThresholdLabel, &expanderRatioLabel, &expanderRangeLabel, &expanderAttackLabel, &expanderReleaseLabel };
+    for (int i = 0; i < 5; ++i)
+    {
+        const int x = 18 + i * 146;
+        expanderLabels[i]->setBounds (s (x), s (374), s (138), s (17));
+        expanderSliders[i]->setBounds (s (x), s (392), s (138), s (40));
+    }
     juce::Slider* sliders[] = { &compThresholdSlider, &compRatioSlider, &compAttackSlider, &compReleaseSlider, &compMakeupSlider };
     juce::Label* labels[] = { &compThresholdLabel, &compRatioLabel, &compAttackLabel, &compReleaseLabel, &compMakeupLabel };
     for (int i = 0; i < 5; ++i)
     {
         const int x = 18 + i * 146;
-        labels[i]->setBounds (s (x), s (374), s (138), s (17));
-        sliders[i]->setBounds (s (x), s (392), s (138), s (40));
+        labels[i]->setBounds (s (x), s (444), s (138), s (17));
+        sliders[i]->setBounds (s (x), s (462), s (138), s (40));
     }
     processor.setLastEditorSize (getWidth(), getHeight());
 }
