@@ -1,25 +1,51 @@
 # Hunterice Records - GBDV 2
 
-A compact, Windows-first VST3 universal audio multi-processor for guitar, bass, vocals, synthesizers and other audio sources. The product identity and interface are original to Hunterice Records.
+A compact, Windows-first VST3 universal audio multi-processor for guitar, bass, vocals, synthesizers, keyboards, drum buses and other mono/stereo sources. It is an audio effect, not an instrument. FL Studio is the first DAW validation target, with host-neutral VST3 compatibility as a design goal.
 
-## Stage 1 — Foundation
-
-- JUCE 8 / C++17 project using CMake.
-- Windows x64 VST3 build through GitHub Actions.
-- Mono and stereo audio layouts.
+## Current verified state — Stage 1
+- JUCE 8.0.4 / C++17 / CMake project.
+- Windows x64 VST3 GitHub Actions build.
+- Mono and stereo layouts.
 - Parameter state persistence.
+- Basic input and output gain processing.
 - Initial dark hardware-inspired interface.
-- Input and output gain controls.
-- Real-time safe basic audio processing (no allocations or blocking calls in the audio callback).
+- Build #5 succeeded, including configure, compile and artifact upload. This confirms CI packaging, not yet operation inside FL Studio.
 
-## Planned architecture
+## Product control layout
+PRESET encoder, LIBRARY encoder (press to insert effect), CHAIN SELECT encoder, MASTER encoder, six context-sensitive SMART KNOBS, POSITION slider, FS1 selected-effect bypass, FS2 global bypass and one screen for library, chain, selected effect, parameter values and preset status.
 
-The plugin is being designed around a modular, reorderable effect chain and a shared effect library. Presets will store compact parameter and chain data rather than audio recordings. Effects will be implemented and validated in stages after the plugin foundation is built and tested in a DAW.
+The six smart knobs display their current parameter labels and values. Their travel is bounded (minimum to maximum), not endless 360-degree rotation. The screen order and actual DSP order must always agree.
 
-The long-term control layout includes PRESET, LIBRARY, CHAIN SELECT, MASTER, six SMART KNOBS, a POSITION slider, two footswitches and a chain/library screen.
+## Processing concept
+Input trim → ordered, reorderable effect chain → output/master stage. The chain will have a bounded capacity and CPU/resource guard. Presets store effect IDs, order, bypass states and parameter values—not audio recordings. Presets and optional assets are loaded on demand.
+
+## Effect catalogue (phased)
+- Utility: trim, polarity, mono/stereo tools, pan/balance, gate.
+- Dynamics: compressor, limiter, expander.
+- Drive: overdrive, distortion, fuzz, saturation.
+- Filters/EQ: HPF, LPF, parametric EQ and tone filters.
+- Modulation: chorus, flanger, phaser, tremolo, vibrato.
+- Time/space: delay variants and reverb.
+- Guitar/bass: amp processing, cabinet and optional IR loader.
+- Vocal/creative: additional transformations after quality and latency validation.
+
+Effects will be added in tested groups. A catalogue entry is not considered implemented until its DSP, parameters, state restore, mono/stereo behavior and CPU cost are validated.
+
+## Stability requirements
+No allocation, disk/network I/O, mutex wait or blocking work in the audio callback. Parameter smoothing, click-free bypass and chain changes, safe background asset loading, accurate latency/tail reporting, bounded resource use and robust state validation are required. The plugin must continue processing with its editor closed.
+
+## Development stages
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design, DSP safety rules, effect catalogue and acceptance gates:
+1. Build foundation — complete.
+2. Product shell and parameter model.
+3. Reorderable chain engine.
+4. Core utility, filter, drive and dynamics effects.
+5. Modulation and time effects.
+6. Amp, cabinet and IR.
+7. Presets and library workflow.
+8. Optimization and DAW validation.
 
 ## Build
-
 Use CMake 3.22+ and a supported Visual Studio C++ toolchain:
 
 ```powershell

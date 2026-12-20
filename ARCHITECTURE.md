@@ -1,41 +1,83 @@
-# HUNTERICE GP — Architecture
+# GBDV 2 — Architecture and Product Specification
 
-## Product target
+## Product
+Hunterice Records - GBDV 2 is a compact, low-latency, universal audio multi-processor VST3 for guitar, bass, vocals, synthesizers, keyboards, drum buses and other mono/stereo sources. It is an audio effect, not an instrument. Windows x64 and FL Studio are the first validation targets; the design must remain host-neutral for other VST3 DAWs.
 
-An original hardware-inspired guitar multi-effects VST3 for Windows, with FL Studio as the primary validation host.
+## Hardware-style control surface
+The control layout is fixed as follows:
+- PRESET encoder: browse and load factory/user presets. Presets store chain topology and parameter values, never audio.
+- LIBRARY encoder: browse the effect catalogue. Press to insert the highlighted effect at the selected insertion point.
+- CHAIN SELECT encoder: select an existing effect card in the chain.
+- MASTER encoder: final output level, independent of per-effect controls.
+- Six SMART KNOBS: context-sensitive controls for the selected effect. The screen always displays each current label and value. The knobs retain fixed minimum/maximum travel; they are not endless 360-degree controls.
+- POSITION slider: move the selected effect to another chain position. DSP order and screen order must always match.
+- FS1: bypass the selected effect with click-free transitions.
+- FS2: global bypass with click-free transitions.
+- Main screen: library browsing, chain cards, selected effect, parameter names/values, preset name and bypass state.
 
-## Audio flow
+## Signal and processing model
+Input trim → ordered effect chain → output/master stage.
+The chain is modular and reorderable. A bounded maximum number of slots and a CPU/resource guard prevent unbounded memory or processing cost. The UI must never imply an effect was inserted if insertion failed. Reordering changes both the visual order and the actual DSP order atomically at a safe processing boundary.
 
-`Input → Input stage → Gate → Stomp → Amp → Cabinet/IR → Modulation → Delay → Reverb → Output`
+## Initial effect catalogue
+Effects are introduced in validated groups, not all at once:
+1. Utility: input/output trim, polarity, mono/stereo utility, pan/balance, simple gate.
+2. Dynamics: compressor, limiter, expander/noise gate.
+3. Drive: soft/hard clipping, overdrive, distortion, fuzz, saturation.
+4. Filters/EQ: HPF, LPF, parametric bands, tone filters.
+5. Modulation: chorus, flanger, phaser, tremolo, vibrato.
+6. Time/space: delay, ping-pong delay, room/plate/hall reverb.
+7. Guitar/bass: amp models, cabinet convolution/IR loader, bass shaping.
+8. Vocal/special: pitch/formant-oriented effects and creative transformations, only after latency/quality validation.
+Each effect has documented parameter ranges, sensible defaults, mono/stereo behavior, CPU cost and latency behavior.
 
-The first release will use a fixed, understandable chain. The engine is designed so later stages can introduce movable effect blocks without rewriting the plugin shell.
+## Six-knob mapping
+Each effect exposes a compact, curated set of up to six primary controls. Unused controls are visibly inactive, not silently mapped to unrelated parameters. Fine parameter editing can also be available on the screen. Parameter names, units and values must update when the selected effect changes.
 
-## Layers
+## Presets and state
+A preset contains a versioned schema, effect identifiers, chain order, bypass states and parameter values. It does not contain rendered audio. Factory and user presets are stored as compact files on disk and loaded on demand; the plugin must not preload a large library into RAM. State restore validates IDs, versions, parameter ranges and missing effects. Unknown effects are skipped safely with a useful warning rather than crashing the host.
 
-- **Plugin shell:** JUCE AudioProcessor, buses, host parameters, state serialization.
-- **DSP layer:** independent effect processors with prepare/process/reset lifecycle.
-- **Chain layer:** owns effect order, bypass, and parameter routing.
-- **Preset layer:** versioned ValueTree state, later with factory/user preset browser.
-- **Presentation layer:** hardware-inspired UI, independent of DSP implementation.
+## Real-time safety requirements
+- No heap allocation, file access, mutex waits, network calls or blocking operations in the audio callback.
+- Smooth parameter changes to avoid zipper noise and clicks.
+- Resource-heavy assets (especially cabinet IRs) are prepared off the audio thread and swapped safely.
+- Explicit mono/stereo handling, denormal protection, finite-value protection and bounded processing.
+- Report latency and tail length accurately when applicable.
+- Bypass, chain edits and preset changes must not create discontinuities.
+- Audio processing must continue if the editor is closed.
+- Host automation and saved state must remain stable across releases.
 
-## Real-time rules
+## Portability and footprint
+- Windows x64 VST3 first; avoid host-specific assumptions.
+- No mandatory online service, cloud model, subscription or network dependency.
+- Keep the binary and installed assets lean; share DSP code and UI resources; load optional large IR/preset content only when requested.
+- Install location must be relocatable and must not assume a fixed C: drive.
+- JUCE is pinned to a known version; dependency upgrades are deliberate and build-tested.
 
-- No heap allocation, file access, locks, logging, or network activity in processBlock.
-- Load IR files and prepare convolution outside the audio callback.
-- Smooth parameters that can cause discontinuities.
-- Handle mono and stereo layouts deliberately.
-- Preserve host automation and plugin state across sessions.
+## Delivery stages and acceptance gates
+### Stage 1 — Build foundation (complete)
+JUCE/CMake project, Windows x64 VST3 CI, mono/stereo layout, state serialization and basic input/output gain.
 
-## Stage plan
+### Stage 2 — Product shell and parameter model
+Implement the full hardware-style screen and controls, persistent sizing, fixed-range encoder behavior, screen navigation, selected-effect model and host-automatable parameters. No unfinished control may pretend to process audio.
 
-1. **Foundation:** buildable VST3 shell, input/output gain, state persistence, CI.
-2. **Core guitar input:** input meter, noise gate, compressor, parameter smoothing.
-3. **Drive and amp:** overdrive/distortion and first amp model.
-4. **Cabinet:** convolution engine and user IR loading.
-5. **Time/modulation:** chorus, delay, reverb.
-6. **Signal-chain UX:** reorderable blocks, bypass, presets and MIDI mapping.
-7. **Polish:** visual assets, accessibility, CPU/latency checks and DAW validation.
+### Stage 3 — Chain engine
+Implement bounded chain slots, stable effect IDs, insertion/removal/reordering, per-effect bypass, global bypass, click-free transitions and state migration. Add automated tests for order and state restoration.
 
-## Compatibility
+### Stage 4 — Core effects
+Add utility, filters, gate, drive and dynamics with parameter smoothing, mono/stereo tests, CPU checks and null/edge-case tests.
 
-Windows x64 VST3 first. Validate in FL Studio before expanding host support. Installer and asset paths must not assume the system drive.
+### Stage 5 — Modulation and time effects
+Add chorus, flanger, phaser, tremolo, delay and reverb with bounded buffers, correct latency/tail reporting and safe state restore.
+
+### Stage 6 — Amp, cabinet and IR
+Add amp/cabinet processing and optional user IR loading. Load/decode/precompute off the audio thread; validate sample rates, channel counts, file sizes and memory limits.
+
+### Stage 7 — Presets and library workflow
+Factory/user preset browser, versioned compact files, save/rename/delete, safe migration and no bulk RAM loading.
+
+### Stage 8 — Optimization and host validation
+Profile CPU and memory, verify install paths on different drives, test FL Studio first and then other VST3 hosts, check automation, reopen/restore, mono/stereo, sample rates and block sizes.
+
+## Release gate
+A successful GitHub Actions build proves compilation and packaging only. A release is not called DAW-validated until the VST3 is installed and exercised in a real host. Every stage must preserve the last known successful build and must not replace working behavior with placeholders.
