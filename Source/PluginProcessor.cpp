@@ -231,8 +231,10 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             if (overDb > 0.0f)
                 targetCompGain = juce::Decibels::decibelsToGain (-overDb * (1.0f - 1.0f / compRatio));
         }
-        const float gainCoeff = targetCompGain < compressorGain ? compAttackCoeff : compReleaseCoeff;
-        compressorGain += gainCoeff * (targetCompGain - compressorGain);
+        // The envelope follower already applies the user-selected attack/release.
+        // Smoothing this gain with the same coefficients a second time doubled the
+        // effective response times and made compressor timing inaccurate.
+        compressorGain = targetCompGain;
 
         const float leftBalance = channels == 2 ? balanceLeftSmoother.getNextValue() : 1.0f;
         const float rightBalance = channels == 2 ? balanceRightSmoother.getNextValue() : 1.0f;
