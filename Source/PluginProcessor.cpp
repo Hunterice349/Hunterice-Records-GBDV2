@@ -288,13 +288,12 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         // then shaped by a one-pole tone low-pass; all audible controls are smoothed.
         const float drive = overdriveDriveSmoother.getNextValue();
         const float toneCoeff = overdriveToneSmoother.getNextValue();
-        const float driveNorm = juce::jmax (1.0e-6f, std::tanh (drive));
         const float odMix = overdriveMixSmoother.getNextValue();
         const float odLevel = overdriveLevelSmoother.getNextValue();
         for (int ch = 0; ch < channels; ++ch)
         {
             const float dry = data[ch][i];
-            const float saturated = std::tanh (dry * drive) / driveNorm;
+            const float saturated = gbdv::dsp::overdriveSample (dry, drive);
             overdriveToneState[static_cast<size_t> (ch)] += toneCoeff
                 * (saturated - overdriveToneState[static_cast<size_t> (ch)]);
             const float wet = overdriveToneState[static_cast<size_t> (ch)] * odLevel;
