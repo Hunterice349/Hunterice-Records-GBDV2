@@ -16,13 +16,13 @@ The control layout is fixed as follows:
 - Main screen: library browsing, chain cards, selected effect, parameter names/values, preset name and bypass state.
 
 ## Signal and processing model
-Input trim → linked gate → linked compressor → 5 ms lookahead peak limiter → stereo balance → output/master stage. The limiter reports its fixed latency to the host, including while bypassed, to avoid latency changes during automation.
+Input trim → linked gate → linked downward expander → linked compressor → output/master gain → 5 ms lookahead sample-peak limiter → stereo balance. The limiter reports fixed latency even while bypassed to avoid host latency jumps. The limiter reports its fixed latency to the host, including while bypassed, to avoid latency changes during automation.
 The chain is modular and reorderable. A bounded maximum number of slots and a CPU/resource guard prevent unbounded memory or processing cost. The UI must never imply an effect was inserted if insertion failed. Reordering changes both the visual order and the actual DSP order atomically at a safe processing boundary.
 
 ## Initial effect catalogue
 Effects are introduced in validated groups, not all at once:
 1. Utility: input/output trim, polarity, mono/stereo utility, pan/balance, simple gate.
-2. Dynamics: compressor and lookahead peak limiter are implemented in the current fixed processing path; expander/noise gate remains planned.
+2. Dynamics: compressor and lookahead peak limiter are implemented in the current fixed processing path; a downward expander is implemented as a separate stage after the gate.
 3. Drive: soft/hard clipping, overdrive, distortion, fuzz, saturation.
 4. Filters/EQ: HPF, LPF, parametric bands, tone filters.
 5. Modulation: chorus, flanger, phaser, tremolo, vibrato.
@@ -65,7 +65,7 @@ Implement the full hardware-style screen and controls, persistent sizing, fixed-
 Implement bounded chain slots, stable effect IDs, insertion/removal/reordering, per-effect bypass, global bypass, click-free transitions and state migration. Add automated tests for order and state restoration.
 
 ### Stage 4 — Core effects
-The current fixed path includes input trim, polarity, gate, compressor, stereo balance and a lookahead peak limiter. The limiter has a -12 to 0 dBFS ceiling, 10–500 ms release, linked mono/stereo peak detection, a 5 ms lookahead delay, smoothed enable/disable and host latency reporting. It is a sample-peak limiter, not an oversampled true-peak limiter.
+The current fixed path includes input trim, polarity, gate, downward expander, compressor, master gain, stereo balance and a lookahead sample-peak limiter. The limiter has a -12 to 0 dBFS ceiling, 10–500 ms release, linked mono/stereo peak detection, a 5 ms lookahead delay, smoothed enable/disable and host latency reporting. It is a sample-peak limiter, not an oversampled true-peak limiter. The expander has threshold, ratio, attenuation range, attack and release controls; it is a separate downward-expansion stage and does not replace the gate.
 Add utility, filters, gate, drive and dynamics with parameter smoothing, mono/stereo tests, CPU checks and null/edge-case tests.
 
 ### Stage 5 — Modulation and time effects
