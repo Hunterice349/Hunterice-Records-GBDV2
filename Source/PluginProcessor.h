@@ -35,10 +35,11 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> inputGainSmoother, outputGainSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> polaritySmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> balanceLeftSmoother, balanceRightSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compressorMakeupSmoother;
     double processingSampleRate = 44100.0;
-    float gateEnvelope = 0.0f;
-    float gateGain = 1.0f;
+    float gateEnvelope = 0.0f, gateGain = 1.0f;
     bool gateIsOpen = true;
+    float compressorEnvelope = 0.0f, compressorGain = 1.0f;
     std::atomic<int> lastEditorWidth { 760 }, lastEditorHeight { 460 };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HuntericeGPProcessor)
 };

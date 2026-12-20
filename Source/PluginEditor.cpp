@@ -37,31 +37,48 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     inputAttachment = std::make_unique<SliderAttachment> (processor.parameters, "inputGain", inputSlider);
     outputAttachment = std::make_unique<SliderAttachment> (processor.parameters, "outputGain", outputSlider);
 
-    gateThresholdSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    gateThresholdSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 72, 22);
-    gateThresholdSlider.setRange (-80.0, 0.0, 0.1);
-    gateThresholdSlider.setTextValueSuffix (" dB");
-    gateThresholdSlider.setColour (juce::Slider::trackColourId, juce::Colour (0xffd49b48));
-    gateThresholdSlider.setColour (juce::Slider::textBoxTextColourId, juce::Colours::white);
-    gateThresholdSlider.setColour (juce::Slider::textBoxOutlineColourId, juce::Colour (0xff555555));
-    gateLabel.setText ("GATE THRESHOLD", juce::dontSendNotification);
-    gateLabel.setJustificationType (juce::Justification::centred);
-    gateLabel.setColour (juce::Label::textColourId, juce::Colour (0xffd9d9d9));
-    addAndMakeVisible (gateThresholdSlider);
-    addAndMakeVisible (gateLabel);
+    auto setupLinear = [this] (juce::Slider& slider, juce::Label& label, const juce::String& name,
+                               const juce::String& suffix, double min, double max, double step)
+    {
+        slider.setSliderStyle (juce::Slider::LinearHorizontal);
+        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 76, 18);
+        slider.setRange (min, max, step);
+        slider.setTextValueSuffix (suffix);
+        slider.setColour (juce::Slider::trackColourId, juce::Colour (0xffd49b48));
+        slider.setColour (juce::Slider::textBoxTextColourId, juce::Colours::white);
+        slider.setColour (juce::Slider::textBoxOutlineColourId, juce::Colour (0xff555555));
+        label.setText (name, juce::dontSendNotification);
+        label.setJustificationType (juce::Justification::centred);
+        label.setColour (juce::Label::textColourId, juce::Colour (0xffd9d9d9));
+        addAndMakeVisible (slider); addAndMakeVisible (label);
+    };
+    setupLinear (gateThresholdSlider, gateLabel, "GATE THRESHOLD", " dB", -80.0, 0.0, 0.1);
     gateThresholdAttachment = std::make_unique<SliderAttachment> (processor.parameters, "gateThreshold", gateThresholdSlider);
+    setupLinear (compThresholdSlider, compThresholdLabel, "COMP THRESH", " dB", -60.0, 0.0, 0.1);
+    setupLinear (compRatioSlider, compRatioLabel, "RATIO", ":1", 1.0, 20.0, 0.1);
+    setupLinear (compAttackSlider, compAttackLabel, "ATTACK", " ms", 0.1, 100.0, 0.1);
+    setupLinear (compReleaseSlider, compReleaseLabel, "RELEASE", " ms", 10.0, 1000.0, 1.0);
+    setupLinear (compMakeupSlider, compMakeupLabel, "MAKEUP", " dB", -12.0, 24.0, 0.1);
+    compThresholdAttachment = std::make_unique<SliderAttachment> (processor.parameters, "compressorThreshold", compThresholdSlider);
+    compRatioAttachment = std::make_unique<SliderAttachment> (processor.parameters, "compressorRatio", compRatioSlider);
+    compAttackAttachment = std::make_unique<SliderAttachment> (processor.parameters, "compressorAttack", compAttackSlider);
+    compReleaseAttachment = std::make_unique<SliderAttachment> (processor.parameters, "compressorRelease", compReleaseSlider);
+    compMakeupAttachment = std::make_unique<SliderAttachment> (processor.parameters, "compressorMakeup", compMakeupSlider);
 
-    polarityButton.setClickingTogglesState (true);
-    polarityButton.setColour (juce::ToggleButton::textColourId, juce::Colours::white);
-    polarityButton.setColour (juce::ToggleButton::tickColourId, juce::Colour (0xffd49b48));
-    addAndMakeVisible (polarityButton);
+    auto setupButton = [this] (juce::ToggleButton& button, const juce::String& text)
+    {
+        button.setButtonText (text);
+        button.setClickingTogglesState (true);
+        button.setColour (juce::ToggleButton::textColourId, juce::Colours::white);
+        button.setColour (juce::ToggleButton::tickColourId, juce::Colour (0xffd49b48));
+        addAndMakeVisible (button);
+    };
+    setupButton (polarityButton, "POLARITY INVERT");
+    setupButton (gateButton, "GATE ENABLE");
+    setupButton (compButton, "COMPRESSOR ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
-
-    gateButton.setClickingTogglesState (true);
-    gateButton.setColour (juce::ToggleButton::textColourId, juce::Colours::white);
-    gateButton.setColour (juce::ToggleButton::tickColourId, juce::Colour (0xffd49b48));
-    addAndMakeVisible (gateButton);
     gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
+    compAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "compressorEnabled", compButton);
 }
 
 void HuntericeGPEditor::paint (juce::Graphics& g)
@@ -75,7 +92,7 @@ void HuntericeGPEditor::paint (juce::Graphics& g)
     g.fillRoundedRectangle (juce::Rectangle<float> (static_cast<float> (panel.getX()), static_cast<float> (panel.getY()),
         static_cast<float> (panel.getWidth()), 5.0f * scale), 2.0f * scale);
     g.setColour (juce::Colour (0xff8e969d)); g.setFont (12.0f * scale);
-    g.drawFittedText ("UNIVERSAL AUDIO MULTI-PROCESSOR  |  DSP UTILITY STAGE",
+    g.drawFittedText ("UNIVERSAL AUDIO MULTI-PROCESSOR  |  DYNAMICS STAGE",
         juce::roundToInt (30.0f * scale), getHeight() - juce::roundToInt (42.0f * scale),
         getWidth() - juce::roundToInt (60.0f * scale), juce::roundToInt (20.0f * scale), juce::Justification::centred, 1);
 }
@@ -84,18 +101,28 @@ void HuntericeGPEditor::resized()
     const auto scale = static_cast<float> (getWidth()) / 760.0f;
     const auto s = [scale] (int v) { return juce::roundToInt (v * scale); };
     titleLabel.setFont (juce::Font (juce::FontOptions (s (25) * 1.0f, juce::Font::bold)));
-    titleLabel.setBounds (s (34), s (22), s (692), s (60));
+    titleLabel.setBounds (s (34), s (18), s (692), s (54));
     constexpr int knobWidth = 160, gap = 30;
     const int startX = (760 - (knobWidth * 3 + gap * 2)) / 2;
-    inputLabel.setBounds (s (startX), s (92), s (knobWidth), s (25));
-    outputLabel.setBounds (s (startX + knobWidth + gap), s (92), s (knobWidth), s (25));
-    balanceLabel.setBounds (s (startX + (knobWidth + gap) * 2), s (92), s (knobWidth), s (25));
-    inputSlider.setBounds (s (startX), s (120), s (knobWidth), s (170));
-    outputSlider.setBounds (s (startX + knobWidth + gap), s (120), s (knobWidth), s (170));
-    balanceSlider.setBounds (s (startX + (knobWidth + gap) * 2), s (120), s (knobWidth), s (170));
-    polarityButton.setBounds (s (90), s (310), s (220), s (34));
-    gateButton.setBounds (s (450), s (310), s (220), s (34));
-    gateLabel.setBounds (s (110), s (356), s (170), s (24));
-    gateThresholdSlider.setBounds (s (280), s (350), s (370), s (36));
+    inputLabel.setBounds (s (startX), s (78), s (knobWidth), s (22));
+    outputLabel.setBounds (s (startX + knobWidth + gap), s (78), s (knobWidth), s (22));
+    balanceLabel.setBounds (s (startX + (knobWidth + gap) * 2), s (78), s (knobWidth), s (22));
+    inputSlider.setBounds (s (startX), s (104), s (knobWidth), s (165));
+    outputSlider.setBounds (s (startX + knobWidth + gap), s (104), s (knobWidth), s (165));
+    balanceSlider.setBounds (s (startX + (knobWidth + gap) * 2), s (104), s (knobWidth), s (165));
+    polarityButton.setBounds (s (30), s (278), s (220), s (30));
+    gateButton.setBounds (s (270), s (278), s (210), s (30));
+    compButton.setBounds (s (500), s (278), s (230), s (30));
+    gateLabel.setBounds (s (100), s (312), s (160), s (20));
+    gateThresholdSlider.setBounds (s (270), s (308), s (390), s (30));
+    juce::Slider* sliders[] = { &compThresholdSlider, &compRatioSlider, &compAttackSlider, &compReleaseSlider, &compMakeupSlider };
+    juce::Label* labels[] = { &compThresholdLabel, &compRatioLabel, &compAttackLabel, &compReleaseLabel, &compMakeupLabel };
+    const juce::String names[] = { "COMP THRESH", "RATIO", "ATTACK", "RELEASE", "MAKEUP" };
+    for (int i = 0; i < 5; ++i)
+    {
+        const int x = 24 + i * 144;
+        labels[i]->setBounds (s (x), s (345), s (136), s (18));
+        sliders[i]->setBounds (s (x), s (364), s (136), s (48));
+    }
     processor.setLastEditorSize (getWidth(), getHeight());
 }

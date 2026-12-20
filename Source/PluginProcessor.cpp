@@ -25,6 +25,22 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("gateThreshold", "Gate Threshold",
         juce::NormalisableRange<float> (-80.0f, 0.0f, 0.1f), -60.0f,
         juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("compressorEnabled", "Compressor", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("compressorThreshold", "Compressor Threshold",
+        juce::NormalisableRange<float> (-60.0f, 0.0f, 0.1f), -18.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("compressorRatio", "Compressor Ratio",
+        juce::NormalisableRange<float> (1.0f, 20.0f, 0.1f), 3.0f,
+        juce::AudioParameterFloatAttributes().withLabel (":1")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("compressorAttack", "Compressor Attack",
+        juce::NormalisableRange<float> (0.1f, 100.0f, 0.1f), 10.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("ms")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("compressorRelease", "Compressor Release",
+        juce::NormalisableRange<float> (10.0f, 1000.0f, 1.0f), 120.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("ms")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("compressorMakeup", "Compressor Makeup",
+        juce::NormalisableRange<float> (-12.0f, 24.0f, 0.1f), 0.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("dB")));
     return layout;
 }
 
@@ -36,15 +52,16 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     polaritySmoother.reset (processingSampleRate, 0.005);
     balanceLeftSmoother.reset (processingSampleRate, 0.02);
     balanceRightSmoother.reset (processingSampleRate, 0.02);
+    compressorMakeupSmoother.reset (processingSampleRate, 0.02);
     inputGainSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("inputGain")->load()));
     outputGainSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("outputGain")->load()));
     polaritySmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("polarityInvert")->load() > 0.5f ? -1.0f : 1.0f);
     const float initialBalance = parameters.getRawParameterValue ("stereoBalance")->load();
     balanceLeftSmoother.setCurrentAndTargetValue (initialBalance > 0.0f ? 1.0f - initialBalance / 100.0f : 1.0f);
     balanceRightSmoother.setCurrentAndTargetValue (initialBalance < 0.0f ? 1.0f + initialBalance / 100.0f : 1.0f);
-    gateEnvelope = 0.0f;
-    gateGain = 1.0f;
-    gateIsOpen = true;
+    compressorMakeupSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("compressorMakeup")->load()));
+    gateEnvelope = 0.0f; gateGain = 1.0f; gateIsOpen = true;
+    compressorEnvelope = 0.0f; compressorGain = 1.0f;
 }
 
 void HuntericeGPProcessor::releaseResources() {}
@@ -67,45 +84,76 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     balanceRightSmoother.setTargetValue (balance < 0.0f ? 1.0f + balance / 100.0f : 1.0f);
 
     const bool gateEnabled = parameters.getRawParameterValue ("gateEnabled")->load() > 0.5f;
-    const float thresholdDb = parameters.getRawParameterValue ("gateThreshold")->load();
-    const float openThreshold = juce::Decibels::decibelsToGain (thresholdDb);
-    const float closeThreshold = openThreshold * 0.70710678f; // 3 dB hysteresis prevents chatter.
-    const float attackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.002));
-    const float releaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.080));
+    const float gateOpen = juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("gateThreshold")->load());
+    const float gateClose = gateOpen * 0.70710678f;
+    const float gateAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.002));
+    const float gateReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.080));
+
+    const bool compEnabled = parameters.getRawParameterValue ("compressorEnabled")->load() > 0.5f;
+    const float compThreshold = parameters.getRawParameterValue ("compressorThreshold")->load();
+    const float compRatio = juce::jmax (1.0f, parameters.getRawParameterValue ("compressorRatio")->load());
+    const float compAttackMs = parameters.getRawParameterValue ("compressorAttack")->load();
+    const float compReleaseMs = parameters.getRawParameterValue ("compressorRelease")->load();
+    const float makeupDb = parameters.getRawParameterValue ("compressorMakeup")->load();
+    compressorMakeupSmoother.setTargetValue (juce::Decibels::decibelsToGain (makeupDb));
+    const float compAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * compAttackMs * 0.001));
+    const float compReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * compReleaseMs * 0.001));
+
     const int channels = juce::jmin (2, getTotalNumInputChannels(), getTotalNumOutputChannels(), buffer.getNumChannels());
     const int samples = buffer.getNumSamples();
     float* data[2] = { nullptr, nullptr };
     for (int ch = 0; ch < channels; ++ch) data[ch] = buffer.getWritePointer (ch);
 
-    // Linked peak detector: mono and stereo use the same threshold and gate envelope.
+    // Input trim -> linked gate -> linked compressor -> stereo balance -> master.
     for (int i = 0; i < samples; ++i)
     {
+        const float input = inputGainSmoother.getNextValue();
+        const float polarity = polaritySmoother.getNextValue();
+        for (int ch = 0; ch < channels; ++ch)
+            data[ch][i] *= input * polarity;
+
         float detector = 0.0f;
         for (int ch = 0; ch < channels; ++ch)
             detector = juce::jmax (detector, std::abs (data[ch][i]));
-        const float coeff = detector > gateEnvelope ? attackCoeff : releaseCoeff;
-        gateEnvelope += coeff * (detector - gateEnvelope);
-
+        const float gateCoeff = detector > gateEnvelope ? gateAttackCoeff : gateReleaseCoeff;
+        gateEnvelope += gateCoeff * (detector - gateEnvelope);
         if (gateEnabled)
         {
-            if (gateEnvelope >= openThreshold) gateIsOpen = true;
-            else if (gateEnvelope <= closeThreshold) gateIsOpen = false;
+            if (gateEnvelope >= gateOpen) gateIsOpen = true;
+            else if (gateEnvelope <= gateClose) gateIsOpen = false;
         }
-        else
-            gateIsOpen = true;
-
+        else gateIsOpen = true;
         const float gateTarget = gateIsOpen ? 1.0f : 0.0f;
         const float gateTime = gateTarget > gateGain ? 0.005f : 0.100f;
-        const float gateCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * gateTime));
-        gateGain += gateCoeff * (gateTarget - gateGain);
+        const float gateGainCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * gateTime));
+        gateGain += gateGainCoeff * (gateTarget - gateGain);
+        for (int ch = 0; ch < channels; ++ch)
+            data[ch][i] *= gateGain;
 
-        const float input = inputGainSmoother.getNextValue();
-        const float polarity = polaritySmoother.getNextValue();
+        float compDetector = 0.0f;
+        for (int ch = 0; ch < channels; ++ch)
+            compDetector = juce::jmax (compDetector, std::abs (data[ch][i]));
+        const float compCoeff = compDetector > compressorEnvelope ? compAttackCoeff : compReleaseCoeff;
+        compressorEnvelope += compCoeff * (compDetector - compressorEnvelope);
+
+        float targetCompGain = 1.0f;
+        if (compEnabled && compressorEnvelope > 1.0e-9f)
+        {
+            const float levelDb = juce::Decibels::gainToDecibels (compressorEnvelope, -180.0f);
+            const float overDb = levelDb - compThreshold;
+            if (overDb > 0.0f)
+                targetCompGain = juce::Decibels::decibelsToGain (-overDb * (1.0f - 1.0f / compRatio));
+        }
+        const float gainCoeff = targetCompGain < compressorGain ? compAttackCoeff : compReleaseCoeff;
+        compressorGain += gainCoeff * (targetCompGain - compressorGain);
+
         const float leftBalance = channels == 2 ? balanceLeftSmoother.getNextValue() : 1.0f;
         const float rightBalance = channels == 2 ? balanceRightSmoother.getNextValue() : 1.0f;
-        if (channels > 0) data[0][i] *= input * polarity * leftBalance * gateGain;
-        if (channels > 1) data[1][i] *= input * polarity * rightBalance * gateGain;
+        const float makeup = compressorMakeupSmoother.getNextValue();
+        if (channels > 0) data[0][i] *= compressorGain * makeup * leftBalance;
+        if (channels > 1) data[1][i] *= compressorGain * makeup * rightBalance;
     }
+
     for (int i = 0; i < samples; ++i)
     {
         const float master = outputGainSmoother.getNextValue();
