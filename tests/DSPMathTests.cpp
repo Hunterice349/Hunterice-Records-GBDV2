@@ -88,6 +88,6 @@ int main()
     near (flangerFeedbackSample (1.0f, 0.5f, 0.5f), 1.25f, 1.0e-6f, "flanger positive feedback");
     near (flangerFeedbackSample (1.0f, 0.5f, -0.5f), 0.75f, 1.0e-6f, "flanger negative feedback");
     near (flangerFeedbackSample (1.0f, 100.0f, 1.0f), 64.0f, 1.0e-6f, "flanger feedback safety clamp");
-    if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\\n";
+    if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\n";
     return failures == 0 ? 0 : 1;
 }
