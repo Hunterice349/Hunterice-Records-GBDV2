@@ -232,22 +232,38 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         {
             const float levelDb = juce::Decibels::gainToDecibels (compressorEnvelope, -180.0f);
             const float overDb = levelDb - compThreshold;
-            if (overDb > 0.0f)
-                targetCompGain = juce::Decibels::decibelsToGain (-overDb * (1.0f - 1.0f / compRatio));
+            constexpr float kneeWidthDb = 6.0f;
+            const float kneeHalfDb = kneeWidthDb * 0.5f;
+            const float slope = 1.0f - 1.0f / compRatio;
+            float gainReductionDb = 0.0f;
+
+            // A fixed 6 dB soft knee avoids an abrupt slope change at threshold.
+            if (overDb >= kneeHalfDb)
+                gainReductionDb = overDb * slope;
+            else if (overDb > -kneeHalfDb)
+            {
+                const float kneePosition = overDb + kneeHalfDb;
+                gainReductionDb = slope * kneePosition * kneePosition / (2.0f * kneeWidthDb);
+            }
+            targetCompGain = juce::Decibels::decibelsToGain (-gainReductionDb);
         }
         // The envelope follower already applies the user-selected attack/release.
         // Smoothing this gain with the same coefficients a second time doubled the
         // effective response times and made compressor timing inaccurate.
         compressorGain = targetCompGain;
         const float compressorMix = compressorMixSmoother.getNextValue();
-        const float effectiveCompressorGain = 1.0f + compressorMix * (compressorGain - 1.0f);
+        const float makeup = compressorMakeupSmoother.getNextValue();
+        // Blend the complete compressed path (gain reduction + makeup) against dry.
+        // This keeps bypass exactly unity and prevents two independent ramps from
+        // producing a temporary level bump when the compressor is toggled.
+        const float wetCompressorGain = compressorGain * makeup;
+        const float effectiveCompressorGain = 1.0f + compressorMix * (wetCompressorGain - 1.0f);
 
         const float leftBalance = channels == 2 ? balanceLeftSmoother.getNextValue() : 1.0f;
         const float rightBalance = channels == 2 ? balanceRightSmoother.getNextValue() : 1.0f;
-        const float makeup = compressorMakeupSmoother.getNextValue();
         const float master = outputGainSmoother.getNextValue();
-        const float preLimiterLeft = channels > 0 ? data[0][i] * effectiveCompressorGain * makeup * master : 0.0f;
-        const float preLimiterRight = channels > 1 ? data[1][i] * effectiveCompressorGain * makeup * master : 0.0f;
+        const float preLimiterLeft = channels > 0 ? data[0][i] * effectiveCompressorGain * master : 0.0f;
+        const float preLimiterRight = channels > 1 ? data[1][i] * effectiveCompressorGain * master : 0.0f;
         const float limiterDetector = juce::jmax (std::abs (preLimiterLeft), std::abs (preLimiterRight));
 
         // Hold detected peaks for the complete lookahead interval, then release smoothly.
