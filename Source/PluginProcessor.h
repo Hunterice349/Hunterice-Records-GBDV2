@@ -36,7 +36,7 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> inputGainSmoother, outputGainSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> polaritySmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> balanceLeftSmoother, balanceRightSmoother;
-    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compressorMakeupSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compressorMakeupSmoother, compressorMixSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> limiterMixSmoother, limiterCeilingSmoother;
     std::vector<float> limiterDelayLeft, limiterDelayRight;
     int limiterLookaheadSamples = 1, limiterDelayPosition = 0, limiterHoldSamples = 0;
