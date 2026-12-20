@@ -38,8 +38,6 @@ inline float limiterGainForPeak (float peak, float ceiling) noexcept
         return 1.0f;
     return ceiling / peak;
 }
-}
-
 
 // Normalised soft-clipping transfer curve used by the Overdrive wet path.
 inline float overdriveSample (float input, float driveGain) noexcept
@@ -48,4 +46,5 @@ inline float overdriveSample (float input, float driveGain) noexcept
     const float safeDrive = std::max (1.0f, driveGain);
     const float normaliser = std::max (1.0e-6f, std::tanh (safeDrive));
     return std::tanh (std::clamp (input, -64.0f, 64.0f) * safeDrive) / normaliser;
+}
 }
