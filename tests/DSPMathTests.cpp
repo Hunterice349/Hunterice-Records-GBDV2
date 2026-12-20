@@ -67,6 +67,9 @@ int main()
     near (saturationSample (0.0f, 8.0f, 0.5f), 0.0f, 1.0e-6f, "saturation zero input");
     near (saturationSample (0.2f, 5.0f, 0.5f), -saturationSample (-0.2f, 5.0f, 0.5f), 1.0e-6f, "saturation odd symmetry");
     check (std::abs (saturationSample (1.0f, 12.0f, 0.5f)) < 1.0f, "saturation bounded peak");
+    check (std::abs (saturationSample (64.0f, 31.6f, 0.5f)) <= 1.0001f, "saturation finite asymptote");
+    check (saturationSample (0.1f, 12.0f, 0.5f) < saturationSample (0.5f, 12.0f, 0.5f)
+        && saturationSample (0.5f, 12.0f, 0.5f) < saturationSample (1.0f, 12.0f, 0.5f), "saturation monotonic curve");
     check (std::abs (saturationSample (0.7f, 12.0f, 0.0f) - saturationSample (0.7f, 12.0f, 1.0f)) > 1.0e-3f, "saturation warmth changes curve");
     check (std::isfinite (saturationSample (64.0f, 63.0f, 0.2f)), "saturation finite extreme input");
 

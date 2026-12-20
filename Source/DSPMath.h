@@ -94,8 +94,9 @@ inline float saturationSample (float input, float driveGain, float warmth) noexc
     const float knee = 0.25f + 0.75f * warm;
     const float x = std::clamp (input, -64.0f, 64.0f);
     const float magnitude = std::abs (x);
+    // Unity small-signal slope with a finite +/-1 asymptote.
     const float shaped = magnitude * (1.0f + drive * knee * magnitude)
-        / (1.0f + drive * magnitude);
+        / (1.0f + drive * magnitude + drive * knee * magnitude * magnitude);
     return std::copysign (shaped, x);
 }
 
