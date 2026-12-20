@@ -95,7 +95,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float compAttackMs = parameters.getRawParameterValue ("compressorAttack")->load();
     const float compReleaseMs = parameters.getRawParameterValue ("compressorRelease")->load();
     const float makeupDb = parameters.getRawParameterValue ("compressorMakeup")->load();
-    compressorMakeupSmoother.setTargetValue (juce::Decibels::decibelsToGain (makeupDb));
+    compressorMakeupSmoother.setTargetValue (juce::Decibels::decibelsToGain (compEnabled ? makeupDb : 0.0f));
     const float compAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * compAttackMs * 0.001));
     const float compReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * compReleaseMs * 0.001));
 
