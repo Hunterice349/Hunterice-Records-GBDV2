@@ -30,6 +30,9 @@ juce_add_plugin(HUNTERICE_GP
     COPY_PLUGIN_AFTER_BUILD FALSE
 )
 
+# Generate JuceHeader.h for the plugin target before compiling project sources.
+juce_generate_juce_header(HUNTERICE_GP)
+
 target_sources(HUNTERICE_GP PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginProcessor.h
