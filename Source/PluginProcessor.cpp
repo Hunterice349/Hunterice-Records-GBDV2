@@ -41,6 +41,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("compressorMakeup", "Compressor Makeup",
         juce::NormalisableRange<float> (-12.0f, 24.0f, 0.1f), 0.0f,
         juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("limiterEnabled", "Limiter", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("limiterCeiling", "Limiter Ceiling",
+        juce::NormalisableRange<float> (-12.0f, 0.0f, 0.1f), -1.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("dBFS")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("limiterRelease", "Limiter Release",
+        juce::NormalisableRange<float> (10.0f, 500.0f, 1.0f), 80.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("ms")));
     return layout;
 }
 
@@ -53,13 +60,26 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     balanceLeftSmoother.reset (processingSampleRate, 0.02);
     balanceRightSmoother.reset (processingSampleRate, 0.02);
     compressorMakeupSmoother.reset (processingSampleRate, 0.02);
+    limiterMixSmoother.reset (processingSampleRate, 0.005);
+    limiterCeilingSmoother.reset (processingSampleRate, 0.02);
+    limiterLookaheadSamples = juce::jmax (1, juce::roundToInt (processingSampleRate * 0.005));
+    limiterDelayLeft.assign (static_cast<size_t> (limiterLookaheadSamples), 0.0f);
+    limiterDelayRight.assign (static_cast<size_t> (limiterLookaheadSamples), 0.0f);
+    limiterDelayPosition = 0;
+    limiterHoldSamples = 0;
+    limiterEnvelope = 0.0f;
+    limiterMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("limiterEnabled")->load() > 0.5f ? 1.0f : 0.0f);
+    limiterCeilingSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("limiterCeiling")->load()));
+    setLatencySamples (limiterLookaheadSamples);
     inputGainSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("inputGain")->load()));
     outputGainSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("outputGain")->load()));
     polaritySmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("polarityInvert")->load() > 0.5f ? -1.0f : 1.0f);
     const float initialBalance = parameters.getRawParameterValue ("stereoBalance")->load();
     balanceLeftSmoother.setCurrentAndTargetValue (initialBalance > 0.0f ? 1.0f - initialBalance / 100.0f : 1.0f);
     balanceRightSmoother.setCurrentAndTargetValue (initialBalance < 0.0f ? 1.0f + initialBalance / 100.0f : 1.0f);
-    compressorMakeupSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("compressorMakeup")->load()));
+    compressorMakeupSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (
+        parameters.getRawParameterValue ("compressorEnabled")->load() > 0.5f
+            ? parameters.getRawParameterValue ("compressorMakeup")->load() : 0.0f));
     gateEnvelope = 0.0f; gateGain = 1.0f; gateIsOpen = true;
     compressorEnvelope = 0.0f; compressorGain = 1.0f;
 }
@@ -95,6 +115,11 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float compAttackMs = parameters.getRawParameterValue ("compressorAttack")->load();
     const float compReleaseMs = parameters.getRawParameterValue ("compressorRelease")->load();
     const float makeupDb = parameters.getRawParameterValue ("compressorMakeup")->load();
+    const bool limiterEnabled = parameters.getRawParameterValue ("limiterEnabled")->load() > 0.5f;
+    const float limiterReleaseMs = parameters.getRawParameterValue ("limiterRelease")->load();
+    const float limiterReleaseCoeff = std::exp (-1.0f / static_cast<float> (processingSampleRate * limiterReleaseMs * 0.001));
+    limiterMixSmoother.setTargetValue (limiterEnabled ? 1.0f : 0.0f);
+    limiterCeilingSmoother.setTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("limiterCeiling")->load()));
     compressorMakeupSmoother.setTargetValue (juce::Decibels::decibelsToGain (compEnabled ? makeupDb : 0.0f));
     const float compAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * compAttackMs * 0.001));
     const float compReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * compReleaseMs * 0.001));
@@ -104,7 +129,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     float* data[2] = { nullptr, nullptr };
     for (int ch = 0; ch < channels; ++ch) data[ch] = buffer.getWritePointer (ch);
 
-    // Input trim -> linked gate -> linked compressor -> stereo balance -> master.
+    // Input trim -> linked gate -> linked compressor -> lookahead limiter -> stereo balance -> master.
     for (int i = 0; i < samples; ++i)
     {
         const float input = inputGainSmoother.getNextValue();
@@ -150,16 +175,39 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         const float leftBalance = channels == 2 ? balanceLeftSmoother.getNextValue() : 1.0f;
         const float rightBalance = channels == 2 ? balanceRightSmoother.getNextValue() : 1.0f;
         const float makeup = compressorMakeupSmoother.getNextValue();
-        if (channels > 0) data[0][i] *= compressorGain * makeup * leftBalance;
-        if (channels > 1) data[1][i] *= compressorGain * makeup * rightBalance;
+        const float master = outputGainSmoother.getNextValue();
+        const float preLimiterLeft = channels > 0 ? data[0][i] * compressorGain * makeup * master : 0.0f;
+        const float preLimiterRight = channels > 1 ? data[1][i] * compressorGain * makeup * master : 0.0f;
+        const float limiterDetector = juce::jmax (std::abs (preLimiterLeft), std::abs (preLimiterRight));
+
+        // Hold detected peaks for the complete lookahead interval, then release smoothly.
+        if (limiterDetector >= limiterEnvelope)
+        {
+            limiterEnvelope = limiterDetector;
+            limiterHoldSamples = limiterLookaheadSamples;
+        }
+        else if (limiterHoldSamples > 0)
+            --limiterHoldSamples;
+        else
+            limiterEnvelope = juce::jmax (limiterDetector, limiterEnvelope * limiterReleaseCoeff);
+
+        const float limiterCeiling = limiterCeilingSmoother.getNextValue();
+        const float limiterGain = limiterEnvelope > limiterCeiling
+            ? limiterCeiling / juce::jmax (limiterEnvelope, 1.0e-9f) : 1.0f;
+        const float limiterMix = limiterMixSmoother.getNextValue();
+        const float effectiveLimiterGain = 1.0f + limiterMix * (limiterGain - 1.0f);
+
+        const float delayedLeft = limiterDelayLeft[static_cast<size_t> (limiterDelayPosition)];
+        const float delayedRight = limiterDelayRight[static_cast<size_t> (limiterDelayPosition)];
+        if (channels > 0) limiterDelayLeft[static_cast<size_t> (limiterDelayPosition)] = preLimiterLeft;
+        if (channels > 1) limiterDelayRight[static_cast<size_t> (limiterDelayPosition)] = preLimiterRight;
+        if (channels > 0) data[0][i] = delayedLeft * effectiveLimiterGain * leftBalance;
+        if (channels > 1) data[1][i] = delayedRight * effectiveLimiterGain * rightBalance;
+
+        if (++limiterDelayPosition >= limiterLookaheadSamples)
+            limiterDelayPosition = 0;
     }
 
-    for (int i = 0; i < samples; ++i)
-    {
-        const float master = outputGainSmoother.getNextValue();
-        for (int ch = 0; ch < channels; ++ch)
-            data[ch][i] *= master;
-    }
     for (int ch = channels; ch < getTotalNumOutputChannels(); ++ch)
         if (ch < buffer.getNumChannels()) buffer.clear (ch, 0, samples);
 }
