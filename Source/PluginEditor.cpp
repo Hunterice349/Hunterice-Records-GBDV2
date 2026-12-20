@@ -30,6 +30,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     };
     setup (inputSlider, inputLabel, "INPUT TRIM");
     setup (outputSlider, outputLabel, "MASTER");
+    setup (balanceSlider, balanceLabel, "STEREO BALANCE");
+    balanceSlider.setRange (-100.0, 100.0, 0.1);
+    balanceSlider.setTextValueSuffix (" %");
+    balanceAttachment = std::make_unique<SliderAttachment> (processor.parameters, "stereoBalance", balanceSlider);
     inputAttachment = std::make_unique<SliderAttachment> (processor.parameters, "inputGain", inputSlider);
     outputAttachment = std::make_unique<SliderAttachment> (processor.parameters, "outputGain", outputSlider);
 
@@ -61,12 +65,14 @@ void HuntericeGPEditor::resized()
     const auto s = [scale] (int v) { return juce::roundToInt (v * scale); };
     titleLabel.setFont (juce::Font (juce::FontOptions (s (25) * 1.0f, juce::Font::bold)));
     titleLabel.setBounds (s (34), s (28), s (692), s (70));
-    constexpr int knobWidth = 180, gap = 70;
-    const int startX = (760 - (knobWidth * 2 + gap)) / 2;
+    constexpr int knobWidth = 160, gap = 30;
+    const int startX = (760 - (knobWidth * 3 + gap * 2)) / 2;
     inputLabel.setBounds (s (startX), s (108), s (knobWidth), s (25));
     outputLabel.setBounds (s (startX + knobWidth + gap), s (108), s (knobWidth), s (25));
+    balanceLabel.setBounds (s (startX + (knobWidth + gap) * 2), s (108), s (knobWidth), s (25));
     inputSlider.setBounds (s (startX), s (140), s (knobWidth), s (190));
     outputSlider.setBounds (s (startX + knobWidth + gap), s (140), s (knobWidth), s (190));
+    balanceSlider.setBounds (s (startX + (knobWidth + gap) * 2), s (140), s (knobWidth), s (190));
     polarityButton.setBounds (s (250), s (345), s (260), s (34));
     processor.setLastEditorSize (getWidth(), getHeight());
 }

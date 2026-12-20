@@ -18,6 +18,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
         juce::NormalisableRange<float> (-24.0f, 12.0f, 0.1f), 0.0f,
         juce::AudioParameterFloatAttributes().withLabel ("dB")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("polarityInvert", "Polarity", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("stereoBalance", "Stereo Balance",
+        juce::NormalisableRange<float> (-100.0f, 100.0f, 0.1f), 0.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("%")));
     return layout;
 }
 
@@ -26,9 +29,14 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     inputGainSmoother.reset (sampleRate, 0.02);
     outputGainSmoother.reset (sampleRate, 0.02);
     polaritySmoother.reset (sampleRate, 0.005);
+    balanceLeftSmoother.reset (sampleRate, 0.02);
+    balanceRightSmoother.reset (sampleRate, 0.02);
     inputGainSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("inputGain")->load()));
     outputGainSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("outputGain")->load()));
     polaritySmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("polarityInvert")->load() > 0.5f ? -1.0f : 1.0f);
+    const float initialBalance = parameters.getRawParameterValue ("stereoBalance")->load();
+    balanceLeftSmoother.setCurrentAndTargetValue (initialBalance > 0.0f ? 1.0f - initialBalance / 100.0f : 1.0f);
+    balanceRightSmoother.setCurrentAndTargetValue (initialBalance < 0.0f ? 1.0f + initialBalance / 100.0f : 1.0f);
 }
 
 void HuntericeGPProcessor::releaseResources() {}
@@ -46,19 +54,25 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     inputGainSmoother.setTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("inputGain")->load()));
     outputGainSmoother.setTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("outputGain")->load()));
     polaritySmoother.setTargetValue (parameters.getRawParameterValue ("polarityInvert")->load() > 0.5f ? -1.0f : 1.0f);
+    const float balance = parameters.getRawParameterValue ("stereoBalance")->load();
+    // Constant-centre balance: attenuate only the opposite side; never boost above unity.
+    balanceLeftSmoother.setTargetValue (balance > 0.0f ? 1.0f - balance / 100.0f : 1.0f);
+    balanceRightSmoother.setTargetValue (balance < 0.0f ? 1.0f + balance / 100.0f : 1.0f);
 
     const int channels = juce::jmin (2, getTotalNumInputChannels(), getTotalNumOutputChannels(), buffer.getNumChannels());
     const int samples = buffer.getNumSamples();
     float* data[2] = { nullptr, nullptr };
     for (int ch = 0; ch < channels; ++ch) data[ch] = buffer.getWritePointer (ch);
 
-    // Input trim, polarity correction, then master output. All transitions are smoothed.
+    // Input trim, polarity correction and stereo balance. Mono is deliberately unchanged by balance.
     for (int i = 0; i < samples; ++i)
     {
         const float input = inputGainSmoother.getNextValue();
         const float polarity = polaritySmoother.getNextValue();
-        for (int ch = 0; ch < channels; ++ch)
-            data[ch][i] *= input * polarity;
+        const float leftBalance = channels == 2 ? balanceLeftSmoother.getNextValue() : 1.0f;
+        const float rightBalance = channels == 2 ? balanceRightSmoother.getNextValue() : 1.0f;
+        if (channels > 0) data[0][i] *= input * polarity * leftBalance;
+        if (channels > 1) data[1][i] *= input * polarity * rightBalance;
     }
     for (int i = 0; i < samples; ++i)
     {

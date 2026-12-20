@@ -10,12 +10,12 @@ public:
     void resized() override;
 private:
     HuntericeGPProcessor& processor;
-    juce::Slider inputSlider, outputSlider;
+    juce::Slider inputSlider, outputSlider, balanceSlider;
     juce::ToggleButton polarityButton { "POLARITY INVERT" };
-    juce::Label titleLabel, inputLabel, outputLabel;
+    juce::Label titleLabel, inputLabel, outputLabel, balanceLabel;
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
-    std::unique_ptr<SliderAttachment> inputAttachment, outputAttachment;
+    std::unique_ptr<SliderAttachment> inputAttachment, outputAttachment, balanceAttachment;
     std::unique_ptr<ButtonAttachment> polarityAttachment;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HuntericeGPEditor)
 };

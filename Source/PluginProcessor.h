@@ -34,6 +34,7 @@ public:
 private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> inputGainSmoother, outputGainSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> polaritySmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> balanceLeftSmoother, balanceRightSmoother;
     std::atomic<int> lastEditorWidth { 760 }, lastEditorHeight { 460 };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HuntericeGPProcessor)
 };
