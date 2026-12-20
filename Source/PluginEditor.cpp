@@ -203,7 +203,7 @@ void HuntericeGPEditor::paint (juce::Graphics& g)
     g.fillRoundedRectangle (juce::Rectangle<float> (static_cast<float> (panel.getX()), static_cast<float> (panel.getY()),
         static_cast<float> (panel.getWidth()), 5.0f * scale), 2.0f * scale);
     g.setColour (juce::Colour (0xff8e969d)); g.setFont (12.0f * scale);
-    g.drawFittedText ("UNIVERSAL AUDIO MULTI-PROCESSOR  |  DYNAMICS + DRIVE + MODULATION: CHORUS / FLANGER / PHASER,
+    g.drawFittedText ("UNIVERSAL AUDIO MULTI-PROCESSOR  |  DYNAMICS + DRIVE + MODULATION: CHORUS / FLANGER / PHASER / TREMOLO",
         juce::roundToInt (30.0f * scale), getHeight() - juce::roundToInt (25.0f * scale),
         getWidth() - juce::roundToInt (60.0f * scale), juce::roundToInt (20.0f * scale), juce::Justification::centred, 1);
 }
