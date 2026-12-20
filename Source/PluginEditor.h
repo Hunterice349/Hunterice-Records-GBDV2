@@ -21,7 +21,8 @@ private:
     juce::Slider chorusRateSlider, chorusDepthSlider, chorusDelaySlider, chorusMixSlider, chorusWidthSlider;
     juce::Slider flangerRateSlider, flangerDepthSlider, flangerManualSlider, flangerFeedbackSlider, flangerMixSlider;
     juce::Slider phaserRateSlider, phaserDepthSlider, phaserCentreSlider, phaserFeedbackSlider, phaserMixSlider;
-    juce::ToggleButton polarityButton { "POLARITY INVERT" }, gateButton { "GATE ENABLE" }, expanderButton { "EXPANDER ENABLE" }, compButton { "COMPRESSOR ENABLE" }, limiterButton { "LIMITER ENABLE" }, overdriveButton { "OVERDRIVE ENABLE" }, distortionButton { "DISTORTION ENABLE" }, fuzzButton { "FUZZ ENABLE" }, saturationButton { "SATURATION ENABLE" }, chorusButton { "CHORUS ENABLE" }, flangerButton { "FLANGER ENABLE" }, phaserButton { "PHASER ENABLE" };
+    juce::Slider tremoloRateSlider, tremoloDepthSlider, tremoloShapeSlider, tremoloStereoSlider, tremoloMixSlider;
+    juce::ToggleButton polarityButton { "POLARITY INVERT" }, gateButton { "GATE ENABLE" }, expanderButton { "EXPANDER ENABLE" }, compButton { "COMPRESSOR ENABLE" }, limiterButton { "LIMITER ENABLE" }, overdriveButton { "OVERDRIVE ENABLE" }, distortionButton { "DISTORTION ENABLE" }, fuzzButton { "FUZZ ENABLE" }, saturationButton { "SATURATION ENABLE" }, chorusButton { "CHORUS ENABLE" }, flangerButton { "FLANGER ENABLE" }, phaserButton { "PHASER ENABLE" }, tremoloButton { "TREMOLO ENABLE" };
     juce::Label titleLabel, inputLabel, outputLabel, balanceLabel, gateLabel;
     juce::Label expanderThresholdLabel, expanderRatioLabel, expanderRangeLabel, expanderAttackLabel, expanderReleaseLabel;
     juce::Label compThresholdLabel, compRatioLabel, compAttackLabel, compReleaseLabel, compMakeupLabel;
@@ -33,6 +34,7 @@ private:
     juce::Label chorusRateLabel, chorusDepthLabel, chorusDelayLabel, chorusMixLabel, chorusWidthLabel;
     juce::Label flangerRateLabel, flangerDepthLabel, flangerManualLabel, flangerFeedbackLabel, flangerMixLabel;
     juce::Label phaserRateLabel, phaserDepthLabel, phaserCentreLabel, phaserFeedbackLabel, phaserMixLabel;
+    juce::Label tremoloRateLabel, tremoloDepthLabel, tremoloShapeLabel, tremoloStereoLabel, tremoloMixLabel;
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
     std::unique_ptr<SliderAttachment> inputAttachment, outputAttachment, balanceAttachment, gateThresholdAttachment;
@@ -46,6 +48,7 @@ private:
     std::unique_ptr<SliderAttachment> chorusRateAttachment, chorusDepthAttachment, chorusDelayAttachment, chorusMixAttachment, chorusWidthAttachment;
     std::unique_ptr<SliderAttachment> flangerRateAttachment, flangerDepthAttachment, flangerManualAttachment, flangerFeedbackAttachment, flangerMixAttachment;
     std::unique_ptr<SliderAttachment> phaserRateAttachment, phaserDepthAttachment, phaserCentreAttachment, phaserFeedbackAttachment, phaserMixAttachment;
-    std::unique_ptr<ButtonAttachment> polarityAttachment, gateAttachment, expanderAttachment, compAttachment, limiterAttachment, overdriveAttachment, distortionAttachment, fuzzAttachment, saturationAttachment, chorusAttachment, flangerAttachment, phaserAttachment;
+    std::unique_ptr<SliderAttachment> tremoloRateAttachment, tremoloDepthAttachment, tremoloShapeAttachment, tremoloStereoAttachment, tremoloMixAttachment;
+    std::unique_ptr<ButtonAttachment> polarityAttachment, gateAttachment, expanderAttachment, compAttachment, limiterAttachment, overdriveAttachment, distortionAttachment, fuzzAttachment, saturationAttachment, chorusAttachment, flangerAttachment, phaserAttachment, tremoloAttachment;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HuntericeGPEditor)
 };

@@ -53,6 +53,8 @@ private:
     std::array<std::array<float, 4>, 2> phaserXState {}, phaserYState {};
     std::array<float, 2> phaserFeedbackState { 0.0f, 0.0f };
     double phaserPhase = 0.0;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> tremoloRateSmoother, tremoloDepthSmoother, tremoloShapeSmoother, tremoloStereoSmoother, tremoloMixSmoother;
+    double tremoloPhase = 0.0;
     std::array<float, 2> overdriveToneState { 0.0f, 0.0f };
     std::array<float, 2> distortionToneState { 0.0f, 0.0f };
     std::array<float, 2> fuzzToneState { 0.0f, 0.0f };

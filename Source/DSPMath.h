@@ -139,4 +139,19 @@ inline float phaserAllpassSample (float input, float coefficient, float& previou
     return previousOutput;
 }
 
+
+// Returns a normalized 0..1 tremolo LFO: sine, triangle, or rounded square.
+inline float tremoloLfo (float phaseCycles, float shape) noexcept
+{
+    if (! std::isfinite (phaseCycles) || ! std::isfinite (shape)) return 0.5f;
+    const float p = phaseCycles - std::floor (phaseCycles);
+    const float type = std::clamp (std::round (shape), 0.0f, 2.0f);
+    if (type < 0.5f) return 0.5f - 0.5f * std::cos (6.28318530718f * p);
+    if (type < 1.5f) return 1.0f - std::abs (2.0f * p - 1.0f);
+    const float edge = 0.04f;
+    if (p < edge) return 0.5f - 0.5f * std::cos (3.14159265359f * p / edge);
+    if (p > 1.0f - edge) return 0.5f + 0.5f * std::cos (3.14159265359f * (1.0f - p) / edge);
+    return p < 0.5f ? 1.0f : 0.0f;
+}
+
 }

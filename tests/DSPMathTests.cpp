@@ -97,6 +97,12 @@ int main()
     check (std::isfinite (phaserAllpassSample (-1.0f, -0.98f, allpassX, allpassY)), "phaser negative coefficient finite");
     float clampedX = 0.0f, clampedY = 0.0f, boundedX = 0.0f, boundedY = 0.0f;
     near (phaserAllpassSample (1.0f, 5.0f, clampedX, clampedY), phaserAllpassSample (1.0f, 0.98f, boundedX, boundedY), 1.0e-6f, "phaser coefficient upper clamp");
+    near (tremoloLfo (0.0f, 0.0f), 0.0f, 1.0e-6f, "tremolo sine phase zero");
+    near (tremoloLfo (0.5f, 0.0f), 1.0f, 1.0e-6f, "tremolo sine peak");
+    near (tremoloLfo (0.25f, 1.0f), 0.5f, 1.0e-6f, "tremolo triangle midpoint");
+    near (tremoloLfo (0.25f, 2.0f), 1.0f, 1.0e-6f, "tremolo square high state");
+    near (tremoloLfo (0.75f, 2.0f), 0.0f, 1.0e-6f, "tremolo square low state");
+    check (std::isfinite (tremoloLfo (1000000.25f, 2.0f)), "tremolo large phase finite");
     if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\n";
     return failures == 0 ? 0 : 1;
 }

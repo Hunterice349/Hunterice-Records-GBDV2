@@ -143,6 +143,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("phaserCentre", "Phaser Centre", juce::NormalisableRange<float> (150.0f, 2500.0f, 1.0f, 0.35f), 700.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("phaserFeedback", "Phaser Feedback", juce::NormalisableRange<float> (-90.0f, 90.0f, 0.1f), 35.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("phaserMix", "Phaser Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 50.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("tremoloEnabled", "Tremolo", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("tremoloRate", "Tremolo Rate", juce::NormalisableRange<float> (0.1f, 15.0f, 0.01f), 4.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("tremoloDepth", "Tremolo Depth", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 60.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("tremoloShape", "Tremolo Shape", juce::NormalisableRange<float> (0.0f, 2.0f, 1.0f), 0.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("tremoloStereo", "Tremolo Stereo", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("tremoloMix", "Tremolo Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     return layout;
 }
 
@@ -198,6 +204,12 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     phaserYState = {};
     phaserFeedbackState = { 0.0f, 0.0f };
     phaserPhase = 0.0;
+    tremoloRateSmoother.reset (processingSampleRate, 0.02);
+    tremoloDepthSmoother.reset (processingSampleRate, 0.02);
+    tremoloShapeSmoother.reset (processingSampleRate, 0.02);
+    tremoloStereoSmoother.reset (processingSampleRate, 0.02);
+    tremoloMixSmoother.reset (processingSampleRate, 0.005);
+    tremoloPhase = 0.0;
     const auto flangerBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.020) + 4));
     for (auto& channel : flangerDelayBuffer) channel.assign (flangerBufferSize, 0.0f);
     flangerDelayPosition = 0;
@@ -388,6 +400,17 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     phaserCentreSmoother.setTargetValue (phaserCentre);
     phaserFeedbackSmoother.setTargetValue (phaserFeedback);
     phaserMixSmoother.setTargetValue (phaserMix);
+    const bool tremoloEnabled = parameters.getRawParameterValue ("tremoloEnabled")->load() > 0.5f;
+    const float tremoloRate = parameters.getRawParameterValue ("tremoloRate")->load();
+    const float tremoloDepth = tremoloEnabled ? parameters.getRawParameterValue ("tremoloDepth")->load() * 0.01f : 0.0f;
+    const float tremoloShape = parameters.getRawParameterValue ("tremoloShape")->load();
+    const float tremoloStereo = parameters.getRawParameterValue ("tremoloStereo")->load() * 0.01f;
+    const float tremoloMix = tremoloEnabled ? parameters.getRawParameterValue ("tremoloMix")->load() * 0.01f : 0.0f;
+    tremoloRateSmoother.setTargetValue (tremoloRate);
+    tremoloDepthSmoother.setTargetValue (tremoloDepth);
+    tremoloShapeSmoother.setTargetValue (tremoloShape);
+    tremoloStereoSmoother.setTargetValue (tremoloStereo);
+    tremoloMixSmoother.setTargetValue (tremoloMix);
     chorusRateSmoother.setTargetValue (chorusRate);
     chorusDepthSmoother.setTargetValue (chorusDepth);
     chorusDelaySmoother.setTargetValue (chorusDelay);
@@ -405,7 +428,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     float* data[2] = { nullptr, nullptr };
     for (int ch = 0; ch < channels; ++ch) data[ch] = buffer.getWritePointer (ch);
 
-    // Input trim -> polarity -> gate -> expander -> compressor -> overdrive -> distortion -> fuzz -> saturation -> chorus -> flanger -> phaser -> master -> limiter -> balance.
+    // Input trim -> polarity -> gate -> expander -> compressor -> overdrive -> distortion -> fuzz -> saturation -> chorus -> flanger -> phaser -> tremolo -> master -> limiter -> balance.
     for (int i = 0; i < samples; ++i)
     {
         const float input = inputGainSmoother.getNextValue();
@@ -634,6 +657,26 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         phaserPhase += phaserIncrement;
         if (phaserPhase >= juce::MathConstants<double>::twoPi) phaserPhase -= juce::MathConstants<double>::twoPi;
 
+        // Tremolo: smooth amplitude modulation with selectable LFO shape and stereo phase spread.
+        const float tremoloRateValue = tremoloRateSmoother.getNextValue();
+        const float tremoloDepthValue = tremoloDepthSmoother.getNextValue();
+        const float tremoloShapeValue = tremoloShapeSmoother.getNextValue();
+        const float tremoloStereoValue = tremoloStereoSmoother.getNextValue();
+        const float tremoloMixValue = tremoloMixSmoother.getNextValue();
+        const double tremoloIncrement = juce::MathConstants<double>::twoPi * static_cast<double> (tremoloRateValue) / processingSampleRate;
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            const float dry = data[ch][i];
+            const double channelPhase = tremoloPhase + (ch == 1 ? tremoloStereoValue * juce::MathConstants<double>::pi : 0.0);
+            const float lfo = gbdv::dsp::tremoloLfo (static_cast<float> (channelPhase / juce::MathConstants<double>::twoPi), tremoloShapeValue);
+            const float amplitude = 1.0f - tremoloDepthValue * (1.0f - lfo);
+            const float wet = dry * amplitude;
+            const float output = dry + tremoloMixValue * (wet - dry);
+            data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
+        }
+        tremoloPhase += tremoloIncrement;
+        if (tremoloPhase >= juce::MathConstants<double>::twoPi) tremoloPhase -= juce::MathConstants<double>::twoPi;
+
         const float leftBalance = channels == 2 ? balanceLeftSmoother.getNextValue() : 1.0f;
         const float rightBalance = channels == 2 ? balanceRightSmoother.getNextValue() : 1.0f;
         const float master = outputGainSmoother.getNextValue();
@@ -684,7 +727,7 @@ void HuntericeGPProcessor::setLastEditorSize (int width, int height) noexcept
 {
     juce::ignoreUnused (height);
     const int safeWidth = juce::jlimit (660, 1520, width);
-    const int aspectHeight = juce::roundToInt (safeWidth * 1280.0 / 760.0);
+    const int aspectHeight = juce::roundToInt (safeWidth * 1400.0 / 760.0);
     lastEditorWidth.store (safeWidth, std::memory_order_relaxed);
     lastEditorHeight.store (aspectHeight, std::memory_order_relaxed);
 }
