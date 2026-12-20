@@ -152,7 +152,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     float* data[2] = { nullptr, nullptr };
     for (int ch = 0; ch < channels; ++ch) data[ch] = buffer.getWritePointer (ch);
 
-    // Input trim -> linked gate -> linked compressor -> lookahead limiter -> stereo balance -> master.
+    // Input trim -> polarity -> linked gate -> downward expander -> linked compressor -> master -> lookahead limiter -> stereo balance.
     for (int i = 0; i < samples; ++i)
     {
         const float input = inputGainSmoother.getNextValue();
