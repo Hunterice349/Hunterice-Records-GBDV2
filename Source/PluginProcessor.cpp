@@ -149,6 +149,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("tremoloShape", "Tremolo Shape", juce::NormalisableRange<float> (0.0f, 2.0f, 1.0f), 0.0f));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("tremoloStereo", "Tremolo Stereo", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("tremoloMix", "Tremolo Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("vibratoEnabled", "Vibrato", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("vibratoRate", "Vibrato Rate", juce::NormalisableRange<float> (0.1f, 12.0f, 0.01f), 5.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("vibratoDepth", "Vibrato Depth", juce::NormalisableRange<float> (0.0f, 5.0f, 0.01f), 2.0f, juce::AudioParameterFloatAttributes().withLabel ("ms")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("vibratoStereo", "Vibrato Stereo", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("vibratoMix", "Vibrato Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     return layout;
 }
 
@@ -210,6 +215,18 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     tremoloStereoSmoother.reset (processingSampleRate, 0.02);
     tremoloMixSmoother.reset (processingSampleRate, 0.005);
     tremoloPhase = 0.0;
+    vibratoRateSmoother.reset (processingSampleRate, 0.02);
+    vibratoDepthSmoother.reset (processingSampleRate, 0.02);
+    vibratoStereoSmoother.reset (processingSampleRate, 0.02);
+    vibratoMixSmoother.reset (processingSampleRate, 0.005);
+    vibratoPhase = 0.0;
+    vibratoRateSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("vibratoRate")->load());
+    vibratoDepthSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("vibratoDepth")->load());
+    vibratoStereoSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("vibratoStereo")->load() * 0.01f);
+    vibratoMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("vibratoEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("vibratoMix")->load() * 0.01f : 0.0f);
+    const auto vibratoBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.012) + 4));
+    for (auto& channel : vibratoDelayBuffer) channel.assign (vibratoBufferSize, 0.0f);
+    vibratoDelayPosition = 0;
     const auto flangerBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.020) + 4));
     for (auto& channel : flangerDelayBuffer) channel.assign (flangerBufferSize, 0.0f);
     flangerDelayPosition = 0;
@@ -411,6 +428,15 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     tremoloShapeSmoother.setTargetValue (tremoloShape);
     tremoloStereoSmoother.setTargetValue (tremoloStereo);
     tremoloMixSmoother.setTargetValue (tremoloMix);
+    const bool vibratoEnabled = parameters.getRawParameterValue ("vibratoEnabled")->load() > 0.5f;
+    const float vibratoRate = parameters.getRawParameterValue ("vibratoRate")->load();
+    const float vibratoDepth = vibratoEnabled ? parameters.getRawParameterValue ("vibratoDepth")->load() : 0.0f;
+    const float vibratoStereo = parameters.getRawParameterValue ("vibratoStereo")->load() * 0.01f;
+    const float vibratoMix = vibratoEnabled ? parameters.getRawParameterValue ("vibratoMix")->load() * 0.01f : 0.0f;
+    vibratoRateSmoother.setTargetValue (vibratoRate);
+    vibratoDepthSmoother.setTargetValue (vibratoDepth);
+    vibratoStereoSmoother.setTargetValue (vibratoStereo);
+    vibratoMixSmoother.setTargetValue (vibratoMix);
     chorusRateSmoother.setTargetValue (chorusRate);
     chorusDepthSmoother.setTargetValue (chorusDepth);
     chorusDelaySmoother.setTargetValue (chorusDelay);
@@ -676,6 +702,34 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         }
         tremoloPhase += tremoloIncrement;
         if (tremoloPhase >= juce::MathConstants<double>::twoPi) tremoloPhase -= juce::MathConstants<double>::twoPi;
+
+        // Vibrato: modulated fractional delay; dry/wet blend preserves stable level at partial mix.
+        const float vibratoRateValue = vibratoRateSmoother.getNextValue();
+        const float vibratoDepthValue = vibratoDepthSmoother.getNextValue();
+        const float vibratoStereoValue = vibratoStereoSmoother.getNextValue();
+        const float vibratoMixValue = vibratoMixSmoother.getNextValue();
+        const double vibratoIncrement = juce::MathConstants<double>::twoPi * static_cast<double> (vibratoRateValue) / processingSampleRate;
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            auto& delay = vibratoDelayBuffer[static_cast<size_t> (ch)];
+            const int delaySize = static_cast<int> (delay.size());
+            const float dry = data[ch][i];
+            const double channelPhase = vibratoPhase + (ch == 1 ? vibratoStereoValue * juce::MathConstants<double>::pi : 0.0);
+            const float delayMs = gbdv::dsp::vibratoDelayMs (vibratoDepthValue, static_cast<float> (channelPhase));
+            const float delaySamples = juce::jlimit (1.0f, static_cast<float> (delaySize - 2), delayMs * 0.001f * static_cast<float> (processingSampleRate));
+            const int wholeDelay = static_cast<int> (delaySamples);
+            const float fraction = delaySamples - static_cast<float> (wholeDelay);
+            int readA = vibratoDelayPosition - wholeDelay;
+            while (readA < 0) readA += delaySize;
+            const int readB = (readA - 1 + delaySize) % delaySize;
+            delay[static_cast<size_t> (vibratoDelayPosition)] = std::isfinite (dry) ? juce::jlimit (-64.0f, 64.0f, dry) : 0.0f;
+            const float wet = gbdv::dsp::linearInterpolate (delay[static_cast<size_t> (readA)], delay[static_cast<size_t> (readB)], fraction);
+            const float output = dry + vibratoMixValue * (wet - dry);
+            data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
+        }
+        vibratoPhase += vibratoIncrement;
+        if (vibratoPhase >= juce::MathConstants<double>::twoPi) vibratoPhase -= juce::MathConstants<double>::twoPi;
+        if (++vibratoDelayPosition >= static_cast<int> (vibratoDelayBuffer[0].size())) vibratoDelayPosition = 0;
 
         const float leftBalance = channels == 2 ? balanceLeftSmoother.getNextValue() : 1.0f;
         const float rightBalance = channels == 2 ? balanceRightSmoother.getNextValue() : 1.0f;

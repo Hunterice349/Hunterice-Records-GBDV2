@@ -115,6 +115,12 @@ inline float linearInterpolate (float a, float b, float fraction) noexcept
 }
 
  
+inline float vibratoDelayMs (float depthMs, float phase) noexcept
+{
+    if (! std::isfinite (depthMs) || ! std::isfinite (phase)) return 5.0f;
+    return std::clamp (5.0f + std::clamp (depthMs, 0.0f, 5.0f) * std::sin (phase), 0.2f, 10.0f);
+}
+
 inline float flangerModulationDelayMs (float manualMs, float depthMs, float phase) noexcept
 {
     if (! std::isfinite (manualMs) || ! std::isfinite (depthMs) || ! std::isfinite (phase)) return 2.0f;

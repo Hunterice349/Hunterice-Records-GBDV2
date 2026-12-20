@@ -5,10 +5,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 1216, 1520, 2800);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 1400.0);
+    setResizeLimits (660, 1303, 1520, 3000);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 1500.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 1400.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 1500.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -155,6 +155,14 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     tremoloShapeAttachment = std::make_unique<SliderAttachment> (processor.parameters, "tremoloShape", tremoloShapeSlider);
     tremoloStereoAttachment = std::make_unique<SliderAttachment> (processor.parameters, "tremoloStereo", tremoloStereoSlider);
     tremoloMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "tremoloMix", tremoloMixSlider);
+    setupLinear (vibratoRateSlider, vibratoRateLabel, "VIBRATO RATE", " Hz", 0.1, 12.0, 0.01);
+    setupLinear (vibratoDepthSlider, vibratoDepthLabel, "VIBRATO DEPTH", " ms", 0.0, 5.0, 0.01);
+    setupLinear (vibratoStereoSlider, vibratoStereoLabel, "VIBRATO STEREO", " %", 0.0, 100.0, 0.1);
+    setupLinear (vibratoMixSlider, vibratoMixLabel, "VIBRATO MIX", " %", 0.0, 100.0, 0.1);
+    vibratoRateAttachment = std::make_unique<SliderAttachment> (processor.parameters, "vibratoRate", vibratoRateSlider);
+    vibratoDepthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "vibratoDepth", vibratoDepthSlider);
+    vibratoStereoAttachment = std::make_unique<SliderAttachment> (processor.parameters, "vibratoStereo", vibratoStereoSlider);
+    vibratoMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "vibratoMix", vibratoMixSlider);
 
     auto setupButton = [this] (juce::ToggleButton& button, const juce::String& text)
     {
@@ -177,6 +185,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (flangerButton, "FLANGER ENABLE");
     setupButton (phaserButton, "PHASER ENABLE");
     setupButton (tremoloButton, "TREMOLO ENABLE");
+    setupButton (vibratoButton, "VIBRATO ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
     gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
     expanderAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "expanderEnabled", expanderButton);
@@ -190,6 +199,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     flangerAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "flangerEnabled", flangerButton);
     phaserAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "phaserEnabled", phaserButton);
     tremoloAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "tremoloEnabled", tremoloButton);
+    vibratoAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "vibratoEnabled", vibratoButton);
 }
 
 void HuntericeGPEditor::paint (juce::Graphics& g)
@@ -203,7 +213,7 @@ void HuntericeGPEditor::paint (juce::Graphics& g)
     g.fillRoundedRectangle (juce::Rectangle<float> (static_cast<float> (panel.getX()), static_cast<float> (panel.getY()),
         static_cast<float> (panel.getWidth()), 5.0f * scale), 2.0f * scale);
     g.setColour (juce::Colour (0xff8e969d)); g.setFont (12.0f * scale);
-    g.drawFittedText ("UNIVERSAL AUDIO MULTI-PROCESSOR  |  DYNAMICS + DRIVE + MODULATION: CHORUS / FLANGER / PHASER / TREMOLO",
+    g.drawFittedText ("UNIVERSAL AUDIO MULTI-PROCESSOR  |  DYNAMICS + DRIVE + MODULATION: CHORUS / FLANGER / PHASER / TREMOLO / VIBRATO",
         juce::roundToInt (30.0f * scale), getHeight() - juce::roundToInt (25.0f * scale),
         getWidth() - juce::roundToInt (60.0f * scale), juce::roundToInt (20.0f * scale), juce::Justification::centred, 1);
 }
@@ -234,6 +244,7 @@ void HuntericeGPEditor::resized()
     flangerButton.setBounds (s (18), s (1050), s (180), s (30));
     phaserButton.setBounds (s (18), s (1150), s (180), s (30));
     tremoloButton.setBounds (s (18), s (1260), s (180), s (30));
+    vibratoButton.setBounds (s (18), s (1360), s (180), s (30));
 
     gateLabel.setBounds (s (24), s (307), s (135), s (18));
     gateThresholdSlider.setBounds (s (160), s (304), s (575), s (30));
@@ -321,6 +332,14 @@ void HuntericeGPEditor::resized()
         const int x = 18 + i * 146;
         tremoloLabels[i]->setBounds (s (x), s (1294), s (138), s (17));
         tremoloSliders[i]->setBounds (s (x), s (1312), s (138), s (40));
+    }
+    juce::Slider* vibratoSliders[] = { &vibratoRateSlider, &vibratoDepthSlider, &vibratoStereoSlider, &vibratoMixSlider };
+    juce::Label* vibratoLabels[] = { &vibratoRateLabel, &vibratoDepthLabel, &vibratoStereoLabel, &vibratoMixLabel };
+    for (int i = 0; i < 4; ++i)
+    {
+        const int x = 90 + i * 146;
+        vibratoLabels[i]->setBounds (s (x), s (1394), s (138), s (17));
+        vibratoSliders[i]->setBounds (s (x), s (1412), s (138), s (40));
     }
     processor.setLastEditorSize (getWidth(), getHeight());
 }

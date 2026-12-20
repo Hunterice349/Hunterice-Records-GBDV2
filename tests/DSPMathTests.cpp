@@ -80,6 +80,11 @@ int main()
     near (linearInterpolate (0.0f, 1.0f, 0.5f), 0.5f, 1.0e-6f, "chorus fractional interpolation");
     near (linearInterpolate (1.0f, 3.0f, 0.0f), 1.0f, 1.0e-6f, "chorus interpolation start");
     near (linearInterpolate (1.0f, 3.0f, 1.0f), 3.0f, 1.0e-6f, "chorus interpolation end");
+    near (vibratoDelayMs (2.0f, 0.0f), 5.0f, 1.0e-6f, "vibrato centre delay");
+    near (vibratoDelayMs (2.0f, 1.5707963f), 7.0f, 1.0e-4f, "vibrato maximum delay");
+    near (vibratoDelayMs (2.0f, -1.5707963f), 3.0f, 1.0e-4f, "vibrato minimum delay");
+    near (vibratoDelayMs (8.0f, 1.5707963f), 10.0f, 1.0e-6f, "vibrato depth clamp");
+    near (vibratoDelayMs (2.0f, std::numeric_limits<float>::infinity()), 5.0f, 1.0e-6f, "vibrato invalid phase fallback");
     near (flangerModulationDelayMs (2.0f, 1.0f, 0.0f), 2.0f, 1.0e-6f, "flanger centre delay");
     near (flangerModulationDelayMs (2.0f, 1.0f, 1.5707963f), 3.0f, 1.0e-4f, "flanger maximum sweep");
     near (flangerModulationDelayMs (2.0f, 1.0f, -1.5707963f), 1.0f, 1.0e-4f, "flanger minimum sweep");
