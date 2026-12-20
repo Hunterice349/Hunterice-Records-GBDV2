@@ -265,7 +265,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
 void HuntericeGPProcessor::setLastEditorSize (int width, int height) noexcept
 {
     lastEditorWidth.store (juce::jlimit (660, 1520, width), std::memory_order_relaxed);
-    lastEditorHeight.store (juce::jlimit (400, 920, height), std::memory_order_relaxed);
+    lastEditorHeight.store (juce::jlimit (500, 1120, height), std::memory_order_relaxed);
 }
 juce::Point<int> HuntericeGPProcessor::getLastEditorSize() const noexcept
 {
