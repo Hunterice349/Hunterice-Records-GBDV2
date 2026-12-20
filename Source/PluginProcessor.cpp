@@ -165,7 +165,12 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         const float input = inputGainSmoother.getNextValue();
         const float polarity = polaritySmoother.getNextValue();
         for (int ch = 0; ch < channels; ++ch)
+        {
+            // Prevent invalid host/input samples from poisoning detectors and smoother state.
+            if (! std::isfinite (data[ch][i]))
+                data[ch][i] = 0.0f;
             data[ch][i] *= input * polarity;
+        }
 
         float detector = 0.0f;
         for (int ch = 0; ch < channels; ++ch)
@@ -252,8 +257,16 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         const float delayedRight = limiterDelayRight[static_cast<size_t> (limiterDelayPosition)];
         if (channels > 0) limiterDelayLeft[static_cast<size_t> (limiterDelayPosition)] = preLimiterLeft;
         if (channels > 1) limiterDelayRight[static_cast<size_t> (limiterDelayPosition)] = preLimiterRight;
-        if (channels > 0) data[0][i] = delayedLeft * effectiveLimiterGain * leftBalance;
-        if (channels > 1) data[1][i] = delayedRight * effectiveLimiterGain * rightBalance;
+        if (channels > 0)
+        {
+            const float outputLeft = delayedLeft * effectiveLimiterGain * leftBalance;
+            data[0][i] = std::isfinite (outputLeft) ? outputLeft : 0.0f;
+        }
+        if (channels > 1)
+        {
+            const float outputRight = delayedRight * effectiveLimiterGain * rightBalance;
+            data[1][i] = std::isfinite (outputRight) ? outputRight : 0.0f;
+        }
 
         if (++limiterDelayPosition >= limiterLookaheadSamples)
             limiterDelayPosition = 0;
