@@ -142,11 +142,12 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float expanderRange = parameters.getRawParameterValue ("expanderRange")->load();
     const float expanderAttackMs = parameters.getRawParameterValue ("expanderAttack")->load();
     const float expanderReleaseMs = parameters.getRawParameterValue ("expanderRelease")->load();
-    const float expanderDetectorAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * expanderAttackMs * 0.001));
-    const float expanderDetectorReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * expanderReleaseMs * 0.001));
-    // Detector timing follows the user controls; gain smoothing stays short to avoid zipper noise.
-    const float expanderGainAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.005));
-    const float expanderGainReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.080));
+    // Use a fast peak detector; the user-facing Attack/Release controls shape
+    // the actual gain envelope, which is the expected behavior of an expander.
+    const float expanderDetectorAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.001));
+    const float expanderDetectorReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.010));
+    const float expanderGainAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * expanderAttackMs * 0.001));
+    const float expanderGainReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * expanderReleaseMs * 0.001));
     const bool compEnabled = parameters.getRawParameterValue ("compressorEnabled")->load() > 0.5f;
     const float compThreshold = parameters.getRawParameterValue ("compressorThreshold")->load();
     const float compRatio = juce::jmax (1.0f, parameters.getRawParameterValue ("compressorRatio")->load());
