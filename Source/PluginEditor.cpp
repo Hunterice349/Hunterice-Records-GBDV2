@@ -5,10 +5,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 712, 1520, 1640);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 820.0);
+    setResizeLimits (660, 798, 1520, 1840);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 920.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 820.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 920.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -107,6 +107,14 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     fuzzToneAttachment = std::make_unique<SliderAttachment> (processor.parameters, "fuzzTone", fuzzToneSlider);
     fuzzMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "fuzzMix", fuzzMixSlider);
     fuzzLevelAttachment = std::make_unique<SliderAttachment> (processor.parameters, "fuzzLevel", fuzzLevelSlider);
+    setupLinear (saturationDriveSlider, saturationDriveLabel, "SAT DRIVE", " dB", 0.0, 30.0, 0.1);
+    setupLinear (saturationWarmthSlider, saturationWarmthLabel, "SAT WARMTH", " %", 0.0, 100.0, 0.1);
+    setupLinear (saturationMixSlider, saturationMixLabel, "SAT MIX", " %", 0.0, 100.0, 0.1);
+    setupLinear (saturationLevelSlider, saturationLevelLabel, "SAT LEVEL", " dB", -24.0, 12.0, 0.1);
+    saturationDriveAttachment = std::make_unique<SliderAttachment> (processor.parameters, "saturationDrive", saturationDriveSlider);
+    saturationWarmthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "saturationWarmth", saturationWarmthSlider);
+    saturationMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "saturationMix", saturationMixSlider);
+    saturationLevelAttachment = std::make_unique<SliderAttachment> (processor.parameters, "saturationLevel", saturationLevelSlider);
 
     auto setupButton = [this] (juce::ToggleButton& button, const juce::String& text)
     {
@@ -124,6 +132,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (overdriveButton, "OVERDRIVE ENABLE");
     setupButton (distortionButton, "DISTORTION ENABLE");
     setupButton (fuzzButton, "FUZZ ENABLE");
+    setupButton (saturationButton, "SATURATION ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
     gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
     expanderAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "expanderEnabled", expanderButton);
@@ -132,6 +141,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     overdriveAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "overdriveEnabled", overdriveButton);
     distortionAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "distortionEnabled", distortionButton);
     fuzzAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "fuzzEnabled", fuzzButton);
+    saturationAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "saturationEnabled", saturationButton);
 }
 
 void HuntericeGPEditor::paint (juce::Graphics& g)
@@ -171,6 +181,7 @@ void HuntericeGPEditor::resized()
     overdriveButton.setBounds (s (18), s (510), s (180), s (30));
     distortionButton.setBounds (s (18), s (648), s (180), s (30));
     fuzzButton.setBounds (s (18), s (744), s (180), s (30));
+    saturationButton.setBounds (s (18), s (840), s (200), s (30));
 
     gateLabel.setBounds (s (24), s (307), s (135), s (18));
     gateThresholdSlider.setBounds (s (160), s (304), s (575), s (30));
@@ -218,6 +229,14 @@ void HuntericeGPEditor::resized()
         const int x = 18 + i * 146;
         fuzzLabels[i]->setBounds (s (x), s (674), s (138), s (17));
         fuzzSliders[i]->setBounds (s (x), s (692), s (138), s (40));
+    }
+    juce::Slider* satSliders[] = { &saturationDriveSlider, &saturationWarmthSlider, &saturationMixSlider, &saturationLevelSlider };
+    juce::Label* satLabels[] = { &saturationDriveLabel, &saturationWarmthLabel, &saturationMixLabel, &saturationLevelLabel };
+    for (int i = 0; i < 4; ++i)
+    {
+        const int x = 18 + i * 184;
+        satLabels[i]->setBounds (s (x), s (866), s (174), s (17));
+        satSliders[i]->setBounds (s (x), s (884), s (174), s (40));
     }
     processor.setLastEditorSize (getWidth(), getHeight());
 }

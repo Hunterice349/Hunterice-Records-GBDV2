@@ -112,6 +112,19 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("fuzzLevel", "Fuzz Level",
         juce::NormalisableRange<float> (-24.0f, 12.0f, 0.1f), 0.0f,
         juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("saturationEnabled", "Saturation", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("saturationDrive", "Saturation Drive",
+        juce::NormalisableRange<float> (0.0f, 30.0f, 0.1f), 12.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("saturationWarmth", "Saturation Warmth",
+        juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 55.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("saturationMix", "Saturation Mix",
+        juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("saturationLevel", "Saturation Level",
+        juce::NormalisableRange<float> (-24.0f, 12.0f, 0.1f), 0.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("dB")));
     return layout;
 }
 
@@ -144,6 +157,10 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     fuzzToneSmoother.reset (processingSampleRate, 0.02);
     fuzzMixSmoother.reset (processingSampleRate, 0.005);
     fuzzLevelSmoother.reset (processingSampleRate, 0.02);
+    saturationDriveSmoother.reset (processingSampleRate, 0.02);
+    saturationWarmthSmoother.reset (processingSampleRate, 0.02);
+    saturationMixSmoother.reset (processingSampleRate, 0.005);
+    saturationLevelSmoother.reset (processingSampleRate, 0.02);
     limiterLookaheadSamples = juce::jmax (1, juce::roundToInt (processingSampleRate * 0.005));
     limiterDelayLeft.assign (static_cast<size_t> (limiterLookaheadSamples), 0.0f);
     limiterDelayRight.assign (static_cast<size_t> (limiterLookaheadSamples), 0.0f);
@@ -175,6 +192,11 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
         ? parameters.getRawParameterValue ("fuzzMix")->load() * 0.01f : 0.0f);
     fuzzLevelSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("fuzzLevel")->load()));
     fuzzToneState = { 0.0f, 0.0f };
+    saturationDriveSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("saturationDrive")->load()));
+    saturationWarmthSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("saturationWarmth")->load() * 0.01f);
+    saturationMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("saturationEnabled")->load() > 0.5f
+        ? parameters.getRawParameterValue ("saturationMix")->load() * 0.01f : 0.0f);
+    saturationLevelSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("saturationLevel")->load()));
     setLatencySamples (limiterLookaheadSamples);
     inputGainSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("inputGain")->load()));
     outputGainSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("outputGain")->load()));
@@ -278,6 +300,15 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         * fuzzToneHz / static_cast<float> (processingSampleRate)));
     fuzzMixSmoother.setTargetValue (fuzzMix);
     fuzzLevelSmoother.setTargetValue (juce::Decibels::decibelsToGain (fuzzLevelDb));
+    const bool saturationEnabled = parameters.getRawParameterValue ("saturationEnabled")->load() > 0.5f;
+    const float saturationDriveDb = parameters.getRawParameterValue ("saturationDrive")->load();
+    const float saturationWarmth = parameters.getRawParameterValue ("saturationWarmth")->load() * 0.01f;
+    const float saturationMix = saturationEnabled ? parameters.getRawParameterValue ("saturationMix")->load() * 0.01f : 0.0f;
+    const float saturationLevelDb = parameters.getRawParameterValue ("saturationLevel")->load();
+    saturationDriveSmoother.setTargetValue (juce::Decibels::decibelsToGain (saturationDriveDb));
+    saturationWarmthSmoother.setTargetValue (saturationWarmth);
+    saturationMixSmoother.setTargetValue (saturationMix);
+    saturationLevelSmoother.setTargetValue (juce::Decibels::decibelsToGain (saturationLevelDb));
     const float compAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * compAttackMs * 0.001));
     const float compReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * compReleaseMs * 0.001));
 
@@ -286,7 +317,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     float* data[2] = { nullptr, nullptr };
     for (int ch = 0; ch < channels; ++ch) data[ch] = buffer.getWritePointer (ch);
 
-    // Input trim -> polarity -> gate -> expander -> compressor -> overdrive -> distortion -> fuzz -> master -> limiter -> balance.
+    // Input trim -> polarity -> gate -> expander -> compressor -> overdrive -> distortion -> fuzz -> saturation -> master -> limiter -> balance.
     for (int i = 0; i < samples; ++i)
     {
         const float input = inputGainSmoother.getNextValue();
@@ -415,6 +446,19 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
                 * (shaped - fuzzToneState[static_cast<size_t> (ch)]);
             const float wet = fuzzToneState[static_cast<size_t> (ch)] * fuzzLevel;
             const float output = dry + fuzzMixValue * (wet - dry);
+            data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
+        }
+
+        // Saturation uses a smooth rational knee, independent of the tanh and hard-clip stages.
+        const float saturationDrive = saturationDriveSmoother.getNextValue();
+        const float saturationWarmthValue = saturationWarmthSmoother.getNextValue();
+        const float saturationMixValue = saturationMixSmoother.getNextValue();
+        const float saturationLevel = saturationLevelSmoother.getNextValue();
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            const float dry = data[ch][i];
+            const float wet = gbdv::dsp::saturationSample (dry, saturationDrive, saturationWarmthValue) * saturationLevel;
+            const float output = dry + saturationMixValue * (wet - dry);
             data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
         }
 

@@ -64,6 +64,12 @@ int main()
     near (fuzzSample (0.5f, 4.0f, -2.0f), fuzzSample (0.5f, 4.0f, -1.0f), 1.0e-6f, "fuzz bias lower clamp");
     near (fuzzSample (0.5f, 4.0f, 2.0f), fuzzSample (0.5f, 4.0f, 1.0f), 1.0e-6f, "fuzz bias upper clamp");
 
+    near (saturationSample (0.0f, 8.0f, 0.5f), 0.0f, 1.0e-6f, "saturation zero input");
+    near (saturationSample (0.2f, 5.0f, 0.5f), -saturationSample (-0.2f, 5.0f, 0.5f), 1.0e-6f, "saturation odd symmetry");
+    check (std::abs (saturationSample (1.0f, 12.0f, 0.5f)) < 1.0f, "saturation bounded peak");
+    check (std::abs (saturationSample (0.7f, 12.0f, 0.0f) - saturationSample (0.7f, 12.0f, 1.0f)) > 1.0e-3f, "saturation warmth changes curve");
+    check (std::isfinite (saturationSample (64.0f, 63.0f, 0.2f)), "saturation finite extreme input");
+
     if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\n";
     return failures == 0 ? 0 : 1;
 }

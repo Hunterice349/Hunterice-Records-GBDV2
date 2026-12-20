@@ -45,6 +45,8 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> distortionMixSmoother, distortionLevelSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> fuzzDriveSmoother, fuzzBiasSmoother, fuzzToneSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> fuzzMixSmoother, fuzzLevelSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> saturationDriveSmoother, saturationWarmthSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> saturationMixSmoother, saturationLevelSmoother;
     std::array<float, 2> overdriveToneState { 0.0f, 0.0f };
     std::array<float, 2> distortionToneState { 0.0f, 0.0f };
     std::array<float, 2> fuzzToneState { 0.0f, 0.0f };

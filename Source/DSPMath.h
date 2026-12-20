@@ -83,4 +83,20 @@ inline float fuzzSample (float input, float driveGain, float bias) noexcept
     return std::tanh (x * negativeDrive) / normaliser;
 }
 
+// Smooth rational saturation: unity small-signal slope, bounded peaks and
+// adjustable harmonic density. Unlike tanh clipping, the knee is rational.
+inline float saturationSample (float input, float driveGain, float warmth) noexcept
+{
+    if (! std::isfinite (input) || ! std::isfinite (driveGain) || ! std::isfinite (warmth))
+        return 0.0f;
+    const float drive = std::clamp (driveGain, 1.0f, 64.0f);
+    const float warm = std::clamp (warmth, 0.0f, 1.0f);
+    const float knee = 0.25f + 0.75f * warm;
+    const float x = std::clamp (input, -64.0f, 64.0f);
+    const float magnitude = std::abs (x);
+    const float shaped = magnitude * (1.0f + drive * knee * magnitude)
+        / (1.0f + drive * magnitude);
+    return std::copysign (shaped, x);
+}
+
 }
