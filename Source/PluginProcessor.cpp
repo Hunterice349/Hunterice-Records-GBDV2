@@ -81,6 +81,7 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     balanceLeftSmoother.reset (processingSampleRate, 0.02);
     balanceRightSmoother.reset (processingSampleRate, 0.02);
     compressorMakeupSmoother.reset (processingSampleRate, 0.02);
+    compressorMixSmoother.reset (processingSampleRate, 0.005);
     limiterMixSmoother.reset (processingSampleRate, 0.005);
     limiterCeilingSmoother.reset (processingSampleRate, 0.02);
     limiterLookaheadSamples = juce::jmax (1, juce::roundToInt (processingSampleRate * 0.005));
@@ -101,6 +102,8 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     compressorMakeupSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (
         parameters.getRawParameterValue ("compressorEnabled")->load() > 0.5f
             ? parameters.getRawParameterValue ("compressorMakeup")->load() : 0.0f));
+    compressorMixSmoother.setCurrentAndTargetValue (
+        parameters.getRawParameterValue ("compressorEnabled")->load() > 0.5f ? 1.0f : 0.0f);
     gateEnvelope = 0.0f; gateGain = 1.0f; gateIsOpen = true;
     expanderEnvelope = 0.0f; expanderGain = 1.0f;
     compressorEnvelope = 0.0f; compressorGain = 1.0f;
@@ -156,6 +159,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     limiterMixSmoother.setTargetValue (limiterEnabled ? 1.0f : 0.0f);
     limiterCeilingSmoother.setTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("limiterCeiling")->load()));
     compressorMakeupSmoother.setTargetValue (juce::Decibels::decibelsToGain (compEnabled ? makeupDb : 0.0f));
+    compressorMixSmoother.setTargetValue (compEnabled ? 1.0f : 0.0f);
     const float compAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * compAttackMs * 0.001));
     const float compReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * compReleaseMs * 0.001));
 
@@ -235,13 +239,15 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         // Smoothing this gain with the same coefficients a second time doubled the
         // effective response times and made compressor timing inaccurate.
         compressorGain = targetCompGain;
+        const float compressorMix = compressorMixSmoother.getNextValue();
+        const float effectiveCompressorGain = 1.0f + compressorMix * (compressorGain - 1.0f);
 
         const float leftBalance = channels == 2 ? balanceLeftSmoother.getNextValue() : 1.0f;
         const float rightBalance = channels == 2 ? balanceRightSmoother.getNextValue() : 1.0f;
         const float makeup = compressorMakeupSmoother.getNextValue();
         const float master = outputGainSmoother.getNextValue();
-        const float preLimiterLeft = channels > 0 ? data[0][i] * compressorGain * makeup * master : 0.0f;
-        const float preLimiterRight = channels > 1 ? data[1][i] * compressorGain * makeup * master : 0.0f;
+        const float preLimiterLeft = channels > 0 ? data[0][i] * effectiveCompressorGain * makeup * master : 0.0f;
+        const float preLimiterRight = channels > 1 ? data[1][i] * effectiveCompressorGain * makeup * master : 0.0f;
         const float limiterDetector = juce::jmax (std::abs (preLimiterLeft), std::abs (preLimiterRight));
 
         // Hold detected peaks for the complete lookahead interval, then release smoothly.
