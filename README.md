@@ -7,8 +7,6 @@ A compact, Windows-first VST3 universal audio multi-processor for guitar, bass, 
 - Windows x64 VST3 GitHub Actions build.
 - Mono and stereo layouts.
 - Parameter state persistence.
-- Linked stereo/mono gate and compressor with smoothed controls.
-- Lookahead peak limiter with adjustable ceiling/release, linked detection, 5 ms latency reporting and click-smoothed enable/disable.
 - Basic input and output gain processing, now with a 20 ms shared gain ramp to reduce clicks/zipper noise during automation.
 - Initial dark hardware-inspired interface.
 - Build #6 succeeded: configure, compile and artifact upload. This confirms CI packaging, not operation inside FL Studio.
