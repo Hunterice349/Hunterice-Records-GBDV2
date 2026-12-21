@@ -1401,11 +1401,13 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
 
         // Dense, short-delay plate network is independent of the Room Reverb.
         const float plateWet = plateMixSmoother.getNextValue();
-        if (plateWet > 0.00001f && channels > 0)
+        if (channels > 0)
         {
             const float dryL = data[0][i];
             const float dryR = channels > 1 ? data[1][i] : dryL;
             float wetL = 0.0f, wetR = 0.0f;
+            // Keep the delay network running while bypassed so its tail decays naturally
+            // and re-enabling the effect cannot reveal a frozen, stale reverb state.
             plateReverb.process (dryL, dryR, wetL, wetR,
                 plateDecaySmoother.getCurrentValue(), plateDampingSmoother.getCurrentValue(),
                 plateWidthSmoother.getCurrentValue(), channels > 1);
