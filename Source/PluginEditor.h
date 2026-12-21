@@ -18,6 +18,9 @@ private:
     juce::Slider distortionDriveSlider, distortionShapeSlider, distortionToneSlider, distortionMixSlider, distortionLevelSlider;
     juce::Slider fuzzDriveSlider, fuzzBiasSlider, fuzzToneSlider, fuzzMixSlider, fuzzLevelSlider;
     juce::Slider saturationDriveSlider, saturationWarmthSlider, saturationMixSlider, saturationLevelSlider;
+    juce::Slider exciterCutoffSlider, exciterDriveSlider, exciterWarmthSlider, exciterMixSlider, exciterLevelSlider;
+    juce::ToggleButton exciterButton { "HARMONIC EXCITER ENABLE" };
+    juce::Label exciterCutoffLabel, exciterDriveLabel, exciterWarmthLabel, exciterMixLabel, exciterLevelLabel;
     juce::Slider chorusRateSlider, chorusDepthSlider, chorusDelaySlider, chorusMixSlider, chorusWidthSlider;
     juce::Slider flangerRateSlider, flangerDepthSlider, flangerManualSlider, flangerFeedbackSlider, flangerMixSlider;
     juce::Slider phaserRateSlider, phaserDepthSlider, phaserCentreSlider, phaserFeedbackSlider, phaserMixSlider;
@@ -78,6 +81,8 @@ private:
     std::unique_ptr<SliderAttachment> distortionDriveAttachment, distortionShapeAttachment, distortionToneAttachment, distortionMixAttachment, distortionLevelAttachment;
     std::unique_ptr<SliderAttachment> fuzzDriveAttachment, fuzzBiasAttachment, fuzzToneAttachment, fuzzMixAttachment, fuzzLevelAttachment;
     std::unique_ptr<SliderAttachment> saturationDriveAttachment, saturationWarmthAttachment, saturationMixAttachment, saturationLevelAttachment;
+    std::unique_ptr<SliderAttachment> exciterCutoffAttachment, exciterDriveAttachment, exciterWarmthAttachment, exciterMixAttachment, exciterLevelAttachment;
+    std::unique_ptr<ButtonAttachment> exciterAttachment;
     std::unique_ptr<SliderAttachment> chorusRateAttachment, chorusDepthAttachment, chorusDelayAttachment, chorusMixAttachment, chorusWidthAttachment;
     std::unique_ptr<SliderAttachment> flangerRateAttachment, flangerDepthAttachment, flangerManualAttachment, flangerFeedbackAttachment, flangerMixAttachment;
     std::unique_ptr<SliderAttachment> phaserRateAttachment, phaserDepthAttachment, phaserCentreAttachment, phaserFeedbackAttachment, phaserMixAttachment;
