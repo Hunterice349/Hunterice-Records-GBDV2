@@ -89,6 +89,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("multibandAttack", "Multiband Attack", juce::NormalisableRange<float> (0.1f, 100.0f, 0.1f), 15.0f, juce::AudioParameterFloatAttributes().withLabel ("ms")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("multibandRelease", "Multiband Release", juce::NormalisableRange<float> (10.0f, 1000.0f, 1.0f), 150.0f, juce::AudioParameterFloatAttributes().withLabel ("ms")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("multibandMix", "Multiband Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("rotaryEnabled", "Rotary Speaker", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("rotaryLowRate", "Rotary Low Rotor Rate", juce::NormalisableRange<float> (0.5f, 8.0f, 0.01f), 0.8f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("rotaryHighRate", "Rotary High Horn Rate", juce::NormalisableRange<float> (1.0f, 12.0f, 0.01f), 6.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("rotaryDepth", "Rotary Depth", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 65.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("rotaryMix", "Rotary Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("compressorEnabled", "Compressor", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("compressorThreshold", "Compressor Threshold",
         juce::NormalisableRange<float> (-60.0f, 0.0f, 0.1f), -18.0f,
