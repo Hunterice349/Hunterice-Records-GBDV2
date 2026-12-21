@@ -23,7 +23,7 @@ The three-band parametric peaking EQ provides independent low/mid/high frequency
 ## Bitcrusher (stage 90 — CI verified in build #92)
 Bitcrusher provides a symmetric 4–16 bit quantizer and sample-and-hold downsampling from 1x to 32x. Per-channel held samples, bounded integer counters, smoothed bit-depth/rate/mix parameters and a dry/wet blend avoid callback allocation and keep the effect bypassed by default. It is intentionally a digital lo-fi effect; no oversampling or anti-alias reconstruction is claimed. Windows x64 CI build #92 passed, including DSP tests and artifact packaging; DAW validation remains outstanding.
 
-## De-Esser (stage 92 — CI verification pending)
+## De-Esser (stage 92 — CI verified in build #96)
 A split-band de-esser detects linked high-frequency energy above an adjustable 3.5–12 kHz crossover and attenuates only that band. Threshold and maximum reduction are adjustable; reduction is capped at 18 dB. The detector uses a 1 ms attack and 80 ms release. Frequency, threshold, amount and enable mix are smoothed. The effect adds no latency or delay buffers and is bypassed by default. It is a compact broadband detector/split-band reducer, not a multiband dynamics processor.
 
 ## Ring Modulator (stage 91 — CI verified in build #94)
@@ -101,8 +101,8 @@ Stage 91 adds a sine-carrier Ring Modulator with frequency, stereo phase spread 
 ### Stage 5 — Modulation, time and spatial effects
 Chorus, flanger, phaser, tremolo, vibrato, stereo delay, algorithmic room reverb and Stereo Widener are implemented in the fixed DSP path with successful Windows CI builds. These tests do not replace full callback stress tests or DAW validation.
 
-### Stage 6c — De-Esser
-Add a split-band De-Esser with linked high-frequency detection, adjustable crossover, threshold and bounded reduction.
+### Stage 6c — De-Esser (complete)
+Stage 92 adds a split-band De-Esser with linked high-frequency detection, adjustable crossover, threshold and bounded reduction. Windows x64 CI build #96 passed, including DSP tests and artifact packaging; DAW validation remains outstanding.
 
 ### Stage 6 — Amp, cabinet and IR
 Add amp/cabinet processing and optional user IR loading. Load/decode/precompute off the audio thread; validate sample rates, channel counts, file sizes and memory limits.
