@@ -584,15 +584,13 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         }
         const float highpassMix = highpassMixSmoother.getNextValue();
         const float highpassCoefficient = highpassCoefficientSmoother.getNextValue();
-        if (highpassMix > 0.00001f)
+        // Keep filter state warm while bypassed so enabling it does not expose a stale transient.
+        for (int ch = 0; ch < channels; ++ch)
         {
-            for (int ch = 0; ch < channels; ++ch)
-            {
-                const float dry = data[ch][i];
-                const float low = gbdv::dsp::onePoleLowpassSample (dry, highpassCoefficient, highpassLowpassState[static_cast<size_t>(ch)]);
-                const float high = dry - low;
-                data[ch][i] = std::isfinite(high) ? dry + highpassMix * (high - dry) : 0.0f;
-            }
+            const float dry = data[ch][i];
+            const float low = gbdv::dsp::onePoleLowpassSample (dry, highpassCoefficient, highpassLowpassState[static_cast<size_t>(ch)]);
+            const float high = dry - low;
+            data[ch][i] = std::isfinite(high) ? dry + highpassMix * (high - dry) : 0.0f;
         }
         float detector = 0.0f;
         for (int ch = 0; ch < channels; ++ch)

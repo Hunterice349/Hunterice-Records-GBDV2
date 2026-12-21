@@ -5,7 +5,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 1480, 1520, 3400);
+    setResizeLimits (660, 1480, 1520, 3920);
     if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 1960.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
     setSize (initialWidth, juce::roundToInt (initialWidth * 1960.0 / 760.0));
