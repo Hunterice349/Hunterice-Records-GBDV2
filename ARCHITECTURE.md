@@ -137,11 +137,11 @@ Adds a separate long-decay hall algorithm with eight parallel feedback lines and
 ### Stage 6i — Tape Wow & Flutter (stage 100 — CI verified in build #162)
 Adds tape-style pitch instability using separate slow wow and fast flutter LFOs driving a preallocated fractional-delay line. Wow Rate (0.1–2 Hz), Wow Depth (0–3 ms), Flutter Rate (3–12 Hz), Flutter Depth (0–1 ms), Stereo Phase (0–100%) and Mix are adjustable. The effect is bypassed by default, transitions are smoothed, delay reads are interpolated and bounded, and delay memory is allocated only during prepare. DSP tests cover neutral delay, modulation bounds and non-finite fallback. Windows x64 CI build #162 passed compilation, DSP tests and artifact packaging.
 
-### Stage 6k — Rotary Speaker (stage 102 — CI verification pending)
-Adds a dual-rotor rotary speaker simulation with separate low-frequency drum and high-frequency horn rates, a complementary one-pole crossover, stereo phase offset and smoothed speed/depth/mix changes. Rotor-rate ramps emulate mechanical spin-up and braking. Fixed-size state only; no callback allocation. DSP tests cover transparent zero depth, finite/bounded gain and stereo rotor movement.
-
 ### Stage 6j — Three-Band Compressor (stage 101 — CI verified in build #172)
 Adds linked low, mid and high-band compression using complementary one-pole crossovers and three independent linked stereo peak envelopes. Threshold, ratio, attack, release, crossovers and wet mix are smoothed. The effect is bypassed by default, uses fixed scalar state without callback allocations or additional latency, and has DSP tests for silence, unity ratio, gain reduction bounds and non-finite detector input. Windows x64 CI build #172 passed compilation, DSP tests and artifact packaging.
+
+### Stage 6k — Rotary Speaker (stage 102 — CI verified in build #198)
+Adds a dual-rotor rotary speaker simulation with separate low-frequency drum and high-frequency horn rates, a complementary one-pole crossover, stereo phase offset and smoothed speed/depth/mix changes. Rotor-rate ramps emulate mechanical spin-up and braking. Fixed-size state only; no callback allocation. DSP tests cover transparent zero depth, finite/bounded gain and stereo rotor movement. Windows x64 CI build #198 passed compilation, DSP tests and artifact packaging.
 
 ### Stage 6f — Steep Filters (stage 96)
 Adds independent 12 dB/octave Butterworth high-pass and low-pass filters alongside the existing 6 dB/octave filters. Each has a bounded cutoff, smoothed bypass, per-channel biquad state and no callback allocation or added latency. Windows x64 CI build #121 passed, including DSP tests and artifact packaging.

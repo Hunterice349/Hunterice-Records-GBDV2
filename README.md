@@ -10,7 +10,7 @@ A compact, Windows-first VST3 universal audio multi-processor for guitar, bass, 
 - Input and master gain stages with 20 ms smoothing; polarity inversion and stereo balance.
 - Fixed-path DSP effects: gate, expander, compressor, sample-peak limiter, Transient Shaper, overdrive, distortion, fuzz, saturation, parallel Harmonic Exciter, chorus, flanger, phaser, tremolo, stereo Auto-Pan, vibrato, Tape Wow & Flutter, modulated two-pole Auto Filter, Bitcrusher with bit-depth and sample-rate reduction, sine-carrier Ring Modulator, split-band De-Esser, envelope-controlled Auto-Wah, stereo delay with ping-pong routing, algorithmic room reverb, independent algorithmic Plate Reverb and long-decay Hall Reverb, three-band parametric peaking EQ, low/high shelving EQ, gentle 6 dB/oct high-pass and low-pass filters, notch filter, Tilt EQ and mid/side Stereo Widener.
 - Latest verified CI build #172 succeeded: Windows x64 VST3 compiled, DSP tests passed and the VST3 artifact was uploaded. [Actions run #172](https://github.com/Hunterice349/Hunterice-Records-GBDV2/actions/runs/50836349613). Stage 100 (Tape Wow & Flutter) is CI-verified. This confirms CI packaging, not operation inside FL Studio.
-- Stages 88–101 are CI-verified through build #172. Stage 101 adds linked low, mid and high-band compression. Stage 96 adds dedicated second-order Butterworth 12 dB/octave high-pass and low-pass filters; Stage 97 adds low-frequency Bass Mono; Stage 98 adds an independent algorithmic Plate Reverb. Stage 98's bypass-tail correction is CI-verified in build #135.
+- Stages 88–102 are CI-verified through build #198. Stage 102 adds a dual-rotor Rotary Speaker effect. Stage 101 adds linked low, mid and high-band compression. Stage 96 adds dedicated second-order Butterworth 12 dB/octave high-pass and low-pass filters; Stage 97 adds low-frequency Bass Mono; Stage 98 adds an independent algorithmic Plate Reverb. Stage 98's bypass-tail correction is CI-verified in build #135.
 - Stage 97 (Bass Mono) is CI-verified in build #124. It narrows only the low-frequency side component after stereo widening and before limiter detection. Stage 98 (Plate Reverb) passed Windows x64 CI build #134, including DSP tests and artifact packaging. The subsequent bypass-tail correction passed build #135.
 - Important limitation: the current processor is still a fixed sequential signal path. The full reorderable chain, library insertion workflow, six-knob context mapping and preset browser are not yet implemented.
 
@@ -45,7 +45,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design, DSP safety rules, ef
 2. Product shell and parameter model — partial; current UI exposes individual controls, not the final hardware workflow.
 3. Reorderable chain engine — not yet implemented.
 4. Core utility, drive, dynamics, EQ and filters — fixed-path effects implemented and extended.
-5. Modulation, time and spatial effects — chorus, flanger, phaser, tremolo, vibrato, stereo delay, algorithmic room reverb, Plate Reverb and Stereo Widener have successful CI builds; Hall Reverb is CI-verified in build #149. Rotary Speaker (stage 102) is implemented and awaiting CI verification.
+5. Modulation, time and spatial effects — chorus, flanger, phaser, tremolo, vibrato, stereo delay, algorithmic room reverb, Plate Reverb and Stereo Widener have successful CI builds; Hall Reverb is CI-verified in build #149. Rotary Speaker (stage 102) is implemented and CI-verified in build #198.
 6. Amp, cabinet and IR — planned.
 7. Presets and library workflow — planned.
 8. Optimization and DAW validation — ongoing; real-host testing is still required.
@@ -66,9 +66,9 @@ JUCE is fetched at configure time from its pinned upstream tag.
 Adds a tape-style pitch-instability effect using separate slow wow and fast flutter LFOs driving a preallocated fractional-delay line. Controls: Wow Rate (0.1–2 Hz), Wow Depth (0–3 ms), Flutter Rate (3–12 Hz), Flutter Depth (0–1 ms), Stereo Phase (0–100%) and Mix (0–100%). The effect is bypassed by default, parameter transitions are smoothed, delay reads are interpolated, and the modulation delay is bounded to prevent invalid buffer reads. Delay memory is allocated only in `prepareToPlay`; no callback allocations are introduced. DSP tests cover neutral delay, modulation bounds and non-finite fallback. Stage 100 CI verification passed in build #162.
 
 
-### Stage 102 — Rotary Speaker
+### Stage 102 — Rotary Speaker (CI verified in build #198)
 
-Adds a dual-rotor rotary speaker effect with separate low-frequency drum and high-frequency horn rates. A complementary one-pole split feeds independently modulated rotor gains, with stereo phase offset for rotating movement. Rate changes are smoothed over 350 ms to emulate mechanical acceleration and braking; depth and wet mix are smoothed, and the effect is bypassed by default. The crossover coefficient is calculated once per block, state is fixed-size, and the audio callback allocates no memory. DSP tests cover transparent zero depth, finite/bounded gains and stereo movement. CI verification is pending.
+Adds a dual-rotor rotary speaker effect with separate low-frequency drum and high-frequency horn rates. A complementary one-pole split feeds independently modulated rotor gains, with stereo phase offset for rotating movement. Rate changes are smoothed over 350 ms to emulate mechanical acceleration and braking; depth and wet mix are smoothed, and the effect is bypassed by default. The crossover coefficient is calculated once per block, state is fixed-size, and the audio callback allocates no memory. DSP tests cover transparent zero depth, finite/bounded gains and stereo movement. Windows x64 CI build #198 passed compilation, DSP tests and artifact packaging.
 
 ### Stage 101 — Three-Band Compressor
 
