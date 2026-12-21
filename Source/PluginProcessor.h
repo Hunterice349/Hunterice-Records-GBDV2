@@ -62,8 +62,6 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> delayTimeSmoother, delayFeedbackSmoother, delayToneSmoother, delayMixSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> reverbDecaySmoother, reverbDampingSmoother, reverbWidthSmoother, reverbMixSmoother;
     juce::Reverb reverb;
-    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> reverbDecaySmoother, reverbDampingSmoother, reverbWidthSmoother, reverbMixSmoother;
-    juce::Reverb reverb;
     std::array<std::vector<float>, 2> delayBuffer;
     std::array<float, 2> delayToneState { 0.0f, 0.0f };
     int delayWritePosition = 0;

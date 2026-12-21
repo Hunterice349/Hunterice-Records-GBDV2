@@ -254,6 +254,7 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     reverbDampingSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("reverbDamping")->load() * 0.01f);
     reverbWidthSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("reverbWidth")->load() * 0.01f);
     reverbMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("reverbEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("reverbMix")->load() * 0.01f : 0.0f);
+    reverb.setSampleRate (processingSampleRate);
     reverb.reset();
     const auto flangerBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.020) + 4));
     for (auto& channel : flangerDelayBuffer) channel.assign (flangerBufferSize, 0.0f);
