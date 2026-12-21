@@ -142,7 +142,6 @@ Adds linked low, mid and high-band compression using complementary one-pole cros
 
 ### Stage 6f — Steep Filters (stage 96)
 Adds independent 12 dB/octave Butterworth high-pass and low-pass filters alongside the existing 6 dB/octave filters. Each has a bounded cutoff, smoothed bypass, per-channel biquad state and no callback allocation or added latency. Windows x64 CI build #121 passed, including DSP tests and artifact packaging.
-Adds independent 12 dB/octave Butterworth high-pass and low-pass filters alongside the existing 6 dB/octave filters. Each has a bounded cutoff, smoothed bypass, per-channel biquad state and no callback allocation or added latency. Windows x64 CI build #121 passed, including DSP tests and artifact packaging.
 
 ### Stage 6e — Auto-Pan (complete)
 Stage 94 adds stereo LFO panning with rate, depth, phase spread and wet/dry controls. It is bypassed by default, smoothed, mono-transparent and has no callback allocations. Windows x64 CI build #109 passed, including DSP tests and artifact packaging; DAW validation remains outstanding.
