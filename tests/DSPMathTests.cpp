@@ -116,6 +116,10 @@ int main()
     near (tremoloLfo (0.25f, 2.0f), 1.0f, 1.0e-6f, "tremolo square high state");
     near (tremoloLfo (0.75f, 2.0f), 0.0f, 1.0e-6f, "tremolo square low state");
     check (std::isfinite (tremoloLfo (1000000.25f, 2.0f)), "tremolo large phase finite");
+    near (reverbFeedbackForRt60 (0.05f, 5.0f, 0.97f), std::pow (10.0f, -0.03f), 1.0e-5f, "hall feedback follows RT60 decay");
+    check (reverbFeedbackForRt60 (0.05f, 15.0f, 0.97f) > reverbFeedbackForRt60 (0.05f, 1.0f, 0.97f), "hall longer decay increases feedback");
+    near (reverbFeedbackForRt60 (0.05f, 5.0f, 0.5f), 0.5f, 1.0e-6f, "hall feedback respects stability cap");
+    near (reverbFeedbackForRt60 (std::numeric_limits<float>::infinity(), 5.0f, 0.97f), 0.0f, 1.0e-6f, "hall feedback rejects non-finite delay");
     near (delayFeedbackSample (1.0f, 0.5f, 0.5f), 1.25f, 1.0e-6f, "delay positive feedback");
     near (delayFeedbackSample (1.0f, 0.5f, 2.0f), 1.475f, 1.0e-6f, "delay feedback upper clamp");
     near (delayFeedbackSample (1.0f, 0.5f, -1.0f), 1.0f, 1.0e-6f, "delay feedback lower clamp");
