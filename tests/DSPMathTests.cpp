@@ -155,6 +155,17 @@ int main()
     check (std::abs (lowBand.b0 - highBand.b0) > 1.0e-4f, "parametric EQ frequency and Q change coefficients");
     const auto clampedBand = makePeakingEq (48000.0f, 0.0f, 0.0f, 100.0f);
     check (std::isfinite (clampedBand.b0) && std::isfinite (clampedBand.a1), "parametric EQ clamps invalid control extremes");
+    const auto lowShelfFlat = makeLowShelf (48000.0f, 120.0f, 1.0f, 0.0f);
+    const auto highShelfFlat = makeHighShelf (48000.0f, 8000.0f, 1.0f, 0.0f);
+    near (lowShelfFlat.b0, 1.0f, 1.0e-5f, "low shelf zero gain unity");
+    near (highShelfFlat.b0, 1.0f, 1.0e-5f, "high shelf zero gain unity");
+    const auto lowShelfBoost = makeLowShelf (48000.0f, 120.0f, 1.0f, 12.0f);
+    const auto highShelfCut = makeHighShelf (48000.0f, 8000.0f, 0.7f, -12.0f);
+    check (std::isfinite (lowShelfBoost.b0) && std::isfinite (lowShelfBoost.a2), "low shelf boost coefficients finite");
+    check (std::isfinite (highShelfCut.b0) && std::isfinite (highShelfCut.a2), "high shelf cut coefficients finite");
+    check (lowShelfBoost.b0 > 1.0f, "low shelf boost response");
+    const auto shelfClamp = makeLowShelf (48000.0f, 0.0f, 0.0f, 100.0f);
+    check (std::isfinite (shelfClamp.b0) && std::isfinite (shelfClamp.a2), "shelf controls clamp invalid extremes");
     if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\n";
     return failures == 0 ? 0 : 1;
 }

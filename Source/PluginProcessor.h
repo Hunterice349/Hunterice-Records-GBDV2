@@ -66,6 +66,9 @@ private:
     std::array<gbdv::dsp::BiquadCoefficients, 3> eqCoefficients {};
     std::array<std::array<gbdv::dsp::BiquadState, 3>, 2> eqStates {};
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> eqMixSmoother;
+    std::array<gbdv::dsp::BiquadCoefficients, 2> shelfCoefficients {};
+    std::array<std::array<gbdv::dsp::BiquadState, 2>, 2> shelfStates {};
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> shelfMixSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> highpassCoefficientSmoother, highpassMixSmoother;
     std::array<float, 2> highpassLowpassState { 0.0f, 0.0f };
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> lowpassCoefficientSmoother, lowpassMixSmoother;

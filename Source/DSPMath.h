@@ -28,6 +28,40 @@ inline BiquadCoefficients makePeakingEq (float sampleRate, float frequency, floa
     c.b0=(1.0f+alpha*A)/a0; c.b1=(-2.0f*cs)/a0; c.b2=(1.0f-alpha*A)/a0; c.a1=(-2.0f*cs)/a0; c.a2=(1.0f-alpha/A)/a0;
     return c;
 }
+// RBJ low/high shelving biquads. S is the shelf slope (0.1..1.0).
+inline BiquadCoefficients makeLowShelf (float sampleRate, float frequency, float slope, float gainDb) noexcept
+{
+    BiquadCoefficients c;
+    if (!std::isfinite (sampleRate) || sampleRate < 1000.0f || !std::isfinite (frequency) || !std::isfinite (slope) || !std::isfinite (gainDb)) return c;
+    const float sr = std::clamp (sampleRate, 1000.0f, 768000.0f), f = std::clamp (frequency, 10.0f, sr * 0.45f);
+    const float S = std::clamp (slope, 0.1f, 1.0f), A = std::pow (10.0f, std::clamp (gainDb, -24.0f, 24.0f) / 40.0f);
+    const float w = 6.28318530718f * f / sr, cs = std::cos (w), sn = std::sin (w);
+    const float alpha = 0.5f * sn * std::sqrt ((A + 1.0f / A) * (1.0f / S - 1.0f) + 2.0f), beta = 2.0f * std::sqrt (A) * alpha;
+    const float a0 = (A + 1.0f) + (A - 1.0f) * cs + beta;
+    c.b0 = A * ((A + 1.0f) - (A - 1.0f) * cs + beta) / a0;
+    c.b1 = 2.0f * A * ((A - 1.0f) - (A + 1.0f) * cs) / a0;
+    c.b2 = A * ((A + 1.0f) - (A - 1.0f) * cs - beta) / a0;
+    c.a1 = -2.0f * ((A - 1.0f) + (A + 1.0f) * cs) / a0;
+    c.a2 = ((A + 1.0f) + (A - 1.0f) * cs - beta) / a0;
+    return c;
+}
+inline BiquadCoefficients makeHighShelf (float sampleRate, float frequency, float slope, float gainDb) noexcept
+{
+    BiquadCoefficients c;
+    if (!std::isfinite (sampleRate) || sampleRate < 1000.0f || !std::isfinite (frequency) || !std::isfinite (slope) || !std::isfinite (gainDb)) return c;
+    const float sr = std::clamp (sampleRate, 1000.0f, 768000.0f), f = std::clamp (frequency, 10.0f, sr * 0.45f);
+    const float S = std::clamp (slope, 0.1f, 1.0f), A = std::pow (10.0f, std::clamp (gainDb, -24.0f, 24.0f) / 40.0f);
+    const float w = 6.28318530718f * f / sr, cs = std::cos (w), sn = std::sin (w);
+    const float alpha = 0.5f * sn * std::sqrt ((A + 1.0f / A) * (1.0f / S - 1.0f) + 2.0f), beta = 2.0f * std::sqrt (A) * alpha;
+    const float a0 = (A + 1.0f) - (A - 1.0f) * cs + beta;
+    c.b0 = A * ((A + 1.0f) + (A - 1.0f) * cs + beta) / a0;
+    c.b1 = -2.0f * A * ((A - 1.0f) + (A + 1.0f) * cs) / a0;
+    c.b2 = A * ((A + 1.0f) + (A - 1.0f) * cs - beta) / a0;
+    c.a1 = 2.0f * ((A - 1.0f) - (A + 1.0f) * cs) / a0;
+    c.a2 = ((A + 1.0f) - (A - 1.0f) * cs - beta) / a0;
+    return c;
+}
+
 inline float processBiquad (float x, const BiquadCoefficients& c, BiquadState& s) noexcept
 {
     if (!std::isfinite(x)) { s={}; return 0.0f; }

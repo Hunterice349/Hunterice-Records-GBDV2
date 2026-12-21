@@ -175,6 +175,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("eqLowQ", "EQ Low Q", juce::NormalisableRange<float> (0.2f, 4.0f, 0.01f), 0.707f));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("eqMidQ", "EQ Mid Q", juce::NormalisableRange<float> (0.2f, 4.0f, 0.01f), 0.707f));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("eqHighQ", "EQ High Q", juce::NormalisableRange<float> (0.2f, 4.0f, 0.01f), 0.707f));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("shelfEqEnabled", "Low/High Shelf EQ", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("lowShelfFrequency", "Low Shelf Frequency", juce::NormalisableRange<float> (30.0f, 1000.0f, 0.1f, 0.35f), 120.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("lowShelfGain", "Low Shelf Gain", juce::NormalisableRange<float> (-18.0f, 18.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("lowShelfSlope", "Low Shelf Slope", juce::NormalisableRange<float> (0.1f, 1.0f, 0.01f), 1.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("highShelfFrequency", "High Shelf Frequency", juce::NormalisableRange<float> (1000.0f, 18000.0f, 1.0f, 0.35f), 8000.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("highShelfGain", "High Shelf Gain", juce::NormalisableRange<float> (-18.0f, 18.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("highShelfSlope", "High Shelf Slope", juce::NormalisableRange<float> (0.1f, 1.0f, 0.01f), 1.0f));
     layout.add (std::make_unique<juce::AudioParameterBool> ("highpassEnabled", "High Pass Filter", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("highpassCutoff", "High Pass Cutoff", juce::NormalisableRange<float> (20.0f, 1000.0f, 0.1f, 0.35f), 80.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("lowpassEnabled", "Low Pass Filter", false));
@@ -273,6 +280,9 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     eqMixSmoother.reset (processingSampleRate, 0.01);
     eqMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("eqEnabled")->load() > 0.5f ? 1.0f : 0.0f);
     eqStates = {};
+    shelfMixSmoother.reset (processingSampleRate, 0.01);
+    shelfMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("shelfEqEnabled")->load() > 0.5f ? 1.0f : 0.0f);
+    shelfStates = {};
     highpassCoefficientSmoother.reset (processingSampleRate, 0.02);
     highpassCoefficientSmoother.setCurrentAndTargetValue (gbdv::dsp::onePoleLowpassCoefficient (parameters.getRawParameterValue ("highpassCutoff")->load(), static_cast<float>(processingSampleRate)));
     highpassMixSmoother.reset (processingSampleRate, 0.01);
@@ -535,6 +545,16 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     eqCoefficients[0] = gbdv::dsp::makePeakingEq (static_cast<float>(processingSampleRate), eqLowFrequency, eqLowQ, eqLowGain);
     eqCoefficients[1] = gbdv::dsp::makePeakingEq (static_cast<float>(processingSampleRate), eqMidFrequency, eqMidQ, eqMidGain);
     eqCoefficients[2] = gbdv::dsp::makePeakingEq (static_cast<float>(processingSampleRate), eqHighFrequency, eqHighQ, eqHighGain);
+    const bool shelfEnabled = parameters.getRawParameterValue ("shelfEqEnabled")->load() > 0.5f;
+    const float lowShelfFrequency = parameters.getRawParameterValue ("lowShelfFrequency")->load();
+    const float lowShelfGain = parameters.getRawParameterValue ("lowShelfGain")->load();
+    const float lowShelfSlope = parameters.getRawParameterValue ("lowShelfSlope")->load();
+    const float highShelfFrequency = parameters.getRawParameterValue ("highShelfFrequency")->load();
+    const float highShelfGain = parameters.getRawParameterValue ("highShelfGain")->load();
+    const float highShelfSlope = parameters.getRawParameterValue ("highShelfSlope")->load();
+    shelfMixSmoother.setTargetValue (shelfEnabled ? 1.0f : 0.0f);
+    shelfCoefficients[0] = gbdv::dsp::makeLowShelf (static_cast<float>(processingSampleRate), lowShelfFrequency, lowShelfSlope, lowShelfGain);
+    shelfCoefficients[1] = gbdv::dsp::makeHighShelf (static_cast<float>(processingSampleRate), highShelfFrequency, highShelfSlope, highShelfGain);
     const bool highpassEnabled = parameters.getRawParameterValue ("highpassEnabled")->load() > 0.5f;
     const float highpassCutoff = parameters.getRawParameterValue ("highpassCutoff")->load();
     highpassCoefficientSmoother.setTargetValue (gbdv::dsp::onePoleLowpassCoefficient (highpassCutoff, static_cast<float>(processingSampleRate)));
@@ -604,6 +624,15 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
                     eqSample = gbdv::dsp::processBiquad (eqSample, eqCoefficients[static_cast<size_t>(band)], eqStates[static_cast<size_t>(ch)][static_cast<size_t>(band)]);
                 data[ch][i] += eqMix * (eqSample - data[ch][i]);
             }
+        }
+        const float shelfMix = shelfMixSmoother.getNextValue();
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            const auto channel = static_cast<size_t> (ch);
+            const float dry = data[ch][i];
+            float wet = gbdv::dsp::processBiquad (dry, shelfCoefficients[0], shelfStates[channel][0]);
+            wet = gbdv::dsp::processBiquad (wet, shelfCoefficients[1], shelfStates[channel][1]);
+            data[ch][i] = dry + shelfMix * (wet - dry);
         }
         const float highpassMix = highpassMixSmoother.getNextValue();
         const float highpassCoefficient = highpassCoefficientSmoother.getNextValue();

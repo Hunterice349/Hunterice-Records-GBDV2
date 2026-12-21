@@ -5,10 +5,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 1480, 1520, 4080);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 2040.0);
+    setResizeLimits (660, 2258, 1520, 5200);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 2600.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 2040.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 2600.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -201,6 +201,18 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     highpassCutoffAttachment = std::make_unique<SliderAttachment> (processor.parameters, "highpassCutoff", highpassCutoffSlider);
     setupLinear (lowpassCutoffSlider, lowpassCutoffLabel, "LOW-PASS CUTOFF", " Hz", 200.0, 20000.0, 1.0);
     lowpassCutoffAttachment = std::make_unique<SliderAttachment> (processor.parameters, "lowpassCutoff", lowpassCutoffSlider);
+    setupLinear (lowShelfFrequencySlider, lowShelfFrequencyLabel, "LOW SHELF FREQUENCY", " Hz", 30.0, 1000.0, 0.1);
+    setupLinear (lowShelfGainSlider, lowShelfGainLabel, "LOW SHELF GAIN", " dB", -18.0, 18.0, 0.1);
+    setupLinear (lowShelfSlopeSlider, lowShelfSlopeLabel, "LOW SHELF SLOPE", "", 0.1, 1.0, 0.01);
+    setupLinear (highShelfFrequencySlider, highShelfFrequencyLabel, "HIGH SHELF FREQUENCY", " Hz", 1000.0, 18000.0, 1.0);
+    setupLinear (highShelfGainSlider, highShelfGainLabel, "HIGH SHELF GAIN", " dB", -18.0, 18.0, 0.1);
+    setupLinear (highShelfSlopeSlider, highShelfSlopeLabel, "HIGH SHELF SLOPE", "", 0.1, 1.0, 0.01);
+    lowShelfFrequencyAttachment = std::make_unique<SliderAttachment> (processor.parameters, "lowShelfFrequency", lowShelfFrequencySlider);
+    lowShelfGainAttachment = std::make_unique<SliderAttachment> (processor.parameters, "lowShelfGain", lowShelfGainSlider);
+    lowShelfSlopeAttachment = std::make_unique<SliderAttachment> (processor.parameters, "lowShelfSlope", lowShelfSlopeSlider);
+    highShelfFrequencyAttachment = std::make_unique<SliderAttachment> (processor.parameters, "highShelfFrequency", highShelfFrequencySlider);
+    highShelfGainAttachment = std::make_unique<SliderAttachment> (processor.parameters, "highShelfGain", highShelfGainSlider);
+    highShelfSlopeAttachment = std::make_unique<SliderAttachment> (processor.parameters, "highShelfSlope", highShelfSlopeSlider);
 
     auto setupButton = [this] (juce::ToggleButton& button, const juce::String& text)
     {
@@ -228,6 +240,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (pingPongButton, "PING-PONG");
     setupButton (reverbButton, "REVERB ENABLE");
     setupButton (eqButton, "PARAMETRIC EQ ENABLE");
+    setupButton (shelfEqButton, "LOW/HIGH SHELF EQ ENABLE");
     setupButton (highpassButton, "HIGH-PASS ENABLE");
     setupButton (lowpassButton, "LOW-PASS ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
@@ -250,6 +263,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     eqAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "eqEnabled", eqButton);
     highpassAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "highpassEnabled", highpassButton);
     lowpassAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "lowpassEnabled", lowpassButton);
+    shelfEqAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "shelfEqEnabled", shelfEqButton);
 }
 
 void HuntericeGPEditor::paint (juce::Graphics& g)
@@ -433,5 +447,14 @@ void HuntericeGPEditor::resized()
     highpassCutoffSlider.setBounds (s (250), s (2158), s (300), s (55));
     lowpassCutoffLabel.setBounds (s (250), s (2220), s (250), s (17));
     lowpassCutoffSlider.setBounds (s (250), s (2238), s (300), s (55));
+    shelfEqButton.setBounds (s (250), s (2300), s (300), s (28));
+    juce::Slider* shelfSliders[] = { &lowShelfFrequencySlider, &lowShelfGainSlider, &lowShelfSlopeSlider, &highShelfFrequencySlider, &highShelfGainSlider, &highShelfSlopeSlider };
+    juce::Label* shelfLabels[] = { &lowShelfFrequencyLabel, &lowShelfGainLabel, &lowShelfSlopeLabel, &highShelfFrequencyLabel, &highShelfGainLabel, &highShelfSlopeLabel };
+    for (int i = 0; i < 6; ++i)
+    {
+        const int x = 25 + i * 120;
+        shelfLabels[i]->setBounds (s (x), s (2360), s (112), s (17));
+        shelfSliders[i]->setBounds (s (x), s (2378), s (112), s (40));
+    }
     processor.setLastEditorSize (getWidth(), getHeight());
 }
