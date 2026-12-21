@@ -6,9 +6,9 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
     setResizeLimits (660, 3734, 1520, 8600);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 4300.0);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 4450.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 4300.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 4450.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -185,6 +185,14 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupLinear (reverbDampingSlider, reverbDampingLabel, "REVERB DAMPING", " %", 0.0, 100.0, 0.1);
     setupLinear (reverbWidthSlider, reverbWidthLabel, "REVERB WIDTH", " %", 0.0, 100.0, 0.1);
     setupLinear (reverbMixSlider, reverbMixLabel, "REVERB MIX", " %", 0.0, 100.0, 0.1);
+    setupLinear (plateDecaySlider, plateDecayLabel, "PLATE DECAY", " s", 0.3, 8.0, 0.01);
+    setupLinear (plateDampingSlider, plateDampingLabel, "PLATE DAMPING", " %", 0.0, 98.0, 0.1);
+    setupLinear (plateWidthSlider, plateWidthLabel, "PLATE WIDTH", " %", 0.0, 150.0, 0.1);
+    setupLinear (plateMixSlider, plateMixLabel, "PLATE MIX", " %", 0.0, 100.0, 0.1);
+    plateDecayAttachment = std::make_unique<SliderAttachment> (processor.parameters, "plateDecay", plateDecaySlider);
+    plateDampingAttachment = std::make_unique<SliderAttachment> (processor.parameters, "plateDamping", plateDampingSlider);
+    plateWidthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "plateWidth", plateWidthSlider);
+    plateMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "plateMix", plateMixSlider);
     reverbDecayAttachment = std::make_unique<SliderAttachment> (processor.parameters, "reverbDecay", reverbDecaySlider);
     reverbDampingAttachment = std::make_unique<SliderAttachment> (processor.parameters, "reverbDamping", reverbDampingSlider);
     reverbWidthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "reverbWidth", reverbWidthSlider);
@@ -322,6 +330,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (delayButton, "DELAY ENABLE");
     setupButton (pingPongButton, "PING-PONG");
     setupButton (reverbButton, "REVERB ENABLE");
+    setupButton (plateButton, "PLATE REVERB ENABLE");
     setupButton (eqButton, "PARAMETRIC EQ ENABLE");
     setupButton (shelfEqButton, "LOW/HIGH SHELF EQ ENABLE");
     setupButton (highpassButton, "HIGH-PASS ENABLE");
@@ -356,6 +365,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     delayAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "delayEnabled", delayButton);
     pingPongAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "delayPingPong", pingPongButton);
     reverbAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "reverbEnabled", reverbButton);
+    plateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "plateEnabled", plateButton);
     eqAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "eqEnabled", eqButton);
     highpassAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "highpassEnabled", highpassButton);
     lowpassAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "lowpassEnabled", lowpassButton);
@@ -630,5 +640,14 @@ void HuntericeGPEditor::resized()
     bassMonoCutoffSlider.setBounds (s (45), s (4255), s (300), s (38));
     bassMonoAmountLabel.setBounds (s (415), s (4238), s (300), s (17));
     bassMonoAmountSlider.setBounds (s (415), s (4255), s (300), s (38));
+    plateButton.setBounds (s (210), s (4310), s (380), s (24));
+    juce::Slider* plateSliders[] = { &plateDecaySlider, &plateDampingSlider, &plateWidthSlider, &plateMixSlider };
+    juce::Label* plateLabels[] = { &plateDecayLabel, &plateDampingLabel, &plateWidthLabel, &plateMixLabel };
+    for (int i = 0; i < 4; ++i)
+    {
+        const int x = 35 + i * 176;
+        plateLabels[i]->setBounds (s (x), s (4340), s (165), s (17));
+        plateSliders[i]->setBounds (s (x), s (4358), s (165), s (45));
+    }
     processor.setLastEditorSize (getWidth(), getHeight());
 }
