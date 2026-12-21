@@ -5,10 +5,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 1480, 1520, 3920);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 1960.0);
+    setResizeLimits (660, 1480, 1520, 4080);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 2040.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 1960.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 2040.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -187,6 +187,8 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     eqHighAttachment = std::make_unique<SliderAttachment> (processor.parameters, "eqHighGain", eqHighSlider);
     setupLinear (highpassCutoffSlider, highpassCutoffLabel, "HIGH-PASS CUTOFF", " Hz", 20.0, 1000.0, 0.1);
     highpassCutoffAttachment = std::make_unique<SliderAttachment> (processor.parameters, "highpassCutoff", highpassCutoffSlider);
+    setupLinear (lowpassCutoffSlider, lowpassCutoffLabel, "LOW-PASS CUTOFF", " Hz", 200.0, 20000.0, 1.0);
+    lowpassCutoffAttachment = std::make_unique<SliderAttachment> (processor.parameters, "lowpassCutoff", lowpassCutoffSlider);
 
     auto setupButton = [this] (juce::ToggleButton& button, const juce::String& text)
     {
@@ -215,6 +217,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (reverbButton, "REVERB ENABLE");
     setupButton (eqButton, "3-BAND EQ ENABLE");
     setupButton (highpassButton, "HIGH-PASS ENABLE");
+    setupButton (lowpassButton, "LOW-PASS ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
     gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
     expanderAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "expanderEnabled", expanderButton);
@@ -234,6 +237,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     reverbAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "reverbEnabled", reverbButton);
     eqAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "eqEnabled", eqButton);
     highpassAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "highpassEnabled", highpassButton);
+    lowpassAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "lowpassEnabled", lowpassButton);
 }
 
 void HuntericeGPEditor::paint (juce::Graphics& g)
@@ -284,6 +288,7 @@ void HuntericeGPEditor::resized()
     reverbButton.setBounds (s (18), s (1590), s (180), s (30));
     eqButton.setBounds (s (18), s (1710), s (180), s (30));
     highpassButton.setBounds (s (18), s (1810), s (200), s (30));
+    lowpassButton.setBounds (s (18), s (1900), s (200), s (30));
 
     gateLabel.setBounds (s (24), s (307), s (135), s (18));
     gateThresholdSlider.setBounds (s (160), s (304), s (575), s (30));
@@ -406,5 +411,7 @@ void HuntericeGPEditor::resized()
     }
     highpassCutoffLabel.setBounds (s (250), s (1815), s (250), s (17));
     highpassCutoffSlider.setBounds (s (250), s (1833), s (300), s (55));
+    lowpassCutoffLabel.setBounds (s (250), s (1915), s (250), s (17));
+    lowpassCutoffSlider.setBounds (s (250), s (1933), s (300), s (55));
     processor.setLastEditorSize (getWidth(), getHeight());
 }

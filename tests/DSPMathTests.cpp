@@ -122,6 +122,20 @@ int main()
     for (int i = 0; i < 2000; ++i) onePoleLowpassSample (1.0f, onePoleLowpassCoefficient (100.0f, 48000.0f), lowpassState);
     check (lowpassState > 0.0f && lowpassState < 1.0f, "high-pass internal low-pass state bounded");
     check (std::isfinite (onePoleLowpassSample (std::numeric_limits<float>::infinity(), 0.5f, lowpassState)), "high-pass invalid input finite");
+    float lowpassFilterState = 0.0f;
+    const float lpCoeff = onePoleLowpassCoefficient (1000.0f, 48000.0f);
+    for (int i = 0; i < 5000; ++i) onePoleLowpassSample (1.0f, lpCoeff, lowpassFilterState);
+    check (lowpassFilterState > 0.99f && lowpassFilterState <= 1.0f, "low-pass passes DC");
+    lowpassFilterState = 0.0f;
+    float highFrequencyPeak = 0.0f;
+    for (int i = 0; i < 4800; ++i)
+    {
+        const float x = std::sin (6.2831853f * 10000.0f * static_cast<float> (i) / 48000.0f);
+        const float y = onePoleLowpassSample (x, lpCoeff, lowpassFilterState);
+        if (i > 2400) highFrequencyPeak = std::max (highFrequencyPeak, std::abs (y));
+    }
+    check (highFrequencyPeak < 0.15f, "low-pass attenuates high frequency");
+    check (std::isfinite (onePoleLowpassSample (std::numeric_limits<float>::infinity(), lpCoeff, lowpassFilterState)), "low-pass invalid input finite");
     const auto flatEq = makePeakingEq (48000.0f, 1000.0f, 0.707f, 0.0f);
     BiquadState flatState;
     near (processBiquad (1.0f, flatEq, flatState), 1.0f, 1.0e-5f, "EQ zero gain unity");

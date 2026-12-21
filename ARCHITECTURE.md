@@ -16,7 +16,7 @@ The control layout is fixed as follows:
 - Main screen: library browsing, chain cards, selected effect, parameter names/values, preset name and bypass state.
 
 ## Implemented EQ and high-pass filter
-The initial three-band peaking EQ provides independent low/mid/high gain controls centred at 120 Hz, 1 kHz and 8 kHz, each adjustable from -18 to +18 dB. It uses RBJ biquad coefficients, separate per-channel filter state, finite-value protection and an enable ramp. Centre frequencies and Q are fixed in this first version; this is not yet a fully parametric or graphic EQ. The high-pass filter uses a smoothed one-pole low-pass subtraction (6 dB/octave), with a 20–1000 Hz cutoff control, per-channel state and a 10 ms click-reduced enable ramp. It is intentionally a gentle rumble-removal filter, not a steep surgical HPF.
+The initial three-band peaking EQ provides independent low/mid/high gain controls centred at 120 Hz, 1 kHz and 8 kHz, each adjustable from -18 to +18 dB. It uses RBJ biquad coefficients, separate per-channel filter state, finite-value protection and an enable ramp. Centre frequencies and Q are fixed in this first version; this is not yet a fully parametric or graphic EQ. The high-pass filter uses a smoothed one-pole low-pass subtraction (6 dB/octave), with a 20–1000 Hz cutoff control, per-channel state and a 10 ms click-reduced enable ramp. The low-pass filter uses the matching one-pole low-pass output with a 200–20000 Hz cutoff control, per-channel state, 20 ms coefficient smoothing and a 10 ms click-reduced enable ramp. Both filters keep their states warm while bypassed; they are gentle 6 dB/octave tone-shaping filters, not steep surgical filters.
 
 ## Signal and processing model
 Current implementation (fixed path, not yet reorderable): input trim → polarity inversion → linked gate → linked downward expander → linked compressor → overdrive → distortion → fuzz → saturation → chorus → flanger → phaser → tremolo → vibrato → stereo delay → output/master gain → 5 ms lookahead sample-peak limiter → stereo balance. The limiter reports fixed latency even while bypassed to avoid host latency jumps. The limiter reports its fixed latency to the host, including while bypassed, to avoid latency changes during automation.
@@ -27,7 +27,7 @@ Effects are introduced in validated groups, not all at once:
 1. Utility: input/output trim, polarity, mono/stereo utility, pan/balance, simple gate.
 2. Dynamics: compressor and lookahead peak limiter are implemented in the current fixed processing path; a downward expander is implemented as a separate stage after the gate.
 3. Drive: soft/hard clipping, overdrive, distortion, fuzz, saturation.
-4. Filters/EQ: three-band peaking EQ and gentle 6 dB/oct high-pass filter are implemented; LPF, parametric bands and tone filters remain.
+4. Filters/EQ: three-band peaking EQ and gentle 6 dB/oct high-pass and low-pass filters are implemented; parametric bands and tone filters remain.
 5. Modulation: chorus, flanger, phaser, tremolo, vibrato and stereo delay with ping-pong routing and algorithmic room reverb have been added to the fixed DSP path.
 6. Time/space: delay, ping-pong delay, room/plate/hall reverb.
 7. Guitar/bass: amp models, cabinet convolution/IR loader, bass shaping.

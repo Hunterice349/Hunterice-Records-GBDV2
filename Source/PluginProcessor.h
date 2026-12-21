@@ -68,6 +68,8 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> eqMixSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> highpassCoefficientSmoother, highpassMixSmoother;
     std::array<float, 2> highpassLowpassState { 0.0f, 0.0f };
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> lowpassCoefficientSmoother, lowpassMixSmoother;
+    std::array<float, 2> lowpassState { 0.0f, 0.0f };
     std::array<std::vector<float>, 2> delayBuffer;
     std::array<float, 2> delayToneState { 0.0f, 0.0f };
     int delayWritePosition = 0;

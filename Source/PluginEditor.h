@@ -25,8 +25,8 @@ private:
     juce::Slider vibratoRateSlider, vibratoDepthSlider, vibratoStereoSlider, vibratoMixSlider;
     juce::Slider delayTimeSlider, delayFeedbackSlider, delayToneSlider, delayMixSlider;
     juce::Slider reverbDecaySlider, reverbDampingSlider, reverbWidthSlider, reverbMixSlider;
-    juce::Slider eqLowSlider, eqMidSlider, eqHighSlider, highpassCutoffSlider;
-    juce::ToggleButton eqButton { "3-BAND EQ ENABLE" }, highpassButton { "HIGH-PASS ENABLE" };
+    juce::Slider eqLowSlider, eqMidSlider, eqHighSlider, highpassCutoffSlider, lowpassCutoffSlider;
+    juce::ToggleButton eqButton { "3-BAND EQ ENABLE" }, highpassButton { "HIGH-PASS ENABLE" }, lowpassButton { "LOW-PASS ENABLE" };
     juce::ToggleButton polarityButton { "POLARITY INVERT" }, gateButton { "GATE ENABLE" }, expanderButton { "EXPANDER ENABLE" }, compButton { "COMPRESSOR ENABLE" }, limiterButton { "LIMITER ENABLE" }, overdriveButton { "OVERDRIVE ENABLE" }, distortionButton { "DISTORTION ENABLE" }, fuzzButton { "FUZZ ENABLE" }, saturationButton { "SATURATION ENABLE" }, chorusButton { "CHORUS ENABLE" }, flangerButton { "FLANGER ENABLE" }, phaserButton { "PHASER ENABLE" }, tremoloButton { "TREMOLO ENABLE" }, vibratoButton { "VIBRATO ENABLE" }, delayButton { "DELAY ENABLE" }, pingPongButton { "PING-PONG" }, reverbButton { "REVERB ENABLE" };
     juce::Label titleLabel, inputLabel, outputLabel, balanceLabel, gateLabel;
     juce::Label expanderThresholdLabel, expanderRatioLabel, expanderRangeLabel, expanderAttackLabel, expanderReleaseLabel;
@@ -43,7 +43,7 @@ private:
     juce::Label vibratoRateLabel, vibratoDepthLabel, vibratoStereoLabel, vibratoMixLabel;
     juce::Label delayTimeLabel, delayFeedbackLabel, delayToneLabel, delayMixLabel;
     juce::Label reverbDecayLabel, reverbDampingLabel, reverbWidthLabel, reverbMixLabel;
-    juce::Label eqLowLabel, eqMidLabel, eqHighLabel, highpassCutoffLabel;
+    juce::Label eqLowLabel, eqMidLabel, eqHighLabel, highpassCutoffLabel, lowpassCutoffLabel;
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
     std::unique_ptr<SliderAttachment> inputAttachment, outputAttachment, balanceAttachment, gateThresholdAttachment;
@@ -61,8 +61,8 @@ private:
     std::unique_ptr<SliderAttachment> vibratoRateAttachment, vibratoDepthAttachment, vibratoStereoAttachment, vibratoMixAttachment;
     std::unique_ptr<SliderAttachment> delayTimeAttachment, delayFeedbackAttachment, delayToneAttachment, delayMixAttachment;
     std::unique_ptr<SliderAttachment> reverbDecayAttachment, reverbDampingAttachment, reverbWidthAttachment, reverbMixAttachment;
-    std::unique_ptr<SliderAttachment> eqLowAttachment, eqMidAttachment, eqHighAttachment, highpassCutoffAttachment;
-    std::unique_ptr<ButtonAttachment> eqAttachment, highpassAttachment;
+    std::unique_ptr<SliderAttachment> eqLowAttachment, eqMidAttachment, eqHighAttachment, highpassCutoffAttachment, lowpassCutoffAttachment;
+    std::unique_ptr<ButtonAttachment> eqAttachment, highpassAttachment, lowpassAttachment;
     std::unique_ptr<ButtonAttachment> polarityAttachment, gateAttachment, expanderAttachment, compAttachment, limiterAttachment, overdriveAttachment, distortionAttachment, fuzzAttachment, saturationAttachment, chorusAttachment, flangerAttachment, phaserAttachment, tremoloAttachment, vibratoAttachment, delayAttachment, pingPongAttachment, reverbAttachment;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HuntericeGPEditor)
 };
