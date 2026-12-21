@@ -66,6 +66,10 @@ JUCE is fetched at configure time from its pinned upstream tag.
 Adds a tape-style pitch-instability effect using separate slow wow and fast flutter LFOs driving a preallocated fractional-delay line. Controls: Wow Rate (0.1–2 Hz), Wow Depth (0–3 ms), Flutter Rate (3–12 Hz), Flutter Depth (0–1 ms), Stereo Phase (0–100%) and Mix (0–100%). The effect is bypassed by default, parameter transitions are smoothed, delay reads are interpolated, and the modulation delay is bounded to prevent invalid buffer reads. Delay memory is allocated only in `prepareToPlay`; no callback allocations are introduced. DSP tests cover neutral delay, modulation bounds and non-finite fallback. Stage 100 CI verification passed in build #162.
 
 
+### Stage 102 — Rotary Speaker
+
+Adds a dual-rotor rotary speaker effect with separate low-frequency drum and high-frequency horn rates. A complementary one-pole split feeds independently modulated rotor gains, with stereo phase offset for rotating movement. Rate changes are smoothed over 350 ms to emulate mechanical acceleration and braking; depth and wet mix are smoothed, and the effect is bypassed by default. The crossover coefficient is calculated once per block, state is fixed-size, and the audio callback allocates no memory. DSP tests cover transparent zero depth, finite/bounded gains and stereo movement. CI verification is pending.
+
 ### Stage 101 — Three-Band Compressor
 
 Adds linked low/mid/high compression using complementary one-pole crossover splits. Each band has its own linked stereo envelope and gain reduction; crossovers, threshold, ratio, attack, release and wet mix are exposed. The effect is bypassed by default, transitions are smoothed, and all state is fixed-size with no callback allocation. DSP tests cover silence, unity ratio, gain reduction bounds and non-finite detector fallback. Windows x64 CI verification passed in build #172; real-host DAW validation remains outstanding.
