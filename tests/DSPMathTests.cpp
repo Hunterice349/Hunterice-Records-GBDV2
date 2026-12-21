@@ -209,6 +209,10 @@ int main()
     near (wideWidth.left - wideWidth.right, 2.0f, 1.0e-6f, "200% doubles side difference");
     const auto badWidth = stereoWidenerSample (std::numeric_limits<float>::infinity(), 0.0f, 100.0f);
     check (badWidth.left == 0.0f && badWidth.right == 0.0f, "stereo width rejects non-finite input");
+    near (ringModulatorSample (0.75f, 1.0f), 0.75f, 1.0e-7f, "ring modulator positive carrier");
+    near (ringModulatorSample (0.75f, -1.0f), -0.75f, 1.0e-7f, "ring modulator negative carrier");
+    near (ringModulatorSample (0.75f, 0.0f), 0.0f, 1.0e-7f, "ring modulator zero crossing");
+    check (ringModulatorSample (std::numeric_limits<float>::infinity(), 1.0f) == 0.0f, "ring modulator rejects non-finite input");
     near (bitcrusherQuantize (0.0f, 12.0f), 0.0f, 1.0e-7f, "bitcrusher zero remains zero");
     near (bitcrusherQuantize (0.5f, 16.0f), 0.5f, 2.0e-5f, "bitcrusher high resolution accuracy");
     near (bitcrusherQuantize (-0.5f, 8.0f), -bitcrusherQuantize (0.5f, 8.0f), 1.0e-7f, "bitcrusher symmetry");

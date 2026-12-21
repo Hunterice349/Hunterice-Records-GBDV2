@@ -129,6 +129,13 @@ inline StereoPair stereoWidenerSample (float left, float right, float widthPerce
              std::isfinite (outR) ? std::clamp (outR, -64.0f, 64.0f) : 0.0f };
 }
 
+// Sine-carrier ring modulation sample helper.
+inline float ringModulatorSample (float input, float carrier) noexcept
+{
+    if (!std::isfinite (input) || !std::isfinite (carrier)) return 0.0f;
+    return std::clamp (input, -64.0f, 64.0f) * std::clamp (carrier, -1.0f, 1.0f);
+}
+
 // Symmetric mid-tread quantizer for a bounded bit-depth reducer.
 inline float bitcrusherQuantize (float input, float bitDepth) noexcept
 {
