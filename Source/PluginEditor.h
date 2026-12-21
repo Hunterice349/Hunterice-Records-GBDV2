@@ -57,6 +57,7 @@ private:
     juce::Label bitcrusherBitsLabel, bitcrusherRateLabel, bitcrusherMixLabel;
     juce::ToggleButton autoFilterButton { "AUTO FILTER ENABLE" };
     juce::ToggleButton eqButton { "PARAMETRIC EQ ENABLE" }, shelfEqButton { "SHELF EQ ENABLE" }, highpassButton { "HIGH-PASS ENABLE" }, lowpassButton { "LOW-PASS ENABLE" }, notchButton { "NOTCH FILTER ENABLE" }, tiltButton { "TILT EQ ENABLE" }, stereoWidenerButton { "STEREO WIDENER ENABLE" }, transientShaperButton { "TRANSIENT SHAPER ENABLE" };
+    juce::ToggleButton hallButton { "HALL REVERB ENABLE" };
     juce::ToggleButton polarityButton { "POLARITY INVERT" }, gateButton { "GATE ENABLE" }, expanderButton { "EXPANDER ENABLE" }, compButton { "COMPRESSOR ENABLE" }, limiterButton { "LIMITER ENABLE" }, overdriveButton { "OVERDRIVE ENABLE" }, distortionButton { "DISTORTION ENABLE" }, fuzzButton { "FUZZ ENABLE" }, saturationButton { "SATURATION ENABLE" }, chorusButton { "CHORUS ENABLE" }, flangerButton { "FLANGER ENABLE" }, phaserButton { "PHASER ENABLE" }, tremoloButton { "TREMOLO ENABLE" }, vibratoButton { "VIBRATO ENABLE" }, delayButton { "DELAY ENABLE" }, pingPongButton { "PING-PONG" }, reverbButton { "REVERB ENABLE" }, plateButton { "PLATE ENABLE" };
     juce::Label titleLabel, inputLabel, outputLabel, balanceLabel, gateLabel, stereoWidthLabel;
     juce::Label expanderThresholdLabel, expanderRatioLabel, expanderRangeLabel, expanderAttackLabel, expanderReleaseLabel;
