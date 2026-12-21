@@ -23,7 +23,7 @@ The three-band parametric peaking EQ provides independent low/mid/high frequency
 ## Bitcrusher (stage 90 — CI verified in build #92)
 Bitcrusher provides a symmetric 4–16 bit quantizer and sample-and-hold downsampling from 1x to 32x. Per-channel held samples, bounded integer counters, smoothed bit-depth/rate/mix parameters and a dry/wet blend avoid callback allocation and keep the effect bypassed by default. It is intentionally a digital lo-fi effect; no oversampling or anti-alias reconstruction is claimed. Windows x64 CI build #92 passed, including DSP tests and artifact packaging; DAW validation remains outstanding.
 
-## Auto-Wah (stage 93 — CI verification pending)
+## Auto-Wah (stage 93 — CI verified in build #107)
 An envelope-controlled wah uses a topology-preserving-transform state-variable band-pass filter. The linked mono/stereo input envelope sweeps the centre frequency upward over a bounded 0.5–4 octave range. Base frequency, sweep range, sensitivity, resonance and wet/dry mix are adjustable and smoothed. The filter uses two state variables per channel, no delay buffers and no callback allocation. It is bypassed by default; host/DAW listening and CPU validation remain outstanding.
 
 ## De-Esser (stage 92 — CI verified in build #96)
