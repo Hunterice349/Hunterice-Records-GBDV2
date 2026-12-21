@@ -208,6 +208,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("reverbDamping", "Reverb Damping", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 45.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("reverbWidth", "Reverb Width", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("reverbMix", "Reverb Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 20.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("plateEnabled", "Plate Reverb", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("plateDecay", "Plate Decay", juce::NormalisableRange<float> (0.3f, 8.0f, 0.01f), 2.5f, juce::AudioParameterFloatAttributes().withLabel ("s")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("plateDamping", "Plate Damping", juce::NormalisableRange<float> (0.0f, 98.0f, 0.1f), 35.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("plateWidth", "Plate Width", juce::NormalisableRange<float> (0.0f, 150.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("plateMix", "Plate Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 20.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("eqEnabled", "Three Band EQ", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("eqLowGain", "EQ Low", juce::NormalisableRange<float> (-18.0f, 18.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("dB")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("eqMidGain", "EQ Mid", juce::NormalisableRange<float> (-18.0f, 18.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("dB")));
@@ -335,6 +340,15 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     reverbMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("reverbEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("reverbMix")->load() * 0.01f : 0.0f);
     reverb.setSampleRate (processingSampleRate);
     reverb.reset();
+    plateDecaySmoother.reset (processingSampleRate, 0.05);
+    plateDampingSmoother.reset (processingSampleRate, 0.05);
+    plateWidthSmoother.reset (processingSampleRate, 0.05);
+    plateMixSmoother.reset (processingSampleRate, 0.01);
+    plateDecaySmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("plateDecay")->load());
+    plateDampingSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("plateDamping")->load() * 0.01f);
+    plateWidthSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("plateWidth")->load() * 0.01f);
+    plateMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("plateEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("plateMix")->load() * 0.01f : 0.0f);
+    plateReverb.prepare (processingSampleRate);
     eqMixSmoother.reset (processingSampleRate, 0.01);
     eqMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("eqEnabled")->load() > 0.5f ? 1.0f : 0.0f);
     eqStates = {};
@@ -728,6 +742,11 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float reverbDamping = parameters.getRawParameterValue ("reverbDamping")->load() * 0.01f;
     const float reverbWidth = parameters.getRawParameterValue ("reverbWidth")->load() * 0.01f;
     const float reverbMix = reverbEnabled ? parameters.getRawParameterValue ("reverbMix")->load() * 0.01f : 0.0f;
+    const bool plateEnabled = parameters.getRawParameterValue ("plateEnabled")->load() > 0.5f;
+    const float plateDecay = parameters.getRawParameterValue ("plateDecay")->load();
+    const float plateDamping = parameters.getRawParameterValue ("plateDamping")->load() * 0.01f;
+    const float plateWidth = parameters.getRawParameterValue ("plateWidth")->load() * 0.01f;
+    const float plateMix = plateEnabled ? parameters.getRawParameterValue ("plateMix")->load() * 0.01f : 0.0f;
     const bool eqEnabled = parameters.getRawParameterValue ("eqEnabled")->load() > 0.5f;
     const float eqLowGain = parameters.getRawParameterValue ("eqLowGain")->load();
     const float eqMidGain = parameters.getRawParameterValue ("eqMidGain")->load();
@@ -775,6 +794,10 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     reverbDampingSmoother.setTargetValue (reverbDamping);
     reverbWidthSmoother.setTargetValue (reverbWidth);
     reverbMixSmoother.setTargetValue (reverbMix);
+    plateDecaySmoother.setTargetValue (plateDecay);
+    plateDampingSmoother.setTargetValue (plateDamping);
+    plateWidthSmoother.setTargetValue (plateWidth);
+    plateMixSmoother.setTargetValue (plateMix);
     delayTimeSmoother.setTargetValue (delayTime);
     delayFeedbackSmoother.setTargetValue (delayFeedback);
     delayToneSmoother.setTargetValue (delayTone);
@@ -815,6 +838,9 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     reverbParameters.width = juce::jlimit (0.0f, 1.0f, reverbWidthSmoother.getCurrentValue());
     reverbParameters.freezeMode = 0.0f;
     reverb.setParameters (reverbParameters);
+    plateDecaySmoother.skip (samples);
+    plateDampingSmoother.skip (samples);
+    plateWidthSmoother.skip (samples);
 
     // Input trim -> polarity -> 3-band EQ -> gate -> expander -> compressor -> drive -> modulation -> delay -> reverb -> master -> limiter -> balance.
     for (int i = 0; i < samples; ++i)
@@ -1369,6 +1395,20 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             else reverb.processMono (data[0] + i, 1);
             data[0][i] = gbdv::dsp::delayMixSample (dryReverbLeft, data[0][i], wetMix);
             if (channels > 1) data[1][i] = gbdv::dsp::delayMixSample (dryReverbRight, data[1][i], wetMix);
+        }
+
+        // Dense, short-delay plate network is independent of the Room Reverb.
+        const float plateWet = plateMixSmoother.getNextValue();
+        if (plateWet > 0.00001f && channels > 0)
+        {
+            const float dryL = data[0][i];
+            const float dryR = channels > 1 ? data[1][i] : dryL;
+            float wetL = 0.0f, wetR = 0.0f;
+            plateReverb.process (dryL, dryR, wetL, wetR,
+                plateDecaySmoother.getCurrentValue(), plateDampingSmoother.getCurrentValue(),
+                plateWidthSmoother.getCurrentValue(), channels > 1);
+            data[0][i] = gbdv::dsp::delayMixSample (dryL, wetL, plateWet);
+            if (channels > 1) data[1][i] = gbdv::dsp::delayMixSample (dryR, wetR, plateWet);
         }
 
         const float leftBalance = channels == 2 ? balanceLeftSmoother.getNextValue() : 1.0f;
