@@ -9,8 +9,8 @@ A compact, Windows-first VST3 universal audio multi-processor for guitar, bass, 
 - Lookahead sample-peak limiter with adjustable ceiling/release, linked detection, 5 ms latency reporting and click-smoothed enable/disable. This is not an oversampled true-peak limiter.
 - Input and master gain stages with 20 ms smoothing; polarity inversion and stereo balance.
 - Fixed-path DSP effects: gate, expander, compressor, sample-peak limiter, Transient Shaper, overdrive, distortion, fuzz, saturation, parallel Harmonic Exciter, chorus, flanger, phaser, tremolo, stereo Auto-Pan, vibrato, modulated two-pole Auto Filter, Bitcrusher with bit-depth and sample-rate reduction, sine-carrier Ring Modulator, split-band De-Esser, envelope-controlled Auto-Wah, stereo delay with ping-pong routing, algorithmic room reverb, three-band parametric peaking EQ, low/high shelving EQ, gentle 6 dB/oct high-pass and low-pass filters, notch filter, Tilt EQ and mid/side Stereo Widener.
-- Latest verified CI build #120 succeeded: Windows x64 VST3 compiled, DSP tests passed and the VST3 artifact was uploaded. [Actions run #120](https://github.com/Hunterice349/Hunterice-Records-GBDV2/actions/runs/50810213808). This confirms CI packaging, not operation inside FL Studio.
-- Stages 88–95 are CI-verified through build #120. Stage 96 adds dedicated second-order Butterworth high-pass and low-pass filters; CI verification is pending.
+- Latest verified CI build #121 succeeded: Windows x64 VST3 compiled, DSP tests passed and the VST3 artifact was uploaded. [Actions run #121](https://github.com/Hunterice349/Hunterice-Records-GBDV2/actions/runs/50813664058). This confirms CI packaging, not operation inside FL Studio.
+- Stages 88–96 are CI-verified through build #121. Stage 96 adds dedicated second-order Butterworth 12 dB/octave high-pass and low-pass filters.
 - Important limitation: the current processor is still a fixed sequential signal path. The full reorderable chain, library insertion workflow, six-knob context mapping and preset browser are not yet implemented.
 
 ## Product control layout

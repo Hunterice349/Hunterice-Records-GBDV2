@@ -1412,7 +1412,7 @@ void HuntericeGPProcessor::setLastEditorSize (int width, int height) noexcept
 {
     juce::ignoreUnused (height);
     const int safeWidth = juce::jlimit (660, 1520, width);
-    const int aspectHeight = juce::roundToInt (safeWidth * 3750.0 / 760.0);
+    const int aspectHeight = juce::roundToInt (safeWidth * 4300.0 / 760.0);
     lastEditorWidth.store (safeWidth, std::memory_order_relaxed);
     lastEditorHeight.store (aspectHeight, std::memory_order_relaxed);
 }
