@@ -29,6 +29,7 @@ private:
     juce::Slider delayTimeSlider, delayFeedbackSlider, delayToneSlider, delayMixSlider;
     juce::Slider reverbDecaySlider, reverbDampingSlider, reverbWidthSlider, reverbMixSlider;
     juce::Slider plateDecaySlider, plateDampingSlider, plateWidthSlider, plateMixSlider;
+    juce::Slider hallDecaySlider, hallDampingSlider, hallWidthSlider, hallMixSlider;
     juce::Slider eqLowSlider, eqMidSlider, eqHighSlider;
     juce::Slider eqLowFrequencySlider, eqMidFrequencySlider, eqHighFrequencySlider, eqLowQSlider, eqMidQSlider, eqHighQSlider;
     juce::Slider lowShelfFrequencySlider, lowShelfGainSlider, lowShelfSlopeSlider, highShelfFrequencySlider, highShelfGainSlider, highShelfSlopeSlider;
@@ -73,6 +74,7 @@ private:
     juce::Label delayTimeLabel, delayFeedbackLabel, delayToneLabel, delayMixLabel;
     juce::Label reverbDecayLabel, reverbDampingLabel, reverbWidthLabel, reverbMixLabel;
     juce::Label plateDecayLabel, plateDampingLabel, plateWidthLabel, plateMixLabel;
+    juce::Label hallDecayLabel, hallDampingLabel, hallWidthLabel, hallMixLabel;
     juce::Label eqLowLabel, eqMidLabel, eqHighLabel;
     juce::Label eqLowFrequencyLabel, eqMidFrequencyLabel, eqHighFrequencyLabel, eqLowQLabel, eqMidQLabel, eqHighQLabel;
     juce::Label lowShelfFrequencyLabel, lowShelfGainLabel, lowShelfSlopeLabel, highShelfFrequencyLabel, highShelfGainLabel, highShelfSlopeLabel;
@@ -98,6 +100,7 @@ private:
     std::unique_ptr<SliderAttachment> delayTimeAttachment, delayFeedbackAttachment, delayToneAttachment, delayMixAttachment;
     std::unique_ptr<SliderAttachment> reverbDecayAttachment, reverbDampingAttachment, reverbWidthAttachment, reverbMixAttachment;
     std::unique_ptr<SliderAttachment> plateDecayAttachment, plateDampingAttachment, plateWidthAttachment, plateMixAttachment;
+    std::unique_ptr<SliderAttachment> hallDecayAttachment, hallDampingAttachment, hallWidthAttachment, hallMixAttachment;
     std::unique_ptr<SliderAttachment> eqLowAttachment, eqMidAttachment, eqHighAttachment;
     std::unique_ptr<SliderAttachment> eqLowFrequencyAttachment, eqMidFrequencyAttachment, eqHighFrequencyAttachment, eqLowQAttachment, eqMidQAttachment, eqHighQAttachment;
     std::unique_ptr<SliderAttachment> lowShelfFrequencyAttachment, lowShelfGainAttachment, lowShelfSlopeAttachment, highShelfFrequencyAttachment, highShelfGainAttachment, highShelfSlopeAttachment;
@@ -116,6 +119,6 @@ private:
     std::unique_ptr<ButtonAttachment> autoFilterAttachment;
     std::unique_ptr<ButtonAttachment> eqAttachment, shelfEqAttachment, highpassAttachment, lowpassAttachment, steepHighpassAttachment, steepLowpassAttachment, notchAttachment, tiltAttachment, stereoWidenerAttachment, transientShaperAttachment, bassMonoAttachment;
     std::unique_ptr<SliderAttachment> bassMonoCutoffAttachment, bassMonoAmountAttachment;
-    std::unique_ptr<ButtonAttachment> polarityAttachment, gateAttachment, expanderAttachment, compAttachment, limiterAttachment, overdriveAttachment, distortionAttachment, fuzzAttachment, saturationAttachment, chorusAttachment, flangerAttachment, phaserAttachment, tremoloAttachment, vibratoAttachment, delayAttachment, pingPongAttachment, reverbAttachment, plateAttachment;
+    std::unique_ptr<ButtonAttachment> polarityAttachment, gateAttachment, expanderAttachment, compAttachment, limiterAttachment, overdriveAttachment, distortionAttachment, fuzzAttachment, saturationAttachment, chorusAttachment, flangerAttachment, phaserAttachment, tremoloAttachment, vibratoAttachment, delayAttachment, pingPongAttachment, reverbAttachment, plateAttachment, hallAttachment;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HuntericeGPEditor)
 };
