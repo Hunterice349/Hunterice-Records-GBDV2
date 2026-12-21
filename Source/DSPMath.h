@@ -307,6 +307,7 @@ inline float saturationSample (float input, float driveGain, float warmth) noexc
      if (! std::isfinite (highPassed) || ! std::isfinite (driveGain) || ! std::isfinite (warmth))
          return 0.0f;
      const float drive = std::clamp (driveGain, 1.0f, 16.0f);
+     if (drive <= 1.0001f) return 0.0f;
      const float warm = std::clamp (warmth, 0.0f, 1.0f);
      const float x = std::clamp (highPassed, -8.0f, 8.0f);
      const float shaped = std::tanh (x * drive) / std::max (1.0e-6f, std::tanh (drive));
