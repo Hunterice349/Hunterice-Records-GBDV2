@@ -73,6 +73,9 @@ private:
     std::array<float, 2> highpassLowpassState { 0.0f, 0.0f };
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> lowpassCoefficientSmoother, lowpassMixSmoother;
     std::array<float, 2> lowpassState { 0.0f, 0.0f };
+    gbdv::dsp::BiquadCoefficients notchCoefficients {};
+    std::array<gbdv::dsp::BiquadState, 2> notchStates {};
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> notchMixSmoother;
     std::array<std::vector<float>, 2> delayBuffer;
     std::array<float, 2> delayToneState { 0.0f, 0.0f };
     int delayWritePosition = 0;

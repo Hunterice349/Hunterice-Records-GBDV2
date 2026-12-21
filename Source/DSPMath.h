@@ -18,6 +18,26 @@ inline float expanderGainDb (float levelDb, float thresholdDb, float ratio, floa
 // RBJ peaking-EQ biquad helpers.
 struct BiquadCoefficients { float b0=1.0f, b1=0.0f, b2=0.0f, a1=0.0f, a2=0.0f; };
 struct BiquadState { float x1=0.0f, x2=0.0f, y1=0.0f, y2=0.0f; };
+// RBJ constant-skirt-gain notch biquad. Q controls notch width; larger values are narrower.
+inline BiquadCoefficients makeNotchEq (float sampleRate, float frequency, float q) noexcept
+{
+    BiquadCoefficients c;
+    if (!std::isfinite (sampleRate) || sampleRate < 1000.0f || !std::isfinite (frequency) || !std::isfinite (q)) return c;
+    const float sr = std::clamp (sampleRate, 1000.0f, 768000.0f);
+    const float f = std::clamp (frequency, 10.0f, sr * 0.45f);
+    const float safeQ = std::clamp (q, 0.1f, 30.0f);
+    const float w = 6.28318530718f * f / sr;
+    const float cosine = std::cos (w);
+    const float alpha = std::sin (w) / (2.0f * safeQ);
+    const float a0 = 1.0f + alpha;
+    c.b0 = 1.0f / a0;
+    c.b1 = -2.0f * cosine / a0;
+    c.b2 = 1.0f / a0;
+    c.a1 = c.b1;
+    c.a2 = (1.0f - alpha) / a0;
+    return c;
+}
+
 inline BiquadCoefficients makePeakingEq (float sampleRate, float frequency, float q, float gainDb) noexcept
 {
     BiquadCoefficients c;

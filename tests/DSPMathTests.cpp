@@ -166,6 +166,26 @@ int main()
     check (lowShelfBoost.b0 > 1.0f, "low shelf boost response");
     const auto shelfClamp = makeLowShelf (48000.0f, 0.0f, 0.0f, 100.0f);
     check (std::isfinite (shelfClamp.b0) && std::isfinite (shelfClamp.a2), "shelf controls clamp invalid extremes");
+
+    // Notch filter: deep attenuation at its centre, near-unity passband, and safe extremes.
+    const auto notch = makeNotchEq (48000.0f, 1000.0f, 8.0f);
+    BiquadState notchCentreState, notchPassState;
+    float notchCentrePeak = 0.0f, notchPassPeak = 0.0f;
+    for (int i = 0; i < 48000; ++i)
+    {
+        const float centreInput = std::sin (6.28318530718f * 1000.0f * static_cast<float> (i) / 48000.0f);
+        const float passInput = std::sin (6.28318530718f * 400.0f * static_cast<float> (i) / 48000.0f);
+        const float centreOutput = processBiquad (centreInput, notch, notchCentreState);
+        const float passOutput = processBiquad (passInput, notch, notchPassState);
+        if (i > 24000) { notchCentrePeak = std::max (notchCentrePeak, std::abs (centreOutput)); notchPassPeak = std::max (notchPassPeak, std::abs (passOutput)); }
+    }
+    check (notchCentrePeak < 0.02f, "notch strongly attenuates centre frequency");
+    check (notchPassPeak > 0.9f, "notch preserves distant passband");
+    const auto narrowNotch = makeNotchEq (48000.0f, 1000.0f, 18.0f);
+    const auto wideNotch = makeNotchEq (48000.0f, 1000.0f, 1.0f);
+    check (std::abs (narrowNotch.a2 - wideNotch.a2) > 1.0e-4f, "notch Q changes bandwidth coefficients");
+    const auto notchClamp = makeNotchEq (48000.0f, 0.0f, 0.0f);
+    check (std::isfinite (notchClamp.b0) && std::isfinite (notchClamp.a2), "notch clamps invalid control extremes");
     if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\n";
     return failures == 0 ? 0 : 1;
 }

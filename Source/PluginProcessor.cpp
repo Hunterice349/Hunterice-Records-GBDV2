@@ -186,6 +186,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("highpassCutoff", "High Pass Cutoff", juce::NormalisableRange<float> (20.0f, 1000.0f, 0.1f, 0.35f), 80.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("lowpassEnabled", "Low Pass Filter", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("lowpassCutoff", "Low Pass Cutoff", juce::NormalisableRange<float> (200.0f, 20000.0f, 1.0f, 0.35f), 12000.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("notchEnabled", "Notch Filter", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("notchFrequency", "Notch Frequency", juce::NormalisableRange<float> (20.0f, 18000.0f, 0.1f, 0.35f), 1000.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("notchQ", "Notch Q", juce::NormalisableRange<float> (0.5f, 20.0f, 0.01f, 0.5f), 8.0f));
     return layout;
 }
 
@@ -293,6 +296,11 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     lowpassMixSmoother.reset (processingSampleRate, 0.01);
     lowpassMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("lowpassEnabled")->load() > 0.5f ? 1.0f : 0.0f);
     lowpassState = {};
+    notchMixSmoother.reset (processingSampleRate, 0.01);
+    notchMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("notchEnabled")->load() > 0.5f ? 1.0f : 0.0f);
+    notchCoefficients = gbdv::dsp::makeNotchEq (static_cast<float> (processingSampleRate),
+        parameters.getRawParameterValue ("notchFrequency")->load(), parameters.getRawParameterValue ("notchQ")->load());
+    notchStates = {};
     const auto flangerBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.020) + 4));
     for (auto& channel : flangerDelayBuffer) channel.assign (flangerBufferSize, 0.0f);
     flangerDelayPosition = 0;
@@ -563,6 +571,11 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float lowpassCutoff = parameters.getRawParameterValue ("lowpassCutoff")->load();
     lowpassCoefficientSmoother.setTargetValue (gbdv::dsp::onePoleLowpassCoefficient (lowpassCutoff, static_cast<float>(processingSampleRate)));
     lowpassMixSmoother.setTargetValue (lowpassEnabled ? 1.0f : 0.0f);
+    const bool notchEnabled = parameters.getRawParameterValue ("notchEnabled")->load() > 0.5f;
+    const float notchFrequency = parameters.getRawParameterValue ("notchFrequency")->load();
+    const float notchQ = parameters.getRawParameterValue ("notchQ")->load();
+    notchMixSmoother.setTargetValue (notchEnabled ? 1.0f : 0.0f);
+    notchCoefficients = gbdv::dsp::makeNotchEq (static_cast<float> (processingSampleRate), notchFrequency, notchQ);
     reverbDecaySmoother.setTargetValue (reverbDecay);
     reverbDampingSmoother.setTargetValue (reverbDamping);
     reverbWidthSmoother.setTargetValue (reverbWidth);
@@ -652,6 +665,13 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             const float dry = data[ch][i];
             const float low = gbdv::dsp::onePoleLowpassSample (dry, lowpassCoefficient, lowpassState[static_cast<size_t>(ch)]);
             data[ch][i] = std::isfinite (low) ? dry + lowpassMix * (low - dry) : 0.0f;
+        }
+        const float notchMix = notchMixSmoother.getNextValue();
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            const float dry = data[ch][i];
+            const float wet = gbdv::dsp::processBiquad (dry, notchCoefficients, notchStates[static_cast<size_t> (ch)]);
+            data[ch][i] = std::isfinite (wet) ? dry + notchMix * (wet - dry) : 0.0f;
         }
         float detector = 0.0f;
         for (int ch = 0; ch < channels; ++ch)
@@ -1021,7 +1041,7 @@ void HuntericeGPProcessor::setLastEditorSize (int width, int height) noexcept
 {
     juce::ignoreUnused (height);
     const int safeWidth = juce::jlimit (660, 1520, width);
-    const int aspectHeight = juce::roundToInt (safeWidth * 2600.0 / 760.0);
+    const int aspectHeight = juce::roundToInt (safeWidth * 2760.0 / 760.0);
     lastEditorWidth.store (safeWidth, std::memory_order_relaxed);
     lastEditorHeight.store (aspectHeight, std::memory_order_relaxed);
 }
