@@ -1555,10 +1555,10 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         }
         if (++delayWritePosition >= static_cast<int> (delayBuffer[0].size())) delayWritePosition = 0;
 
-        // Algorithmic room reverb. The JUCE network is reset during preparation;
-        // processing reuses its internal state without callback allocation.
+        // Algorithmic room reverb. Keep the network running while bypassed so
+        // stored energy decays silently instead of freezing and reappearing on re-enable.
         const float wetMix = reverbMixSmoother.getNextValue();
-        if (wetMix > 0.00001f && channels > 0)
+        if (channels > 0)
         {
             const float dryReverbLeft = data[0][i];
             const float dryReverbRight = channels > 1 ? data[1][i] : dryReverbLeft;
