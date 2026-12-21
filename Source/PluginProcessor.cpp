@@ -1399,7 +1399,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             const float phaseOffset = ch == 1 ? tapeStereo * juce::MathConstants<float>::pi : 0.0f;
             const float wow = std::sin (static_cast<float> (tapeWowPhase) + phaseOffset);
             const float flutter = std::sin (static_cast<float> (tapeFlutterPhase) + phaseOffset * 1.37f);
-            const float delayMs = juce::jlimit (0.5f, 6.5f, 2.0f + tapeWowDepth * wow + tapeFlutterDepth * flutter);
+            const float delayMs = gbdv::dsp::tapeWowFlutterDelayMs (tapeWowDepth, tapeFlutterDepth, wow, flutter);
             const float delaySamples = juce::jlimit (1.0f, static_cast<float> (size - 3), delayMs * 0.001f * static_cast<float> (processingSampleRate));
             const int whole = static_cast<int> (delaySamples);
             const float fraction = delaySamples - static_cast<float> (whole);
@@ -1590,7 +1590,7 @@ void HuntericeGPProcessor::setLastEditorSize (int width, int height) noexcept
 {
     juce::ignoreUnused (height);
     const int safeWidth = juce::jlimit (660, 1520, width);
-    const int aspectHeight = juce::roundToInt (safeWidth * 4600.0 / 760.0);
+    const int aspectHeight = juce::roundToInt (safeWidth * 4700.0 / 760.0);
     lastEditorWidth.store (safeWidth, std::memory_order_relaxed);
     lastEditorHeight.store (aspectHeight, std::memory_order_relaxed);
 }
