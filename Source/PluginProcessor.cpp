@@ -24,6 +24,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("stereoBalance", "Stereo Balance",
         juce::NormalisableRange<float> (-100.0f, 100.0f, 0.1f), 0.0f,
         juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("stereoWidenerEnabled", "Stereo Widener", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("stereoWidth", "Stereo Width", juce::NormalisableRange<float> (0.0f, 200.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("gateEnabled", "Gate", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("gateThreshold", "Gate Threshold",
         juce::NormalisableRange<float> (-80.0f, 0.0f, 0.1f), -60.0f,
@@ -309,6 +311,10 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     tiltMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("tiltEnabled")->load() > 0.5f ? 1.0f : 0.0f);
     tiltPivotCoefficient = gbdv::dsp::onePoleLowpassCoefficient (1000.0f, static_cast<float> (processingSampleRate));
     tiltLowState = {};
+    stereoWidthSmoother.reset (processingSampleRate, 0.02);
+    stereoWidthSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("stereoWidth")->load());
+    stereoWidenerMixSmoother.reset (processingSampleRate, 0.01);
+    stereoWidenerMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("stereoWidenerEnabled")->load() > 0.5f ? 1.0f : 0.0f);
     const auto flangerBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.020) + 4));
     for (auto& channel : flangerDelayBuffer) channel.assign (flangerBufferSize, 0.0f);
     flangerDelayPosition = 0;
@@ -415,6 +421,8 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float balance = parameters.getRawParameterValue ("stereoBalance")->load();
     balanceLeftSmoother.setTargetValue (balance > 0.0f ? 1.0f - balance / 100.0f : 1.0f);
     balanceRightSmoother.setTargetValue (balance < 0.0f ? 1.0f + balance / 100.0f : 1.0f);
+    stereoWidthSmoother.setTargetValue (parameters.getRawParameterValue ("stereoWidth")->load());
+    stereoWidenerMixSmoother.setTargetValue (parameters.getRawParameterValue ("stereoWidenerEnabled")->load() > 0.5f ? 1.0f : 0.0f);
 
     const bool gateEnabled = parameters.getRawParameterValue ("gateEnabled")->load() > 0.5f;
     const float gateOpen = juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("gateThreshold")->load());
@@ -1013,8 +1021,16 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         const float leftBalance = channels == 2 ? balanceLeftSmoother.getNextValue() : 1.0f;
         const float rightBalance = channels == 2 ? balanceRightSmoother.getNextValue() : 1.0f;
         const float master = outputGainSmoother.getNextValue();
-        const float preLimiterLeft = channels > 0 ? data[0][i] * effectiveCompressorGain * master : 0.0f;
-        const float preLimiterRight = channels > 1 ? data[1][i] * effectiveCompressorGain * master : 0.0f;
+        float preLimiterLeft = channels > 0 ? data[0][i] * effectiveCompressorGain * master : 0.0f;
+        float preLimiterRight = channels > 1 ? data[1][i] * effectiveCompressorGain * master : 0.0f;
+        if (channels == 2)
+        {
+            const float width = stereoWidthSmoother.getNextValue();
+            const float mix = stereoWidenerMixSmoother.getNextValue();
+            const auto widened = gbdv::dsp::stereoWidenerSample (preLimiterLeft, preLimiterRight, width);
+            preLimiterLeft += mix * (widened.left - preLimiterLeft);
+            preLimiterRight += mix * (widened.right - preLimiterRight);
+        }
         const float limiterDetector = juce::jmax (std::abs (preLimiterLeft), std::abs (preLimiterRight));
 
         // Hold detected peaks for the complete lookahead interval, then release smoothly.
@@ -1060,7 +1076,7 @@ void HuntericeGPProcessor::setLastEditorSize (int width, int height) noexcept
 {
     juce::ignoreUnused (height);
     const int safeWidth = juce::jlimit (660, 1520, width);
-    const int aspectHeight = juce::roundToInt (safeWidth * 2880.0 / 760.0);
+    const int aspectHeight = juce::roundToInt (safeWidth * 3000.0 / 760.0);
     lastEditorWidth.store (safeWidth, std::memory_order_relaxed);
     lastEditorHeight.store (aspectHeight, std::memory_order_relaxed);
 }

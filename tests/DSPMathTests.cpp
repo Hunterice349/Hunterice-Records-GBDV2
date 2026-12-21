@@ -186,7 +186,6 @@ int main()
     check (std::abs (narrowNotch.a2 - wideNotch.a2) > 1.0e-4f, "notch Q changes bandwidth coefficients");
     const auto notchClamp = makeNotchEq (48000.0f, 0.0f, 0.0f);
     check (std::isfinite (notchClamp.b0) && std::isfinite (notchClamp.a2), "notch clamps invalid control extremes");
-    if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\n";
     // Tilt response: zero is unity; positive tilts brighter, negative darker.
     const float tc = onePoleLowpassCoefficient (1000.0f, 48000.0f);
     float sl = 0.0f, sh = 0.0f, bl = 0.0f, bh = 0.0f, dl = 0.0f, dh = 0.0f;
@@ -199,5 +198,17 @@ int main()
     }
     check (bh > bl, "positive tilt emphasizes highs"); check (dl > dh, "negative tilt emphasizes lows");
     check (std::isfinite (tiltEqSample (1.0f, 0.5f, 100.0f)), "tilt clamps extremes");
+    // Stereo width: unity at 100%, mono fold at 0%, side expansion at 200%.
+    const auto normalWidth = stereoWidenerSample (0.8f, -0.2f, 100.0f);
+    near (normalWidth.left, 0.8f, 1.0e-6f, "stereo width 100% preserves left");
+    near (normalWidth.right, -0.2f, 1.0e-6f, "stereo width 100% preserves right");
+    const auto monoWidth = stereoWidenerSample (0.8f, -0.2f, 0.0f);
+    near (monoWidth.left, 0.3f, 1.0e-6f, "zero width folds left to mono");
+    near (monoWidth.right, 0.3f, 1.0e-6f, "zero width folds right to mono");
+    const auto wideWidth = stereoWidenerSample (0.8f, -0.2f, 200.0f);
+    near (wideWidth.left - wideWidth.right, 1.0f, 1.0e-6f, "200% doubles side difference");
+    const auto badWidth = stereoWidenerSample (std::numeric_limits<float>::infinity(), 0.0f, 100.0f);
+    check (badWidth.left == 0.0f && badWidth.right == 0.0f, "stereo width rejects non-finite input");
+    if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\\n";
     return failures == 0 ? 0 : 1;
 }

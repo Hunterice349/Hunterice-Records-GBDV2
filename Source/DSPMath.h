@@ -117,6 +117,18 @@ inline float tiltEqSample (float input, float lowState, float tiltDb) noexcept
     return std::isfinite(y) ? std::clamp(y, -64.0f, 64.0f) : 0.0f;
 }
 
+// Mid/side width: 100% is transparent, 0% collapses to mono, 200% doubles side.
+struct StereoPair { float left, right; };
+inline StereoPair stereoWidenerSample (float left, float right, float widthPercent) noexcept
+{
+    if (!std::isfinite (left) || !std::isfinite (right) || !std::isfinite (widthPercent)) return { 0.0f, 0.0f };
+    const float l = std::clamp (left, -64.0f, 64.0f), r = std::clamp (right, -64.0f, 64.0f);
+    const float mid = 0.5f * (l + r), side = 0.5f * (l - r) * (std::clamp (widthPercent, 0.0f, 200.0f) * 0.01f);
+    const float outL = mid + side, outR = mid - side;
+    return { std::isfinite (outL) ? std::clamp (outL, -64.0f, 64.0f) : 0.0f,
+             std::isfinite (outR) ? std::clamp (outR, -64.0f, 64.0f) : 0.0f };
+}
+
 inline float compressorGainReductionDb (float overThresholdDb, float ratio, float kneeWidthDb) noexcept
 {
     const float slope = 1.0f - 1.0f / std::max (1.0f, ratio);

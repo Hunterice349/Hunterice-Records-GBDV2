@@ -24,8 +24,11 @@ The notch uses an RBJ biquad with adjustable centre frequency (20–18000 Hz) an
 ## Tilt EQ (stage 86)
 One control spans -12 dB (darker) to +12 dB (brighter) around a fixed 1 kHz pivot. A complementary one-pole low/high split applies equal and opposite half-tilt gains. The amount is smoothed over 20 ms, enable/disable over 10 ms, filter state remains warm while bypassed, and processing is allocation-free. The pivot is fixed; this is broad tone shaping, not a surgical EQ.
 
+## Stereo Widener (stage 87)
+The Stereo Widener uses a mid/side width control from 0% (mono fold-down) through 100% (identity) to 200% (double side component). It is active only for stereo layouts; mono processing is unchanged. Width is smoothed over 20 ms and enable/disable over 10 ms. The widened signal feeds the existing linked sample-peak limiter, so width increases are included in peak detection. No buffers, latency, or callback allocations are added.
+
 ## Signal and processing model
-Current implementation (fixed path, not yet reorderable): input trim → polarity inversion → three-band peaking EQ → low/high shelving EQ → gentle high-pass → gentle low-pass → notch filter → Tilt EQ → linked gate → linked downward expander → linked compressor → overdrive → distortion → fuzz → saturation → chorus → flanger → phaser → tremolo → vibrato → stereo delay → algorithmic room reverb → output/master gain → 5 ms lookahead sample-peak limiter → stereo balance. The limiter reports fixed latency even while bypassed to avoid host latency jumps. The limiter reports its fixed latency to the host, including while bypassed, to avoid latency changes during automation.
+Current implementation (fixed path, not yet reorderable): input trim → polarity inversion → three-band peaking EQ → low/high shelving EQ → gentle high-pass → gentle low-pass → notch filter → Tilt EQ → linked gate → linked downward expander → linked compressor → overdrive → distortion → fuzz → saturation → chorus → flanger → phaser → tremolo → vibrato → stereo delay → algorithmic room reverb → output/master gain → 5 ms lookahead sample-peak limiter → stereo widener → stereo balance. The limiter reports fixed latency even while bypassed to avoid host latency jumps. The limiter reports its fixed latency to the host, including while bypassed, to avoid latency changes during automation.
 The intended chain is modular and reorderable, but this engine is not implemented yet. The current effects run in the fixed order stated above. Do not describe the current UI as an effect library or a reorderable chain. A future chain engine must use bounded slots and CPU/resource guards; insertion and reordering must update the visual and DSP order atomically.
 
 ## Initial effect catalogue
@@ -33,7 +36,7 @@ Effects are introduced in validated groups, not all at once:
 1. Utility: input/output trim, polarity, mono/stereo utility, pan/balance, simple gate.
 2. Dynamics: compressor and lookahead peak limiter are implemented in the current fixed processing path; a downward expander is implemented as a separate stage after the gate.
 3. Drive: soft/hard clipping, overdrive, distortion, fuzz, saturation.
-4. Filters/EQ: three-band parametric peaking EQ, low/high shelving EQ, gentle 6 dB/oct high-pass and low-pass filters, and a narrow-band notch filter are implemented; stage 86 adds a one-control Tilt EQ (CI pending); steeper filter variants remain planned.
+4. Filters/EQ: three-band parametric peaking EQ, low/high shelving EQ, gentle 6 dB/oct high-pass and low-pass filters, and a narrow-band notch filter are implemented; stage 86 adds a one-control Tilt EQ (CI verified); stage 87 adds a mid/side Stereo Widener (CI pending); steeper filter variants remain planned.
 5. Modulation: chorus, flanger, phaser, tremolo, vibrato and stereo delay with ping-pong routing and algorithmic room reverb have been added to the fixed DSP path.
 6. Time/space: delay, ping-pong delay, room/plate/hall reverb.
 7. Guitar/bass: amp models, cabinet convolution/IR loader, bass shaping.
