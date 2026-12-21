@@ -28,6 +28,7 @@ private:
     juce::Slider vibratoRateSlider, vibratoDepthSlider, vibratoStereoSlider, vibratoMixSlider;
     juce::Slider delayTimeSlider, delayFeedbackSlider, delayToneSlider, delayMixSlider;
     juce::Slider reverbDecaySlider, reverbDampingSlider, reverbWidthSlider, reverbMixSlider;
+    juce::Slider plateDecaySlider, plateDampingSlider, plateWidthSlider, plateMixSlider;
     juce::Slider eqLowSlider, eqMidSlider, eqHighSlider;
     juce::Slider eqLowFrequencySlider, eqMidFrequencySlider, eqHighFrequencySlider, eqLowQSlider, eqMidQSlider, eqHighQSlider;
     juce::Slider lowShelfFrequencySlider, lowShelfGainSlider, lowShelfSlopeSlider, highShelfFrequencySlider, highShelfGainSlider, highShelfSlopeSlider;
@@ -55,7 +56,7 @@ private:
     juce::Label bitcrusherBitsLabel, bitcrusherRateLabel, bitcrusherMixLabel;
     juce::ToggleButton autoFilterButton { "AUTO FILTER ENABLE" };
     juce::ToggleButton eqButton { "PARAMETRIC EQ ENABLE" }, shelfEqButton { "SHELF EQ ENABLE" }, highpassButton { "HIGH-PASS ENABLE" }, lowpassButton { "LOW-PASS ENABLE" }, notchButton { "NOTCH FILTER ENABLE" }, tiltButton { "TILT EQ ENABLE" }, stereoWidenerButton { "STEREO WIDENER ENABLE" }, transientShaperButton { "TRANSIENT SHAPER ENABLE" };
-    juce::ToggleButton polarityButton { "POLARITY INVERT" }, gateButton { "GATE ENABLE" }, expanderButton { "EXPANDER ENABLE" }, compButton { "COMPRESSOR ENABLE" }, limiterButton { "LIMITER ENABLE" }, overdriveButton { "OVERDRIVE ENABLE" }, distortionButton { "DISTORTION ENABLE" }, fuzzButton { "FUZZ ENABLE" }, saturationButton { "SATURATION ENABLE" }, chorusButton { "CHORUS ENABLE" }, flangerButton { "FLANGER ENABLE" }, phaserButton { "PHASER ENABLE" }, tremoloButton { "TREMOLO ENABLE" }, vibratoButton { "VIBRATO ENABLE" }, delayButton { "DELAY ENABLE" }, pingPongButton { "PING-PONG" }, reverbButton { "REVERB ENABLE" };
+    juce::ToggleButton polarityButton { "POLARITY INVERT" }, gateButton { "GATE ENABLE" }, expanderButton { "EXPANDER ENABLE" }, compButton { "COMPRESSOR ENABLE" }, limiterButton { "LIMITER ENABLE" }, overdriveButton { "OVERDRIVE ENABLE" }, distortionButton { "DISTORTION ENABLE" }, fuzzButton { "FUZZ ENABLE" }, saturationButton { "SATURATION ENABLE" }, chorusButton { "CHORUS ENABLE" }, flangerButton { "FLANGER ENABLE" }, phaserButton { "PHASER ENABLE" }, tremoloButton { "TREMOLO ENABLE" }, vibratoButton { "VIBRATO ENABLE" }, delayButton { "DELAY ENABLE" }, pingPongButton { "PING-PONG" }, reverbButton { "REVERB ENABLE" }, plateButton { "PLATE ENABLE" };
     juce::Label titleLabel, inputLabel, outputLabel, balanceLabel, gateLabel, stereoWidthLabel;
     juce::Label expanderThresholdLabel, expanderRatioLabel, expanderRangeLabel, expanderAttackLabel, expanderReleaseLabel;
     juce::Label compThresholdLabel, compRatioLabel, compAttackLabel, compReleaseLabel, compMakeupLabel;
@@ -71,6 +72,7 @@ private:
     juce::Label vibratoRateLabel, vibratoDepthLabel, vibratoStereoLabel, vibratoMixLabel;
     juce::Label delayTimeLabel, delayFeedbackLabel, delayToneLabel, delayMixLabel;
     juce::Label reverbDecayLabel, reverbDampingLabel, reverbWidthLabel, reverbMixLabel;
+    juce::Label plateDecayLabel, plateDampingLabel, plateWidthLabel, plateMixLabel;
     juce::Label eqLowLabel, eqMidLabel, eqHighLabel;
     juce::Label eqLowFrequencyLabel, eqMidFrequencyLabel, eqHighFrequencyLabel, eqLowQLabel, eqMidQLabel, eqHighQLabel;
     juce::Label lowShelfFrequencyLabel, lowShelfGainLabel, lowShelfSlopeLabel, highShelfFrequencyLabel, highShelfGainLabel, highShelfSlopeLabel;
@@ -95,6 +97,7 @@ private:
     std::unique_ptr<SliderAttachment> vibratoRateAttachment, vibratoDepthAttachment, vibratoStereoAttachment, vibratoMixAttachment;
     std::unique_ptr<SliderAttachment> delayTimeAttachment, delayFeedbackAttachment, delayToneAttachment, delayMixAttachment;
     std::unique_ptr<SliderAttachment> reverbDecayAttachment, reverbDampingAttachment, reverbWidthAttachment, reverbMixAttachment;
+    std::unique_ptr<SliderAttachment> plateDecayAttachment, plateDampingAttachment, plateWidthAttachment, plateMixAttachment;
     std::unique_ptr<SliderAttachment> eqLowAttachment, eqMidAttachment, eqHighAttachment;
     std::unique_ptr<SliderAttachment> eqLowFrequencyAttachment, eqMidFrequencyAttachment, eqHighFrequencyAttachment, eqLowQAttachment, eqMidQAttachment, eqHighQAttachment;
     std::unique_ptr<SliderAttachment> lowShelfFrequencyAttachment, lowShelfGainAttachment, lowShelfSlopeAttachment, highShelfFrequencyAttachment, highShelfGainAttachment, highShelfSlopeAttachment;
@@ -113,6 +116,6 @@ private:
     std::unique_ptr<ButtonAttachment> autoFilterAttachment;
     std::unique_ptr<ButtonAttachment> eqAttachment, shelfEqAttachment, highpassAttachment, lowpassAttachment, steepHighpassAttachment, steepLowpassAttachment, notchAttachment, tiltAttachment, stereoWidenerAttachment, transientShaperAttachment, bassMonoAttachment;
     std::unique_ptr<SliderAttachment> bassMonoCutoffAttachment, bassMonoAmountAttachment;
-    std::unique_ptr<ButtonAttachment> polarityAttachment, gateAttachment, expanderAttachment, compAttachment, limiterAttachment, overdriveAttachment, distortionAttachment, fuzzAttachment, saturationAttachment, chorusAttachment, flangerAttachment, phaserAttachment, tremoloAttachment, vibratoAttachment, delayAttachment, pingPongAttachment, reverbAttachment;
+    std::unique_ptr<ButtonAttachment> polarityAttachment, gateAttachment, expanderAttachment, compAttachment, limiterAttachment, overdriveAttachment, distortionAttachment, fuzzAttachment, saturationAttachment, chorusAttachment, flangerAttachment, phaserAttachment, tremoloAttachment, vibratoAttachment, delayAttachment, pingPongAttachment, reverbAttachment, plateAttachment;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HuntericeGPEditor)
 };
