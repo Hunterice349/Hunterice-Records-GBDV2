@@ -537,6 +537,8 @@ double HuntericeGPProcessor::getTailLengthSeconds() const
     }
     if (parameters.getRawParameterValue ("reverbEnabled")->load() > 0.5f)
         tail += juce::jlimit (0.2f, 12.0f, parameters.getRawParameterValue ("reverbDecay")->load());
+    if (parameters.getRawParameterValue ("plateEnabled")->load() > 0.5f)
+        tail += juce::jlimit (0.3f, 8.0f, parameters.getRawParameterValue ("plateDecay")->load());
     return juce::jlimit (0.0, 300.0, tail);
 }
 void HuntericeGPProcessor::releaseResources() {}
@@ -1481,7 +1483,7 @@ void HuntericeGPProcessor::setLastEditorSize (int width, int height) noexcept
 {
     juce::ignoreUnused (height);
     const int safeWidth = juce::jlimit (660, 1520, width);
-    const int aspectHeight = juce::roundToInt (safeWidth * 4300.0 / 760.0);
+    const int aspectHeight = juce::roundToInt (safeWidth * 4450.0 / 760.0);
     lastEditorWidth.store (safeWidth, std::memory_order_relaxed);
     lastEditorHeight.store (aspectHeight, std::memory_order_relaxed);
 }
