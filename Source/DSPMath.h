@@ -129,6 +129,18 @@ inline StereoPair stereoWidenerSample (float left, float right, float widthPerce
              std::isfinite (outR) ? std::clamp (outR, -64.0f, 64.0f) : 0.0f };
 }
 
+// Modulated low-pass cutoff: LFO and envelope move the base frequency by up to +/-2 octaves.
+inline float autoFilterCutoffHz (float baseHz, float lfo, float envelope, float lfoDepthPercent, float envelopeAmountPercent, float sampleRate) noexcept
+{
+    if (!std::isfinite (baseHz) || !std::isfinite (lfo) || !std::isfinite (envelope) || !std::isfinite (lfoDepthPercent) || !std::isfinite (envelopeAmountPercent) || !std::isfinite (sampleRate) || sampleRate < 1000.0f) return 1000.0f;
+    const float maximum = std::min (18000.0f, sampleRate * 0.40f);
+    const float base = std::clamp (baseHz, 30.0f, maximum);
+    const float lfoOctaves = std::clamp (lfo, -1.0f, 1.0f) * std::clamp (lfoDepthPercent, 0.0f, 100.0f) * 0.02f;
+    const float envOctaves = std::clamp (envelope, 0.0f, 1.0f) * std::clamp (envelopeAmountPercent, -100.0f, 100.0f) * 0.02f;
+    const float cutoff = base * std::pow (2.0f, lfoOctaves + envOctaves);
+    return std::isfinite (cutoff) ? std::clamp (cutoff, 30.0f, maximum) : base;
+}
+
 // Attack and sustain use independent envelope slopes. Gain is bounded to +/-12 dB.
 inline float transientShaperGainDb (float fastEnvelope, float slowEnvelope,
                                     float attackPercent, float sustainPercent) noexcept

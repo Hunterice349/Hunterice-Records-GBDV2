@@ -29,6 +29,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterBool> ("transientShaperEnabled", "Transient Shaper", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("transientAttack", "Transient Attack", juce::NormalisableRange<float> (-100.0f, 100.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("transientSustain", "Transient Sustain", juce::NormalisableRange<float> (-100.0f, 100.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("autoFilterEnabled", "Auto Filter", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("autoFilterCutoff", "Auto Filter Cutoff", juce::NormalisableRange<float> (80.0f, 12000.0f, 1.0f, 0.35f), 1000.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("autoFilterRate", "Auto Filter Rate", juce::NormalisableRange<float> (0.05f, 8.0f, 0.01f), 0.5f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("autoFilterDepth", "Auto Filter LFO Depth", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 50.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("autoFilterEnvelope", "Auto Filter Envelope", juce::NormalisableRange<float> (-100.0f, 100.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("autoFilterMix", "Auto Filter Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("gateEnabled", "Gate", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("gateThreshold", "Gate Threshold",
         juce::NormalisableRange<float> (-80.0f, 0.0f, 0.1f), -60.0f,
@@ -325,6 +331,15 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     transientSustainSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("transientSustain")->load());
     transientMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("transientShaperEnabled")->load() > 0.5f ? 1.0f : 0.0f);
     transientFastEnvelope = transientSlowEnvelope = 0.0f;
+    autoFilterCutoffSmoother.reset (processingSampleRate, 0.02); autoFilterRateSmoother.reset (processingSampleRate, 0.02);
+    autoFilterDepthSmoother.reset (processingSampleRate, 0.02); autoFilterEnvelopeAmountSmoother.reset (processingSampleRate, 0.02);
+    autoFilterMixSmoother.reset (processingSampleRate, 0.01);
+    autoFilterCutoffSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("autoFilterCutoff")->load());
+    autoFilterRateSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("autoFilterRate")->load());
+    autoFilterDepthSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("autoFilterDepth")->load());
+    autoFilterEnvelopeAmountSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("autoFilterEnvelope")->load());
+    autoFilterMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("autoFilterEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("autoFilterMix")->load() * 0.01f : 0.0f);
+    autoFilterState1 = { 0.0f, 0.0f }; autoFilterState2 = { 0.0f, 0.0f }; autoFilterEnvelope = 0.0f; autoFilterPhase = 0.0;
     const auto flangerBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.020) + 4));
     for (auto& channel : flangerDelayBuffer) channel.assign (flangerBufferSize, 0.0f);
     flangerDelayPosition = 0;
@@ -436,6 +451,13 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     transientAttackSmoother.setTargetValue (parameters.getRawParameterValue ("transientAttack")->load());
     transientSustainSmoother.setTargetValue (parameters.getRawParameterValue ("transientSustain")->load());
     transientMixSmoother.setTargetValue (parameters.getRawParameterValue ("transientShaperEnabled")->load() > 0.5f ? 1.0f : 0.0f);
+    autoFilterCutoffSmoother.setTargetValue (parameters.getRawParameterValue ("autoFilterCutoff")->load());
+    autoFilterRateSmoother.setTargetValue (parameters.getRawParameterValue ("autoFilterRate")->load());
+    autoFilterDepthSmoother.setTargetValue (parameters.getRawParameterValue ("autoFilterDepth")->load());
+    autoFilterEnvelopeAmountSmoother.setTargetValue (parameters.getRawParameterValue ("autoFilterEnvelope")->load());
+    autoFilterMixSmoother.setTargetValue (parameters.getRawParameterValue ("autoFilterEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("autoFilterMix")->load() * 0.01f : 0.0f);
+    const float autoFilterEnvelopeAttack = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.005));
+    const float autoFilterEnvelopeRelease = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.150));
     const float transientFastAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.001));
     const float transientFastReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.080));
     const float transientSlowAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.050));
@@ -775,6 +797,29 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             const float dry = data[ch][i];
             const float shaped = dry * transientGain;
             const float output = dry + transientMix * (shaped - dry);
+            data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
+        }
+
+        float autoFilterDetector = 0.0f;
+        for (int ch = 0; ch < channels; ++ch) autoFilterDetector = juce::jmax (autoFilterDetector, std::abs (data[ch][i]));
+        const float autoEnvCoeff = autoFilterDetector > autoFilterEnvelope ? autoFilterEnvelopeAttack : autoFilterEnvelopeRelease;
+        autoFilterEnvelope += autoEnvCoeff * (autoFilterDetector - autoFilterEnvelope);
+        const float baseCutoff = autoFilterCutoffSmoother.getNextValue(), rate = autoFilterRateSmoother.getNextValue();
+        const float depth = autoFilterDepthSmoother.getNextValue(), envAmount = autoFilterEnvelopeAmountSmoother.getNextValue();
+        const float mix = autoFilterMixSmoother.getNextValue();
+        const float lfo = std::sin (static_cast<float> (autoFilterPhase));
+        const float env = std::clamp (autoFilterEnvelope * 2.0f, 0.0f, 1.0f);
+        const float cutoff = gbdv::dsp::autoFilterCutoffHz (baseCutoff, lfo, env, depth, envAmount, static_cast<float> (processingSampleRate));
+        const float coefficient = gbdv::dsp::onePoleLowpassCoefficient (cutoff, static_cast<float> (processingSampleRate));
+        autoFilterPhase += juce::MathConstants<double>::twoPi * static_cast<double> (rate) / processingSampleRate;
+        if (autoFilterPhase >= juce::MathConstants<double>::twoPi) autoFilterPhase -= juce::MathConstants<double>::twoPi;
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            const auto channel = static_cast<size_t> (ch);
+            const float dry = data[ch][i];
+            const float first = gbdv::dsp::onePoleLowpassSample (dry, coefficient, autoFilterState1[channel]);
+            const float second = gbdv::dsp::onePoleLowpassSample (first, coefficient, autoFilterState2[channel]);
+            const float output = dry + mix * (second - dry);
             data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
         }
 

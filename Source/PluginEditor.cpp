@@ -5,10 +5,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 2780, 1520, 6400);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 3200.0);
+    setResizeLimits (660, 2910, 1520, 6700);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 3360.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 3200.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 3360.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -212,6 +212,16 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupLinear (transientSustainSlider, transientSustainLabel, "TRANSIENT SUSTAIN", " %", -100.0, 100.0, 0.1);
     transientAttackAttachment = std::make_unique<SliderAttachment> (processor.parameters, "transientAttack", transientAttackSlider);
     transientSustainAttachment = std::make_unique<SliderAttachment> (processor.parameters, "transientSustain", transientSustainSlider);
+    setupLinear (autoFilterCutoffSlider, autoFilterCutoffLabel, "AUTO FILTER CUTOFF", " Hz", 80.0, 12000.0, 1.0);
+    setupLinear (autoFilterRateSlider, autoFilterRateLabel, "AUTO FILTER RATE", " Hz", 0.05, 8.0, 0.01);
+    setupLinear (autoFilterDepthSlider, autoFilterDepthLabel, "AUTO FILTER LFO DEPTH", " %", 0.0, 100.0, 0.1);
+    setupLinear (autoFilterEnvelopeSlider, autoFilterEnvelopeLabel, "AUTO FILTER ENVELOPE", " %", -100.0, 100.0, 0.1);
+    setupLinear (autoFilterMixSlider, autoFilterMixLabel, "AUTO FILTER MIX", " %", 0.0, 100.0, 0.1);
+    autoFilterCutoffAttachment = std::make_unique<SliderAttachment> (processor.parameters, "autoFilterCutoff", autoFilterCutoffSlider);
+    autoFilterRateAttachment = std::make_unique<SliderAttachment> (processor.parameters, "autoFilterRate", autoFilterRateSlider);
+    autoFilterDepthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "autoFilterDepth", autoFilterDepthSlider);
+    autoFilterEnvelopeAttachment = std::make_unique<SliderAttachment> (processor.parameters, "autoFilterEnvelope", autoFilterEnvelopeSlider);
+    autoFilterMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "autoFilterMix", autoFilterMixSlider);
     tiltAmountAttachment = std::make_unique<SliderAttachment> (processor.parameters, "tiltAmount", tiltAmountSlider);
     setupLinear (lowShelfFrequencySlider, lowShelfFrequencyLabel, "LOW SHELF FREQUENCY", " Hz", 30.0, 1000.0, 0.1);
     setupLinear (lowShelfGainSlider, lowShelfGainLabel, "LOW SHELF GAIN", " dB", -18.0, 18.0, 0.1);
@@ -259,6 +269,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (tiltButton, "TILT EQ ENABLE");
     setupButton (stereoWidenerButton, "STEREO WIDENER ENABLE");
     setupButton (transientShaperButton, "TRANSIENT SHAPER ENABLE");
+    setupButton (autoFilterButton, "AUTO FILTER ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
     gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
     expanderAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "expanderEnabled", expanderButton);
@@ -284,6 +295,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     tiltAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "tiltEnabled", tiltButton);
     stereoWidenerAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "stereoWidenerEnabled", stereoWidenerButton);
     transientShaperAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "transientShaperEnabled", transientShaperButton);
+    autoFilterAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "autoFilterEnabled", autoFilterButton);
 }
 
 void HuntericeGPEditor::paint (juce::Graphics& g)
@@ -492,5 +504,9 @@ void HuntericeGPEditor::resized()
     transientAttackSlider.setBounds (s (45), s (2998), s (300), s (55));
     transientSustainLabel.setBounds (s (410), s (2980), s (280), s (17));
     transientSustainSlider.setBounds (s (385), s (2998), s (300), s (55));
+    autoFilterButton.setBounds (s (210), s (3065), s (380), s (28));
+    juce::Slider* autoFilterSliders[] = { &autoFilterCutoffSlider, &autoFilterRateSlider, &autoFilterDepthSlider, &autoFilterEnvelopeSlider, &autoFilterMixSlider };
+    juce::Label* autoFilterLabels[] = { &autoFilterCutoffLabel, &autoFilterRateLabel, &autoFilterDepthLabel, &autoFilterEnvelopeLabel, &autoFilterMixLabel };
+    for (int i = 0; i < 5; ++i) { const int x = 18 + i * 146; autoFilterLabels[i]->setBounds (s (x), s (3110), s (138), s (17)); autoFilterSliders[i]->setBounds (s (x), s (3128), s (138), s (45)); }
     processor.setLastEditorSize (getWidth(), getHeight());
 }
