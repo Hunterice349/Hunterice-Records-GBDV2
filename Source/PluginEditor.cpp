@@ -731,5 +731,14 @@ void HuntericeGPEditor::resized()
     juce::Slider* mbSliders[] = { &multibandLowSlider, &multibandHighSlider, &multibandThresholdSlider, &multibandRatioSlider, &multibandAttackSlider, &multibandReleaseSlider, &multibandMixSlider };
     juce::Label* mbLabels[] = { &multibandLowLabel, &multibandHighLabel, &multibandThresholdLabel, &multibandRatioLabel, &multibandAttackLabel, &multibandReleaseLabel, &multibandMixLabel };
     for (int i = 0; i < 7; ++i) { const int x = 8 + i * 107; mbLabels[i]->setBounds (s (x), s (4690), s (102), s (17)); mbSliders[i]->setBounds (s (x), s (4708), s (102), s (45)); }
+    rotaryButton.setBounds (s (210), s (4780), s (380), s (24));
+    juce::Slider* rotarySliders[] = { &rotaryLowRateSlider, &rotaryHighRateSlider, &rotaryDepthSlider, &rotaryMixSlider };
+    juce::Label* rotaryLabels[] = { &rotaryLowRateLabel, &rotaryHighRateLabel, &rotaryDepthLabel, &rotaryMixLabel };
+    for (int i = 0; i < 4; ++i)
+    {
+        const int x = 35 + i * 176;
+        rotaryLabels[i]->setBounds (s (x), s (4810), s (165), s (17));
+        rotarySliders[i]->setBounds (s (x), s (4828), s (165), s (45));
+    }
     processor.setLastEditorSize (getWidth(), getHeight());
 }
