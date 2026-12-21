@@ -5,10 +5,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 3260, 1520, 7400);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 3750.0);
+    setResizeLimits (660, 3387, 1520, 7800);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 3900.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 3750.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 3900.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
