@@ -66,6 +66,8 @@ private:
     std::array<gbdv::dsp::BiquadCoefficients, 3> eqCoefficients {};
     std::array<std::array<gbdv::dsp::BiquadState, 3>, 2> eqStates {};
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> eqMixSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> highpassCoefficientSmoother, highpassMixSmoother;
+    std::array<float, 2> highpassLowpassState { 0.0f, 0.0f };
     std::array<std::vector<float>, 2> delayBuffer;
     std::array<float, 2> delayToneState { 0.0f, 0.0f };
     int delayWritePosition = 0;

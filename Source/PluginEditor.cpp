@@ -6,9 +6,9 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
     setResizeLimits (660, 1480, 1520, 3400);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 1800.0);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 1960.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 1800.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 1960.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -185,6 +185,8 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     eqLowAttachment = std::make_unique<SliderAttachment> (processor.parameters, "eqLowGain", eqLowSlider);
     eqMidAttachment = std::make_unique<SliderAttachment> (processor.parameters, "eqMidGain", eqMidSlider);
     eqHighAttachment = std::make_unique<SliderAttachment> (processor.parameters, "eqHighGain", eqHighSlider);
+    setupLinear (highpassCutoffSlider, highpassCutoffLabel, "HIGH-PASS CUTOFF", " Hz", 20.0, 1000.0, 0.1);
+    highpassCutoffAttachment = std::make_unique<SliderAttachment> (processor.parameters, "highpassCutoff", highpassCutoffSlider);
 
     auto setupButton = [this] (juce::ToggleButton& button, const juce::String& text)
     {
@@ -212,6 +214,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (pingPongButton, "PING-PONG");
     setupButton (reverbButton, "REVERB ENABLE");
     setupButton (eqButton, "3-BAND EQ ENABLE");
+    setupButton (highpassButton, "HIGH-PASS ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
     gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
     expanderAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "expanderEnabled", expanderButton);
@@ -230,6 +233,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     pingPongAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "delayPingPong", pingPongButton);
     reverbAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "reverbEnabled", reverbButton);
     eqAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "eqEnabled", eqButton);
+    highpassAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "highpassEnabled", highpassButton);
 }
 
 void HuntericeGPEditor::paint (juce::Graphics& g)
@@ -243,7 +247,7 @@ void HuntericeGPEditor::paint (juce::Graphics& g)
     g.fillRoundedRectangle (juce::Rectangle<float> (static_cast<float> (panel.getX()), static_cast<float> (panel.getY()),
         static_cast<float> (panel.getWidth()), 5.0f * scale), 2.0f * scale);
     g.setColour (juce::Colour (0xff8e969d)); g.setFont (12.0f * scale);
-    g.drawFittedText ("UNIVERSAL AUDIO MULTI-PROCESSOR  |  DYNAMICS + DRIVE + MODULATION + STEREO DELAY",
+    g.drawFittedText ("UNIVERSAL AUDIO MULTI-PROCESSOR  |  DYNAMICS + DRIVE + MODULATION + FILTERS + TIME",
         juce::roundToInt (30.0f * scale), getHeight() - juce::roundToInt (25.0f * scale),
         getWidth() - juce::roundToInt (60.0f * scale), juce::roundToInt (20.0f * scale), juce::Justification::centred, 1);
 }
@@ -279,6 +283,7 @@ void HuntericeGPEditor::resized()
     pingPongButton.setBounds (s (210), s (1490), s (180), s (30));
     reverbButton.setBounds (s (18), s (1590), s (180), s (30));
     eqButton.setBounds (s (18), s (1710), s (180), s (30));
+    highpassButton.setBounds (s (18), s (1810), s (200), s (30));
 
     gateLabel.setBounds (s (24), s (307), s (135), s (18));
     gateThresholdSlider.setBounds (s (160), s (304), s (575), s (30));
@@ -399,5 +404,7 @@ void HuntericeGPEditor::resized()
         eqLabels[i]->setBounds (s (x), s (1750), s (180), s (17));
         eqSliders[i]->setBounds (s (x), s (1768), s (180), s (40));
     }
+    highpassCutoffLabel.setBounds (s (250), s (1815), s (250), s (17));
+    highpassCutoffSlider.setBounds (s (250), s (1833), s (300), s (55));
     processor.setLastEditorSize (getWidth(), getHeight());
 }

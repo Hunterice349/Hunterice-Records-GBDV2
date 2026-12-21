@@ -116,6 +116,12 @@ int main()
     near (delayMixSample (1.0f, 0.0f, 1.0f), 0.0f, 1.0e-6f, "delay wet mix");
     near (delayMixSample (1.0f, 0.0f, 0.5f), 0.5f, 1.0e-6f, "delay half mix");
     check (std::isfinite (delayFeedbackSample (1.0f, std::numeric_limits<float>::infinity(), 0.5f)), "delay invalid feedback finite");
+    near (onePoleLowpassCoefficient (100.0f, 48000.0f), onePoleLowpassCoefficient (100.0f, 48000.0f), 1.0e-7f, "high-pass coefficient deterministic");
+    check (onePoleLowpassCoefficient (1000.0f, 48000.0f) > onePoleLowpassCoefficient (100.0f, 48000.0f), "high-pass cutoff increases coefficient");
+    float lowpassState = 0.0f;
+    for (int i = 0; i < 2000; ++i) onePoleLowpassSample (1.0f, onePoleLowpassCoefficient (100.0f, 48000.0f), lowpassState);
+    check (lowpassState > 0.0f && lowpassState < 1.0f, "high-pass internal low-pass state bounded");
+    check (std::isfinite (onePoleLowpassSample (std::numeric_limits<float>::infinity(), 0.5f, lowpassState)), "high-pass invalid input finite");
     const auto flatEq = makePeakingEq (48000.0f, 1000.0f, 0.707f, 0.0f);
     BiquadState flatState;
     near (processBiquad (1.0f, flatEq, flatState), 1.0f, 1.0e-5f, "EQ zero gain unity");

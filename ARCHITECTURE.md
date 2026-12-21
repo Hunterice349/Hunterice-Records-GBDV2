@@ -15,8 +15,8 @@ The control layout is fixed as follows:
 - FS2: global bypass with click-free transitions.
 - Main screen: library browsing, chain cards, selected effect, parameter names/values, preset name and bypass state.
 
-## Implemented EQ
-The initial three-band peaking EQ provides independent low/mid/high gain controls centred at 120 Hz, 1 kHz and 8 kHz, each adjustable from -18 to +18 dB. It uses RBJ biquad coefficients, separate per-channel filter state, finite-value protection and an enable ramp. Centre frequencies and Q are fixed in this first version; this is not yet a fully parametric or graphic EQ.
+## Implemented EQ and high-pass filter
+The initial three-band peaking EQ provides independent low/mid/high gain controls centred at 120 Hz, 1 kHz and 8 kHz, each adjustable from -18 to +18 dB. It uses RBJ biquad coefficients, separate per-channel filter state, finite-value protection and an enable ramp. Centre frequencies and Q are fixed in this first version; this is not yet a fully parametric or graphic EQ. The high-pass filter uses a smoothed one-pole low-pass subtraction (6 dB/octave), with a 20–1000 Hz cutoff control, per-channel state and a 10 ms click-reduced enable ramp. It is intentionally a gentle rumble-removal filter, not a steep surgical HPF.
 
 ## Signal and processing model
 Current implementation (fixed path, not yet reorderable): input trim → polarity inversion → linked gate → linked downward expander → linked compressor → overdrive → distortion → fuzz → saturation → chorus → flanger → phaser → tremolo → vibrato → stereo delay → output/master gain → 5 ms lookahead sample-peak limiter → stereo balance. The limiter reports fixed latency even while bypassed to avoid host latency jumps. The limiter reports its fixed latency to the host, including while bypassed, to avoid latency changes during automation.
@@ -27,7 +27,7 @@ Effects are introduced in validated groups, not all at once:
 1. Utility: input/output trim, polarity, mono/stereo utility, pan/balance, simple gate.
 2. Dynamics: compressor and lookahead peak limiter are implemented in the current fixed processing path; a downward expander is implemented as a separate stage after the gate.
 3. Drive: soft/hard clipping, overdrive, distortion, fuzz, saturation.
-4. Filters/EQ: HPF, LPF, parametric bands, tone filters.
+4. Filters/EQ: three-band peaking EQ and gentle 6 dB/oct high-pass filter are implemented; LPF, parametric bands and tone filters remain.
 5. Modulation: chorus, flanger, phaser, tremolo, vibrato and stereo delay with ping-pong routing and algorithmic room reverb have been added to the fixed DSP path.
 6. Time/space: delay, ping-pong delay, room/plate/hall reverb.
 7. Guitar/bass: amp models, cabinet convolution/IR loader, bass shaping.
@@ -69,7 +69,7 @@ Implement bounded chain slots, stable effect IDs, insertion/removal/reordering, 
 
 ### Stage 4 — Core effects
 The current fixed path includes input trim, polarity, gate, downward expander, compressor, master gain, stereo balance and a lookahead sample-peak limiter. The limiter has a -12 to 0 dBFS ceiling, 10–500 ms release, linked mono/stereo peak detection, a 5 ms lookahead delay, smoothed enable/disable and host latency reporting. It is a sample-peak limiter, not an oversampled true-peak limiter. The expander has threshold, ratio, attenuation range, attack and release controls; it is a separate downward-expansion stage and does not replace the gate.
-Add utility, filters, gate, drive and dynamics with parameter smoothing, mono/stereo tests, CPU checks and null/edge-case tests.
+Add remaining utility, filters, gate, drive and dynamics with parameter smoothing, mono/stereo tests, CPU checks and null/edge-case tests.
 
 ### Stage 5 — Modulation and time effects
 Chorus, flanger, phaser, tremolo, vibrato, stereo delay and algorithmic room reverb are implemented in the fixed DSP path. Reverb is the new stage and awaits Windows CI verification. The current tests do not replace full callback stress tests or DAW validation.

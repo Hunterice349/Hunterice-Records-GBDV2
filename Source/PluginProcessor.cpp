@@ -169,6 +169,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("eqLowGain", "EQ Low", juce::NormalisableRange<float> (-18.0f, 18.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("dB")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("eqMidGain", "EQ Mid", juce::NormalisableRange<float> (-18.0f, 18.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("dB")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("eqHighGain", "EQ High", juce::NormalisableRange<float> (-18.0f, 18.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("highpassEnabled", "High Pass Filter", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("highpassCutoff", "High Pass Cutoff", juce::NormalisableRange<float> (20.0f, 1000.0f, 0.1f, 0.35f), 80.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
     return layout;
 }
 
@@ -263,6 +265,11 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     eqMixSmoother.reset (processingSampleRate, 0.01);
     eqMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("eqEnabled")->load() > 0.5f ? 1.0f : 0.0f);
     eqStates = {};
+    highpassCoefficientSmoother.reset (processingSampleRate, 0.02);
+    highpassCoefficientSmoother.setCurrentAndTargetValue (gbdv::dsp::onePoleLowpassCoefficient (parameters.getRawParameterValue ("highpassCutoff")->load(), static_cast<float>(processingSampleRate)));
+    highpassMixSmoother.reset (processingSampleRate, 0.01);
+    highpassMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("highpassEnabled")->load() > 0.5f ? 1.0f : 0.0f);
+    highpassLowpassState = {};
     const auto flangerBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.020) + 4));
     for (auto& channel : flangerDelayBuffer) channel.assign (flangerBufferSize, 0.0f);
     flangerDelayPosition = 0;
@@ -509,6 +516,10 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     eqCoefficients[0] = gbdv::dsp::makePeakingEq (static_cast<float>(processingSampleRate), 120.0f, 0.707f, eqLowGain);
     eqCoefficients[1] = gbdv::dsp::makePeakingEq (static_cast<float>(processingSampleRate), 1000.0f, 0.707f, eqMidGain);
     eqCoefficients[2] = gbdv::dsp::makePeakingEq (static_cast<float>(processingSampleRate), 8000.0f, 0.707f, eqHighGain);
+    const bool highpassEnabled = parameters.getRawParameterValue ("highpassEnabled")->load() > 0.5f;
+    const float highpassCutoff = parameters.getRawParameterValue ("highpassCutoff")->load();
+    highpassCoefficientSmoother.setTargetValue (gbdv::dsp::onePoleLowpassCoefficient (highpassCutoff, static_cast<float>(processingSampleRate)));
+    highpassMixSmoother.setTargetValue (highpassEnabled ? 1.0f : 0.0f);
     reverbDecaySmoother.setTargetValue (reverbDecay);
     reverbDampingSmoother.setTargetValue (reverbDamping);
     reverbWidthSmoother.setTargetValue (reverbWidth);
@@ -569,6 +580,18 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
                 for (int band = 0; band < 3; ++band)
                     eqSample = gbdv::dsp::processBiquad (eqSample, eqCoefficients[static_cast<size_t>(band)], eqStates[static_cast<size_t>(ch)][static_cast<size_t>(band)]);
                 data[ch][i] += eqMix * (eqSample - data[ch][i]);
+            }
+        }
+        const float highpassMix = highpassMixSmoother.getNextValue();
+        const float highpassCoefficient = highpassCoefficientSmoother.getNextValue();
+        if (highpassMix > 0.00001f)
+        {
+            for (int ch = 0; ch < channels; ++ch)
+            {
+                const float dry = data[ch][i];
+                const float low = gbdv::dsp::onePoleLowpassSample (dry, highpassCoefficient, highpassLowpassState[static_cast<size_t>(ch)]);
+                const float high = dry - low;
+                data[ch][i] = std::isfinite(high) ? dry + highpassMix * (high - dry) : 0.0f;
             }
         }
         float detector = 0.0f;
@@ -939,7 +962,7 @@ void HuntericeGPProcessor::setLastEditorSize (int width, int height) noexcept
 {
     juce::ignoreUnused (height);
     const int safeWidth = juce::jlimit (660, 1520, width);
-    const int aspectHeight = juce::roundToInt (safeWidth * 1700.0 / 760.0);
+    const int aspectHeight = juce::roundToInt (safeWidth * 1960.0 / 760.0);
     lastEditorWidth.store (safeWidth, std::memory_order_relaxed);
     lastEditorHeight.store (aspectHeight, std::memory_order_relaxed);
 }

@@ -35,6 +35,22 @@ inline float processBiquad (float x, const BiquadCoefficients& c, BiquadState& s
     s.x2=s.x1; s.x1=x; s.y2=s.y1; s.y1=std::isfinite(y)?std::clamp(y,-64.0f,64.0f):0.0f; return s.y1;
 }
 
+// Stable one-pole low-pass coefficient and sample update used by the 6 dB/oct high-pass.
+inline float onePoleLowpassCoefficient (float cutoffHz, float sampleRate) noexcept
+{
+    if (!std::isfinite(cutoffHz) || !std::isfinite(sampleRate) || sampleRate < 1000.0f) return 0.0f;
+    const float cutoff = std::clamp(cutoffHz, 5.0f, sampleRate * 0.45f);
+    return std::clamp (1.0f - std::exp (-6.28318530718f * cutoff / sampleRate), 0.0f, 1.0f);
+}
+inline float onePoleLowpassSample (float input, float coefficient, float& state) noexcept
+{
+    if (!std::isfinite(input) || !std::isfinite(coefficient)) { state = 0.0f; return 0.0f; }
+    const float x = std::clamp(input, -64.0f, 64.0f);
+    state += std::clamp(coefficient, 0.0f, 1.0f) * (x - state);
+    state = std::isfinite(state) ? std::clamp(state, -64.0f, 64.0f) : 0.0f;
+    return state;
+}
+
 // Positive compressor gain-reduction amount in dB, with a continuous soft knee.
 inline float compressorGainReductionDb (float overThresholdDb, float ratio, float kneeWidthDb) noexcept
 {
