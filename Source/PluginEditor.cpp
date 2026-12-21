@@ -6,9 +6,9 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
     setResizeLimits (660, 1480, 1520, 3400);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 1700.0);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 1800.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 1700.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 1800.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -179,6 +179,12 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     reverbDampingAttachment = std::make_unique<SliderAttachment> (processor.parameters, "reverbDamping", reverbDampingSlider);
     reverbWidthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "reverbWidth", reverbWidthSlider);
     reverbMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "reverbMix", reverbMixSlider);
+    setupLinear (eqLowSlider, eqLowLabel, "EQ LOW 120 Hz", " dB", -18.0, 18.0, 0.1);
+    setupLinear (eqMidSlider, eqMidLabel, "EQ MID 1 kHz", " dB", -18.0, 18.0, 0.1);
+    setupLinear (eqHighSlider, eqHighLabel, "EQ HIGH 8 kHz", " dB", -18.0, 18.0, 0.1);
+    eqLowAttachment = std::make_unique<SliderAttachment> (processor.parameters, "eqLowGain", eqLowSlider);
+    eqMidAttachment = std::make_unique<SliderAttachment> (processor.parameters, "eqMidGain", eqMidSlider);
+    eqHighAttachment = std::make_unique<SliderAttachment> (processor.parameters, "eqHighGain", eqHighSlider);
 
     auto setupButton = [this] (juce::ToggleButton& button, const juce::String& text)
     {
@@ -205,6 +211,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (delayButton, "DELAY ENABLE");
     setupButton (pingPongButton, "PING-PONG");
     setupButton (reverbButton, "REVERB ENABLE");
+    setupButton (eqButton, "3-BAND EQ ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
     gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
     expanderAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "expanderEnabled", expanderButton);
@@ -222,6 +229,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     delayAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "delayEnabled", delayButton);
     pingPongAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "delayPingPong", pingPongButton);
     reverbAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "reverbEnabled", reverbButton);
+    eqAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "eqEnabled", eqButton);
 }
 
 void HuntericeGPEditor::paint (juce::Graphics& g)
@@ -270,6 +278,7 @@ void HuntericeGPEditor::resized()
     delayButton.setBounds (s (18), s (1490), s (180), s (30));
     pingPongButton.setBounds (s (210), s (1490), s (180), s (30));
     reverbButton.setBounds (s (18), s (1590), s (180), s (30));
+    eqButton.setBounds (s (18), s (1710), s (180), s (30));
 
     gateLabel.setBounds (s (24), s (307), s (135), s (18));
     gateThresholdSlider.setBounds (s (160), s (304), s (575), s (30));
@@ -381,6 +390,14 @@ void HuntericeGPEditor::resized()
         const int x = 90 + i * 146;
         reverbLabels[i]->setBounds (s (x), s (1630), s (138), s (17));
         reverbSliders[i]->setBounds (s (x), s (1648), s (138), s (40));
+    }
+    juce::Slider* eqSliders[] = { &eqLowSlider, &eqMidSlider, &eqHighSlider };
+    juce::Label* eqLabels[] = { &eqLowLabel, &eqMidLabel, &eqHighLabel };
+    for (int i = 0; i < 3; ++i)
+    {
+        const int x = 90 + i * 190;
+        eqLabels[i]->setBounds (s (x), s (1750), s (180), s (17));
+        eqSliders[i]->setBounds (s (x), s (1768), s (180), s (40));
     }
     processor.setLastEditorSize (getWidth(), getHeight());
 }

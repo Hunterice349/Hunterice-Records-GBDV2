@@ -15,6 +15,9 @@ The control layout is fixed as follows:
 - FS2: global bypass with click-free transitions.
 - Main screen: library browsing, chain cards, selected effect, parameter names/values, preset name and bypass state.
 
+## Implemented EQ
+The initial three-band peaking EQ provides independent low/mid/high gain controls centred at 120 Hz, 1 kHz and 8 kHz, each adjustable from -18 to +18 dB. It uses RBJ biquad coefficients, separate per-channel filter state, finite-value protection and an enable ramp. Centre frequencies and Q are fixed in this first version; this is not yet a fully parametric or graphic EQ.
+
 ## Signal and processing model
 Current implementation (fixed path, not yet reorderable): input trim → polarity inversion → linked gate → linked downward expander → linked compressor → overdrive → distortion → fuzz → saturation → chorus → flanger → phaser → tremolo → vibrato → stereo delay → output/master gain → 5 ms lookahead sample-peak limiter → stereo balance. The limiter reports fixed latency even while bypassed to avoid host latency jumps. The limiter reports its fixed latency to the host, including while bypassed, to avoid latency changes during automation.
 The intended chain is modular and reorderable, but this engine is not implemented yet. The current effects run in the fixed order stated above. Do not describe the current UI as an effect library or a reorderable chain. A future chain engine must use bounded slots and CPU/resource guards; insertion and reordering must update the visual and DSP order atomically.

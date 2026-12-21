@@ -165,6 +165,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("reverbDamping", "Reverb Damping", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 45.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("reverbWidth", "Reverb Width", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("reverbMix", "Reverb Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 20.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("eqEnabled", "Three Band EQ", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("eqLowGain", "EQ Low", juce::NormalisableRange<float> (-18.0f, 18.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("eqMidGain", "EQ Mid", juce::NormalisableRange<float> (-18.0f, 18.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("eqHighGain", "EQ High", juce::NormalisableRange<float> (-18.0f, 18.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("dB")));
     return layout;
 }
 
@@ -256,6 +260,9 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     reverbMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("reverbEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("reverbMix")->load() * 0.01f : 0.0f);
     reverb.setSampleRate (processingSampleRate);
     reverb.reset();
+    eqMixSmoother.reset (processingSampleRate, 0.01);
+    eqMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("eqEnabled")->load() > 0.5f ? 1.0f : 0.0f);
+    eqStates = {};
     const auto flangerBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.020) + 4));
     for (auto& channel : flangerDelayBuffer) channel.assign (flangerBufferSize, 0.0f);
     flangerDelayPosition = 0;
@@ -494,6 +501,14 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float reverbDamping = parameters.getRawParameterValue ("reverbDamping")->load() * 0.01f;
     const float reverbWidth = parameters.getRawParameterValue ("reverbWidth")->load() * 0.01f;
     const float reverbMix = reverbEnabled ? parameters.getRawParameterValue ("reverbMix")->load() * 0.01f : 0.0f;
+    const bool eqEnabled = parameters.getRawParameterValue ("eqEnabled")->load() > 0.5f;
+    const float eqLowGain = parameters.getRawParameterValue ("eqLowGain")->load();
+    const float eqMidGain = parameters.getRawParameterValue ("eqMidGain")->load();
+    const float eqHighGain = parameters.getRawParameterValue ("eqHighGain")->load();
+    eqMixSmoother.setTargetValue (eqEnabled ? 1.0f : 0.0f);
+    eqCoefficients[0] = gbdv::dsp::makePeakingEq (static_cast<float>(processingSampleRate), 120.0f, 0.707f, eqLowGain);
+    eqCoefficients[1] = gbdv::dsp::makePeakingEq (static_cast<float>(processingSampleRate), 1000.0f, 0.707f, eqMidGain);
+    eqCoefficients[2] = gbdv::dsp::makePeakingEq (static_cast<float>(processingSampleRate), 8000.0f, 0.707f, eqHighGain);
     reverbDecaySmoother.setTargetValue (reverbDecay);
     reverbDampingSmoother.setTargetValue (reverbDamping);
     reverbWidthSmoother.setTargetValue (reverbWidth);
@@ -531,7 +546,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     reverbParameters.freezeMode = 0.0f;
     reverb.setParameters (reverbParameters);
 
-    // Input trim -> polarity -> gate -> expander -> compressor -> drive -> modulation -> delay -> reverb -> master -> limiter -> balance.
+    // Input trim -> polarity -> 3-band EQ -> gate -> expander -> compressor -> drive -> modulation -> delay -> reverb -> master -> limiter -> balance.
     for (int i = 0; i < samples; ++i)
     {
         const float input = inputGainSmoother.getNextValue();
@@ -545,6 +560,17 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
                 ? juce::jlimit (-64.0f, 64.0f, gainedSample) : 0.0f;
         }
 
+        const float eqMix = eqMixSmoother.getNextValue();
+        if (eqMix > 0.00001f)
+        {
+            for (int ch = 0; ch < channels; ++ch)
+            {
+                float eqSample = data[ch][i];
+                for (int band = 0; band < 3; ++band)
+                    eqSample = gbdv::dsp::processBiquad (eqSample, eqCoefficients[static_cast<size_t>(band)], eqStates[static_cast<size_t>(ch)][static_cast<size_t>(band)]);
+                data[ch][i] += eqMix * (eqSample - data[ch][i]);
+            }
+        }
         float detector = 0.0f;
         for (int ch = 0; ch < channels; ++ch)
             detector = juce::jmax (detector, std::abs (data[ch][i]));

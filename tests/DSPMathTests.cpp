@@ -116,6 +116,18 @@ int main()
     near (delayMixSample (1.0f, 0.0f, 1.0f), 0.0f, 1.0e-6f, "delay wet mix");
     near (delayMixSample (1.0f, 0.0f, 0.5f), 0.5f, 1.0e-6f, "delay half mix");
     check (std::isfinite (delayFeedbackSample (1.0f, std::numeric_limits<float>::infinity(), 0.5f)), "delay invalid feedback finite");
+    const auto flatEq = makePeakingEq (48000.0f, 1000.0f, 0.707f, 0.0f);
+    BiquadState flatState;
+    near (processBiquad (1.0f, flatEq, flatState), 1.0f, 1.0e-5f, "EQ zero gain unity");
+    const auto boostEq = makePeakingEq (48000.0f, 1000.0f, 0.707f, 12.0f);
+    BiquadState boostState; float boostPeak=0.0f;
+    for(int i=0;i<256;++i){const float x=std::sin(6.2831853f*1000.0f*static_cast<float>(i)/48000.0f);const float y=processBiquad(x,boostEq,boostState);if(i>100)boostPeak=std::max(boostPeak,std::abs(y));check(std::isfinite(y),"EQ boost finite");}
+    check(boostPeak>1.2f,"EQ boost response");
+    const auto cutEq=makePeakingEq(48000.0f,1000.0f,0.707f,-12.0f);
+    BiquadState cutState;float cutPeak=0.0f;
+    for(int i=0;i<256;++i){const float x=std::sin(6.2831853f*1000.0f*static_cast<float>(i)/48000.0f);const float y=processBiquad(x,cutEq,cutState);if(i>100)cutPeak=std::max(cutPeak,std::abs(y));}
+    check(cutPeak<0.8f,"EQ cut response");
+    check(std::isfinite(processBiquad(std::numeric_limits<float>::infinity(),flatEq,flatState)),"EQ invalid input finite");
     if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\n";
     return failures == 0 ? 0 : 1;
 }

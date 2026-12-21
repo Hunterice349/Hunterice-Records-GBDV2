@@ -13,6 +13,26 @@ inline float expanderGainDb (float levelDb, float thresholdDb, float ratio, floa
     if (levelDb >= thresholdDb || safeRange <= 0.0f || safeRatio <= 1.0f)
         return 0.0f;
     return std::max (-safeRange, (levelDb - thresholdDb) * (safeRatio - 1.0f));
+// RBJ peaking-EQ biquad helpers.
+struct BiquadCoefficients { float b0=1.0f, b1=0.0f, b2=0.0f, a1=0.0f, a2=0.0f; };
+struct BiquadState { float x1=0.0f, x2=0.0f, y1=0.0f, y2=0.0f; };
+inline BiquadCoefficients makePeakingEq (float sampleRate, float frequency, float q, float gainDb) noexcept
+{
+    BiquadCoefficients c;
+    if (!std::isfinite(sampleRate) || sampleRate < 1000.0f || !std::isfinite(frequency) || !std::isfinite(q) || !std::isfinite(gainDb)) return c;
+    const float sr=std::clamp(sampleRate,1000.0f,768000.0f), f=std::clamp(frequency,10.0f,sr*0.45f);
+    const float safeQ=std::clamp(q,0.1f,18.0f), A=std::pow(10.0f,std::clamp(gainDb,-24.0f,24.0f)/40.0f);
+    const float w=6.28318530718f*f/sr, cs=std::cos(w), alpha=std::sin(w)/(2.0f*safeQ), a0=1.0f+alpha/A;
+    c.b0=(1.0f+alpha*A)/a0; c.b1=(-2.0f*cs)/a0; c.b2=(1.0f-alpha*A)/a0; c.a1=(-2.0f*cs)/a0; c.a2=(1.0f-alpha/A)/a0;
+    return c;
+}
+inline float processBiquad (float x, const BiquadCoefficients& c, BiquadState& s) noexcept
+{
+    if (!std::isfinite(x)) { s={}; return 0.0f; }
+    const float y=c.b0*x+c.b1*s.x1+c.b2*s.x2-c.a1*s.y1-c.a2*s.y2;
+    s.x2=s.x1; s.x1=x; s.y2=s.y1; s.y1=std::isfinite(y)?std::clamp(y,-64.0f,64.0f):0.0f; return s.y1;
+}
+
 }
 
 // Positive compressor gain-reduction amount in dB, with a continuous soft knee.

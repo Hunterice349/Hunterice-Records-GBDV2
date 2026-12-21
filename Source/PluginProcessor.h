@@ -3,6 +3,7 @@
 #include <atomic>
 #include <array>
 #include <vector>
+#include "DSPMath.h"
 
 class HuntericeGPProcessor final : public juce::AudioProcessor
 {
@@ -62,6 +63,9 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> delayTimeSmoother, delayFeedbackSmoother, delayToneSmoother, delayMixSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> reverbDecaySmoother, reverbDampingSmoother, reverbWidthSmoother, reverbMixSmoother;
     juce::Reverb reverb;
+    std::array<gbdv::dsp::BiquadCoefficients, 3> eqCoefficients {};
+    std::array<std::array<gbdv::dsp::BiquadState, 3>, 2> eqStates {};
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> eqMixSmoother;
     std::array<std::vector<float>, 2> delayBuffer;
     std::array<float, 2> delayToneState { 0.0f, 0.0f };
     int delayWritePosition = 0;
