@@ -26,6 +26,9 @@ private:
     juce::Slider phaserRateSlider, phaserDepthSlider, phaserCentreSlider, phaserFeedbackSlider, phaserMixSlider;
     juce::Slider tremoloRateSlider, tremoloDepthSlider, tremoloShapeSlider, tremoloStereoSlider, tremoloMixSlider;
     juce::Slider vibratoRateSlider, vibratoDepthSlider, vibratoStereoSlider, vibratoMixSlider;
+    juce::Slider tapeWowRateSlider, tapeWowDepthSlider, tapeFlutterRateSlider, tapeFlutterDepthSlider, tapeWowStereoSlider, tapeWowMixSlider;
+    juce::ToggleButton tapeWowButton { "TAPE WOW & FLUTTER ENABLE" };
+    juce::Label tapeWowRateLabel, tapeWowDepthLabel, tapeFlutterRateLabel, tapeFlutterDepthLabel, tapeWowStereoLabel, tapeWowMixLabel;
     juce::Slider delayTimeSlider, delayFeedbackSlider, delayToneSlider, delayMixSlider;
     juce::Slider reverbDecaySlider, reverbDampingSlider, reverbWidthSlider, reverbMixSlider;
     juce::Slider plateDecaySlider, plateDampingSlider, plateWidthSlider, plateMixSlider;
@@ -98,6 +101,8 @@ private:
     std::unique_ptr<SliderAttachment> phaserRateAttachment, phaserDepthAttachment, phaserCentreAttachment, phaserFeedbackAttachment, phaserMixAttachment;
     std::unique_ptr<SliderAttachment> tremoloRateAttachment, tremoloDepthAttachment, tremoloShapeAttachment, tremoloStereoAttachment, tremoloMixAttachment;
     std::unique_ptr<SliderAttachment> vibratoRateAttachment, vibratoDepthAttachment, vibratoStereoAttachment, vibratoMixAttachment;
+    std::unique_ptr<SliderAttachment> tapeWowRateAttachment, tapeWowDepthAttachment, tapeFlutterRateAttachment, tapeFlutterDepthAttachment, tapeWowStereoAttachment, tapeWowMixAttachment;
+    std::unique_ptr<ButtonAttachment> tapeWowAttachment;
     std::unique_ptr<SliderAttachment> delayTimeAttachment, delayFeedbackAttachment, delayToneAttachment, delayMixAttachment;
     std::unique_ptr<SliderAttachment> reverbDecayAttachment, reverbDampingAttachment, reverbWidthAttachment, reverbMixAttachment;
     std::unique_ptr<SliderAttachment> plateDecayAttachment, plateDampingAttachment, plateWidthAttachment, plateMixAttachment;
