@@ -1523,7 +1523,6 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         const float rotaryHighRate = rotaryHighRateSmoother.getNextValue();
         const float rotaryDepth = rotaryDepthSmoother.getNextValue();
         const float rotaryMix = rotaryMixSmoother.getNextValue();
-        const float rotarySplitCoeff = gbdv::dsp::onePoleLowpassCoefficient (700.0f, static_cast<float> (processingSampleRate));
         for (int ch = 0; ch < channels; ++ch)
         {
             const auto channel = static_cast<size_t> (ch);
