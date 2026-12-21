@@ -230,6 +230,17 @@ int main()
     check (autoFilterCutoffHz (12000.0f, 1.0f, 1.0f, 100.0f, 100.0f, 48000.0f) <= 18000.0f, "auto filter clamps cutoff");
     check (std::isfinite (autoFilterCutoffHz (std::numeric_limits<float>::infinity(), 0.0f, 0.0f, 50.0f, 0.0f, 48000.0f)), "auto filter rejects non-finite controls");
     
+    // Auto-Wah TPT state-variable filter: bounded, finite and frequency-responsive.
+    float wah1 = 0.0f, wah2 = 0.0f, wahLow = 0.0f, wahHigh = 0.0f;
+    for (int n = 0; n < 512; ++n) { const float x = std::sin (6.28318530718f * 500.0f * static_cast<float> (n) / 48000.0f); wahLow = autoWahBandpassSample (x, 500.0f, 3.0f, 48000.0f, wah1, wah2); }
+    wah1 = wah2 = 0.0f;
+    for (int n = 0; n < 512; ++n) { const float x = std::sin (6.28318530718f * 500.0f * static_cast<float> (n) / 48000.0f); wahHigh = autoWahBandpassSample (x, 4000.0f, 3.0f, 48000.0f, wah1, wah2); }
+    check (std::isfinite (wahLow) && std::isfinite (wahHigh), "auto-wah outputs remain finite");
+    check (std::abs (wahLow) > std::abs (wahHigh), "auto-wah band-pass follows its cutoff");
+    wah1 = wah2 = 0.0f;
+    check (std::isfinite (autoWahBandpassSample (std::numeric_limits<float>::infinity(), 700.0f, 8.0f, 48000.0f, wah1, wah2)), "auto-wah rejects non-finite audio");
+    check (std::abs (autoWahBandpassSample (64.0f, 900000.0f, 100.0f, 48000.0f, wah1, wah2)) <= 64.0f, "auto-wah clamps cutoff, resonance and output");
+
     // Transient shaper: attack and sustain respond to opposite envelope slopes.
     near (transientShaperGainDb (0.0f, 0.0f, 100.0f, 100.0f), 0.0f, 1.0e-6f, "transient silence stays unity");
     near (transientShaperGainDb (1.0f, 0.25f, 100.0f, 0.0f), 9.0f, 1.0e-5f, "transient attack boost");
