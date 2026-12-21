@@ -44,7 +44,7 @@ A sine-carrier ring modulator multiplies the signal by a continuous 20–2000 Hz
 ## Auto Filter (stage 89 — CI verified in build #91)
 The Auto Filter is a two-cascade one-pole low-pass (12 dB/octave nominal) with sine LFO and linked input-envelope modulation. The cutoff is bounded below 40% of sample rate and below 18 kHz; base cutoff, rate, depth, envelope amount and mix are smoothed. LFO and envelope each move the cutoff by up to two octaves. It uses two per-channel states and a linked envelope follower, with no delay buffers or callback allocation. It is intentionally non-resonant, not a ladder filter.
 
-## Plate Reverb (stage 98 — CI verification pending)
+## Plate Reverb (stage 98 — CI verified in build #134)
 A separate compact plate-style algorithm uses four parallel short feedback delay lines per channel followed by two all-pass diffusion stages. Delay buffers are allocated only during prepare; processing uses bounded scalar state and performs no callback allocation. Decay (0.3–8 s), damping (0–98%), stereo width (0–150%) and wet mix are exposed, with the effect bypassed by default and smoothed parameter transitions. It runs independently after Room Reverb, supports mono and stereo layouts, and contributes its decay time to the reported plugin tail. This is a lightweight algorithmic plate approximation, not a convolution plate or a physical plate model.
 
 ## Bass Mono (stage 97 — CI verified in build #124)
