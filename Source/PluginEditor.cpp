@@ -5,10 +5,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 3515, 1520, 8100);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 4050.0);
+    setResizeLimits (660, 3647, 1520, 8400);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 4200.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 4050.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 4200.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -115,6 +115,16 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     saturationWarmthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "saturationWarmth", saturationWarmthSlider);
     saturationMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "saturationMix", saturationMixSlider);
     saturationLevelAttachment = std::make_unique<SliderAttachment> (processor.parameters, "saturationLevel", saturationLevelSlider);
+    setupLinear (exciterCutoffSlider, exciterCutoffLabel, "EXCITER CROSSOVER", " Hz", 1000.0, 12000.0, 1.0);
+    setupLinear (exciterDriveSlider, exciterDriveLabel, "EXCITER DRIVE", " dB", 0.0, 24.0, 0.1);
+    setupLinear (exciterWarmthSlider, exciterWarmthLabel, "EXCITER WARMTH", " %", 0.0, 100.0, 0.1);
+    setupLinear (exciterMixSlider, exciterMixLabel, "EXCITER MIX", " %", 0.0, 100.0, 0.1);
+    setupLinear (exciterLevelSlider, exciterLevelLabel, "EXCITER LEVEL", " dB", -12.0, 12.0, 0.1);
+    exciterCutoffAttachment = std::make_unique<SliderAttachment> (processor.parameters, "exciterCutoff", exciterCutoffSlider);
+    exciterDriveAttachment = std::make_unique<SliderAttachment> (processor.parameters, "exciterDrive", exciterDriveSlider);
+    exciterWarmthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "exciterWarmth", exciterWarmthSlider);
+    exciterMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "exciterMix", exciterMixSlider);
+    exciterLevelAttachment = std::make_unique<SliderAttachment> (processor.parameters, "exciterLevel", exciterLevelSlider);
     setupLinear (chorusRateSlider, chorusRateLabel, "CHORUS RATE", " Hz", 0.1, 8.0, 0.01);
     setupLinear (chorusDepthSlider, chorusDepthLabel, "CHORUS DEPTH", " %", 0.0, 100.0, 0.1);
     setupLinear (chorusDelaySlider, chorusDelayLabel, "CHORUS DELAY", " ms", 5.0, 25.0, 0.1);
@@ -294,6 +304,8 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (distortionButton, "DISTORTION ENABLE");
     setupButton (fuzzButton, "FUZZ ENABLE");
     setupButton (saturationButton, "SATURATION ENABLE");
+    setupButton (exciterButton, "HARMONIC EXCITER ENABLE");
+    exciterAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "exciterEnabled", exciterButton);
     setupButton (chorusButton, "CHORUS ENABLE");
     setupButton (flangerButton, "FLANGER ENABLE");
     setupButton (phaserButton, "PHASER ENABLE");
@@ -583,6 +595,15 @@ void HuntericeGPEditor::resized()
         const int x = 45 + i * 172;
         panLabels[i]->setBounds (s (x), s (3860), s (160), s (17));
         panSliders[i]->setBounds (s (x), s (3878), s (160), s (45));
+    }
+    exciterButton.setBounds (s (210), s (3970), s (380), s (28));
+    juce::Slider* exciterSliders[] = { &exciterCutoffSlider, &exciterDriveSlider, &exciterWarmthSlider, &exciterMixSlider, &exciterLevelSlider };
+    juce::Label* exciterLabels[] = { &exciterCutoffLabel, &exciterDriveLabel, &exciterWarmthLabel, &exciterMixLabel, &exciterLevelLabel };
+    for (int i = 0; i < 5; ++i)
+    {
+        const int x = 18 + i * 146;
+        exciterLabels[i]->setBounds (s (x), s (4010), s (138), s (17));
+        exciterSliders[i]->setBounds (s (x), s (4028), s (138), s (45));
     }
     processor.setLastEditorSize (getWidth(), getHeight());
 }
