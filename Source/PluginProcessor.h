@@ -206,6 +206,9 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> polaritySmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> balanceLeftSmoother, balanceRightSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compressorMakeupSmoother, compressorMixSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> multibandLowCoeffSmoother, multibandHighCoeffSmoother, multibandThresholdSmoother, multibandRatioSmoother, multibandAttackSmoother, multibandReleaseSmoother, multibandMixSmoother;
+    std::array<float, 2> multibandLowState { 0.0f, 0.0f }, multibandMidState { 0.0f, 0.0f };
+    std::array<float, 3> multibandEnvelope { 0.0f, 0.0f, 0.0f }, multibandGain { 1.0f, 1.0f, 1.0f };
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> limiterMixSmoother, limiterCeilingSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> overdriveDriveSmoother, overdriveToneSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> overdriveMixSmoother, overdriveLevelSmoother;
