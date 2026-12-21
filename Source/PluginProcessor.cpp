@@ -147,6 +147,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
         juce::NormalisableRange<float> (-24.0f, 12.0f, 0.1f), 0.0f,
         juce::AudioParameterFloatAttributes().withLabel ("dB")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("saturationEnabled", "Saturation", false));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("exciterEnabled", "Harmonic Exciter", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("exciterCutoff", "Exciter Crossover", juce::NormalisableRange<float> (1000.0f, 12000.0f, 1.0f, 0.35f), 4500.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("exciterDrive", "Exciter Drive", juce::NormalisableRange<float> (0.0f, 24.0f, 0.1f), 8.0f, juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("exciterWarmth", "Exciter Warmth", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 65.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("exciterMix", "Exciter Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 25.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("exciterLevel", "Exciter Level", juce::NormalisableRange<float> (-12.0f, 12.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("dB")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("saturationDrive", "Saturation Drive",
         juce::NormalisableRange<float> (0.0f, 30.0f, 0.1f), 12.0f,
         juce::AudioParameterFloatAttributes().withLabel ("dB")));
@@ -261,6 +267,12 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     saturationWarmthSmoother.reset (processingSampleRate, 0.02);
     saturationMixSmoother.reset (processingSampleRate, 0.005);
     saturationLevelSmoother.reset (processingSampleRate, 0.02);
+    exciterCutoffSmoother.reset (processingSampleRate, 0.02);
+    exciterDriveSmoother.reset (processingSampleRate, 0.02);
+    exciterWarmthSmoother.reset (processingSampleRate, 0.02);
+    exciterMixSmoother.reset (processingSampleRate, 0.005);
+    exciterLevelSmoother.reset (processingSampleRate, 0.02);
+    exciterLowState = { 0.0f, 0.0f };
     chorusRateSmoother.reset (processingSampleRate, 0.02);
     chorusDepthSmoother.reset (processingSampleRate, 0.02);
     chorusDelaySmoother.reset (processingSampleRate, 0.02);
@@ -601,6 +613,18 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float saturationWarmth = parameters.getRawParameterValue ("saturationWarmth")->load() * 0.01f;
     const float saturationMix = saturationEnabled ? parameters.getRawParameterValue ("saturationMix")->load() * 0.01f : 0.0f;
     const float saturationLevelDb = parameters.getRawParameterValue ("saturationLevel")->load();
+    const bool exciterEnabled = parameters.getRawParameterValue ("exciterEnabled")->load() > 0.5f;
+    const float exciterCutoff = parameters.getRawParameterValue ("exciterCutoff")->load();
+    const float exciterDriveDb = parameters.getRawParameterValue ("exciterDrive")->load();
+    const float exciterWarmth = parameters.getRawParameterValue ("exciterWarmth")->load() * 0.01f;
+    const float exciterMix = exciterEnabled ? parameters.getRawParameterValue ("exciterMix")->load() * 0.01f : 0.0f;
+    const float exciterLevelDb = parameters.getRawParameterValue ("exciterLevel")->load();
+    exciterCutoffSmoother.setTargetValue (std::exp (-juce::MathConstants<float>::twoPi
+        * exciterCutoff / static_cast<float> (processingSampleRate)));
+    exciterDriveSmoother.setTargetValue (juce::Decibels::decibelsToGain (exciterDriveDb));
+    exciterWarmthSmoother.setTargetValue (exciterWarmth);
+    exciterMixSmoother.setTargetValue (exciterMix);
+    exciterLevelSmoother.setTargetValue (juce::Decibels::decibelsToGain (exciterLevelDb));
     const bool chorusEnabled = parameters.getRawParameterValue ("chorusEnabled")->load() > 0.5f;
     const float chorusRate = parameters.getRawParameterValue ("chorusRate")->load();
     const float chorusDepth = parameters.getRawParameterValue ("chorusDepth")->load() * 0.01f;
@@ -1061,6 +1085,24 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             const float dry = data[ch][i];
             const float wet = gbdv::dsp::saturationSample (dry, saturationDrive, saturationWarmthValue) * saturationLevel;
             const float output = dry + saturationMixValue * (wet - dry);
+            data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
+        }
+
+        // Parallel high-frequency harmonic exciter. One-pole crossover state is per channel;
+        // all controls are smoothed and the dry signal is retained at every mix setting.
+        const float exciterLowCoefficient = exciterCutoffSmoother.getNextValue();
+        const float exciterDrive = exciterDriveSmoother.getNextValue();
+        const float exciterWarmthValue = exciterWarmthSmoother.getNextValue();
+        const float exciterMixValue = exciterMixSmoother.getNextValue();
+        const float exciterLevel = exciterLevelSmoother.getNextValue();
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            const auto channel = static_cast<size_t> (ch);
+            const float dry = data[ch][i];
+            exciterLowState[channel] += (1.0f - exciterLowCoefficient) * (dry - exciterLowState[channel]);
+            const float high = dry - exciterLowState[channel];
+            const float delta = gbdv::dsp::harmonicExciterDelta (high, exciterDrive, exciterWarmthValue);
+            const float output = dry + exciterMixValue * delta * exciterLevel;
             data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
         }
 
