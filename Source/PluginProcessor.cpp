@@ -53,6 +53,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("autoWahSensitivity", "Auto-Wah Sensitivity", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 55.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("autoWahResonance", "Auto-Wah Resonance", juce::NormalisableRange<float> (0.5f, 8.0f, 0.01f), 3.0f));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("autoWahMix", "Auto-Wah Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("autoPanEnabled", "Auto-Pan", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("autoPanRate", "Auto-Pan Rate", juce::NormalisableRange<float> (0.05f, 10.0f, 0.01f, 0.5f), 0.5f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("autoPanDepth", "Auto-Pan Depth", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("autoPanPhase", "Auto-Pan Stereo Phase", juce::NormalisableRange<float> (0.0f, 180.0f, 0.1f), 180.0f, juce::AudioParameterFloatAttributes().withLabel ("deg")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("autoPanMix", "Auto-Pan Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("gateEnabled", "Gate", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("gateThreshold", "Gate Threshold",
         juce::NormalisableRange<float> (-80.0f, 0.0f, 0.1f), -60.0f,
@@ -390,6 +395,15 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     autoWahResonanceSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("autoWahResonance")->load());
     autoWahMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("autoWahEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("autoWahMix")->load() * 0.01f : 0.0f);
     autoWahIntegrator1 = { 0.0f, 0.0f }; autoWahIntegrator2 = { 0.0f, 0.0f }; autoWahEnvelope = 0.0f;
+    autoPanRateSmoother.reset (processingSampleRate, 0.02);
+    autoPanDepthSmoother.reset (processingSampleRate, 0.02);
+    autoPanPhaseSmoother.reset (processingSampleRate, 0.02);
+    autoPanMixSmoother.reset (processingSampleRate, 0.01);
+    autoPanRateSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("autoPanRate")->load());
+    autoPanDepthSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("autoPanDepth")->load());
+    autoPanPhaseSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("autoPanPhase")->load());
+    autoPanMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("autoPanEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("autoPanMix")->load() * 0.01f : 0.0f);
+    autoPanPhase = 0.0;
     const auto flangerBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.020) + 4));
     for (auto& channel : flangerDelayBuffer) channel.assign (flangerBufferSize, 0.0f);
     flangerDelayPosition = 0;
@@ -651,6 +665,10 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     autoWahSensitivitySmoother.setTargetValue (parameters.getRawParameterValue ("autoWahSensitivity")->load());
     autoWahResonanceSmoother.setTargetValue (parameters.getRawParameterValue ("autoWahResonance")->load());
     autoWahMixSmoother.setTargetValue (parameters.getRawParameterValue ("autoWahEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("autoWahMix")->load() * 0.01f : 0.0f);
+    autoPanRateSmoother.setTargetValue (parameters.getRawParameterValue ("autoPanRate")->load());
+    autoPanDepthSmoother.setTargetValue (parameters.getRawParameterValue ("autoPanDepth")->load());
+    autoPanPhaseSmoother.setTargetValue (parameters.getRawParameterValue ("autoPanPhase")->load());
+    autoPanMixSmoother.setTargetValue (parameters.getRawParameterValue ("autoPanEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("autoPanMix")->load() * 0.01f : 0.0f);
     const bool delayEnabled = parameters.getRawParameterValue ("delayEnabled")->load() > 0.5f;
     const float delayTime = parameters.getRawParameterValue ("delayTime")->load();
     const float delayFeedback = delayEnabled ? parameters.getRawParameterValue ("delayFeedback")->load() * 0.01f : 0.0f;
@@ -1149,6 +1167,24 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         }
         tremoloPhase += tremoloIncrement;
         if (tremoloPhase >= juce::MathConstants<double>::twoPi) tremoloPhase -= juce::MathConstants<double>::twoPi;
+
+        // Auto-Pan: independent LFO gain curves create a moving stereo image. Mono stays untouched.
+        const float autoPanRate = autoPanRateSmoother.getNextValue();
+        const float autoPanDepth = autoPanDepthSmoother.getNextValue();
+        const float autoPanSpread = autoPanPhaseSmoother.getNextValue();
+        const float autoPanMix = autoPanMixSmoother.getNextValue();
+        if (channels == 2 && autoPanMix > 0.0f)
+        {
+            const auto gains = gbdv::dsp::autoPanGains (static_cast<float> (autoPanPhase), autoPanDepth, autoPanSpread);
+            const float left = data[0][i], right = data[1][i];
+            const float wetLeft = left * gains.left, wetRight = right * gains.right;
+            const float outLeft = left + autoPanMix * (wetLeft - left);
+            const float outRight = right + autoPanMix * (wetRight - right);
+            data[0][i] = std::isfinite (outLeft) ? juce::jlimit (-64.0f, 64.0f, outLeft) : 0.0f;
+            data[1][i] = std::isfinite (outRight) ? juce::jlimit (-64.0f, 64.0f, outRight) : 0.0f;
+        }
+        autoPanPhase += juce::MathConstants<double>::twoPi * static_cast<double> (autoPanRate) / processingSampleRate;
+        if (autoPanPhase >= juce::MathConstants<double>::twoPi) autoPanPhase -= juce::MathConstants<double>::twoPi;
 
         // Vibrato: modulated fractional delay; dry/wet blend preserves stable level at partial mix.
         const float vibratoRateValue = vibratoRateSmoother.getNextValue();

@@ -5,10 +5,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 3387, 1520, 7800);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 3900.0);
+    setResizeLimits (660, 3515, 1520, 8100);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 4050.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 3900.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 4050.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -251,6 +251,15 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     autoWahSensitivityAttachment = std::make_unique<SliderAttachment> (processor.parameters, "autoWahSensitivity", autoWahSensitivitySlider);
     autoWahResonanceAttachment = std::make_unique<SliderAttachment> (processor.parameters, "autoWahResonance", autoWahResonanceSlider);
     autoWahMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "autoWahMix", autoWahMixSlider);
+    setupLinear (autoPanRateSlider, autoPanRateLabel, "AUTO-PAN RATE", " Hz", 0.05, 10.0, 0.01);
+    setupLinear (autoPanDepthSlider, autoPanDepthLabel, "AUTO-PAN DEPTH", " %", 0.0, 100.0, 0.1);
+    setupLinear (autoPanPhaseSlider, autoPanPhaseLabel, "AUTO-PAN STEREO PHASE", " deg", 0.0, 180.0, 0.1);
+    setupLinear (autoPanMixSlider, autoPanMixLabel, "AUTO-PAN MIX", " %", 0.0, 100.0, 0.1);
+    autoPanRateAttachment = std::make_unique<SliderAttachment> (processor.parameters, "autoPanRate", autoPanRateSlider);
+    autoPanDepthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "autoPanDepth", autoPanDepthSlider);
+    autoPanPhaseAttachment = std::make_unique<SliderAttachment> (processor.parameters, "autoPanPhase", autoPanPhaseSlider);
+    autoPanMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "autoPanMix", autoPanMixSlider);
+    autoPanAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "autoPanEnabled", autoPanButton);
     autoWahAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "autoWahEnabled", autoWahButton);
     bitcrusherAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "bitcrusherEnabled", bitcrusherButton);
     ringModAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "ringModEnabled", ringModButton);
@@ -306,6 +315,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (ringModButton, "RING MODULATOR ENABLE");
     setupButton (deEsserButton, "DE-ESSER ENABLE");
     setupButton (autoWahButton, "AUTO-WAH ENABLE");
+    setupButton (autoPanButton, "AUTO-PAN ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
     gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
     expanderAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "expanderEnabled", expanderButton);
@@ -564,6 +574,15 @@ void HuntericeGPEditor::resized()
         const int x = 18 + i * 146;
         wahLabels[i]->setBounds (s (x), s (3710), s (138), s (17));
         wahSliders[i]->setBounds (s (x), s (3728), s (138), s (45));
+    }
+    autoPanButton.setBounds (s (210), s (3820), s (380), s (28));
+    juce::Slider* panSliders[] = { &autoPanRateSlider, &autoPanDepthSlider, &autoPanPhaseSlider, &autoPanMixSlider };
+    juce::Label* panLabels[] = { &autoPanRateLabel, &autoPanDepthLabel, &autoPanPhaseLabel, &autoPanMixLabel };
+    for (int i = 0; i < 4; ++i)
+    {
+        const int x = 45 + i * 172;
+        panLabels[i]->setBounds (s (x), s (3860), s (160), s (17));
+        panSliders[i]->setBounds (s (x), s (3878), s (160), s (45));
     }
     processor.setLastEditorSize (getWidth(), getHeight());
 }

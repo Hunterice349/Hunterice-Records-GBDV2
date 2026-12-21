@@ -230,6 +230,20 @@ int main()
     check (autoFilterCutoffHz (12000.0f, 1.0f, 1.0f, 100.0f, 100.0f, 48000.0f) <= 18000.0f, "auto filter clamps cutoff");
     check (std::isfinite (autoFilterCutoffHz (std::numeric_limits<float>::infinity(), 0.0f, 0.0f, 50.0f, 0.0f, 48000.0f)), "auto filter rejects non-finite controls");
     
+    // Auto-Pan gain curves: neutral depth, alternating stereo motion and safe bounds.
+    auto pan = autoPanGains (1.57079632679f, 0.0f, 180.0f);
+    near (pan.left, 1.0f, 1.0e-6f, "auto-pan zero depth left unity");
+    near (pan.right, 1.0f, 1.0e-6f, "auto-pan zero depth right unity");
+    pan = autoPanGains (1.57079632679f, 100.0f, 180.0f);
+    near (pan.left, 0.0f, 1.0e-5f, "auto-pan full depth left attenuation");
+    near (pan.right, 1.0f, 1.0e-5f, "auto-pan full depth right open");
+    pan = autoPanGains (1.57079632679f, 100.0f, 0.0f);
+    near (pan.left, pan.right, 1.0e-6f, "auto-pan zero stereo phase moves channels together");
+    pan = autoPanGains (0.0f, 200.0f, 360.0f);
+    check (pan.left >= 0.0f && pan.left <= 1.0f && pan.right >= 0.0f && pan.right <= 1.0f, "auto-pan clamps depth and phase");
+    pan = autoPanGains (std::numeric_limits<float>::infinity(), 50.0f, 90.0f);
+    near (pan.left, 1.0f, 1.0e-6f, "auto-pan non-finite controls fail safely");
+
     // Auto-Wah TPT state-variable filter: bounded, finite and frequency-responsive.
     float wah1 = 0.0f, wah2 = 0.0f, wahLow = 0.0f, wahHigh = 0.0f;
     for (int n = 0; n < 512; ++n) { const float x = std::sin (6.28318530718f * 500.0f * static_cast<float> (n) / 48000.0f); wahLow = autoWahBandpassSample (x, 500.0f, 3.0f, 48000.0f, wah1, wah2); }

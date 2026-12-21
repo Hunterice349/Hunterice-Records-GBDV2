@@ -129,6 +129,18 @@ inline StereoPair stereoWidenerSample (float left, float right, float widthPerce
              std::isfinite (outR) ? std::clamp (outR, -64.0f, 64.0f) : 0.0f };
 }
 
+// Stereo Auto-Pan gain curves. 0% depth is transparent; 180 degrees alternates channels.
+inline StereoPair autoPanGains (float phaseRadians, float depthPercent, float stereoPhaseDegrees) noexcept
+{
+    if (!std::isfinite (phaseRadians) || !std::isfinite (depthPercent) || !std::isfinite (stereoPhaseDegrees)) return { 1.0f, 1.0f };
+    const float depth = std::clamp (depthPercent, 0.0f, 100.0f) * 0.01f;
+    const float spread = std::clamp (stereoPhaseDegrees, 0.0f, 180.0f) * (3.14159265359f / 180.0f);
+    const float leftLfo = 0.5f + 0.5f * std::sin (phaseRadians);
+    const float rightLfo = 0.5f + 0.5f * std::sin (phaseRadians + spread);
+    return { std::clamp (1.0f - depth * leftLfo, 0.0f, 1.0f),
+             std::clamp (1.0f - depth * rightLfo, 0.0f, 1.0f) };
+}
+
 // TPT state-variable band-pass used by the envelope-controlled Auto-Wah.
 inline float autoWahBandpassSample (float input, float cutoffHz, float resonance, float sampleRate, float& integrator1, float& integrator2) noexcept
 {
