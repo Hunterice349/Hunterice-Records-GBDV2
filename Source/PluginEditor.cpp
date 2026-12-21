@@ -556,5 +556,14 @@ void HuntericeGPEditor::resized()
     juce::Slider* deSliders[] = { &deEsserFrequencySlider, &deEsserThresholdSlider, &deEsserAmountSlider };
     juce::Label* deLabels[] = { &deEsserFrequencyLabel, &deEsserThresholdLabel, &deEsserAmountLabel };
     for (int i = 0; i < 3; ++i) { const int x = 45 + i * 230; deLabels[i]->setBounds (s (x), s (3540), s (210), s (17)); deSliders[i]->setBounds (s (x), s (3558), s (210), s (45)); }
+    autoWahButton.setBounds (s (210), s (3670), s (380), s (28));
+    juce::Slider* wahSliders[] = { &autoWahBaseSlider, &autoWahRangeSlider, &autoWahSensitivitySlider, &autoWahResonanceSlider, &autoWahMixSlider };
+    juce::Label* wahLabels[] = { &autoWahBaseLabel, &autoWahRangeLabel, &autoWahSensitivityLabel, &autoWahResonanceLabel, &autoWahMixLabel };
+    for (int i = 0; i < 5; ++i)
+    {
+        const int x = 18 + i * 146;
+        wahLabels[i]->setBounds (s (x), s (3710), s (138), s (17));
+        wahSliders[i]->setBounds (s (x), s (3728), s (138), s (45));
+    }
     processor.setLastEditorSize (getWidth(), getHeight());
 }
