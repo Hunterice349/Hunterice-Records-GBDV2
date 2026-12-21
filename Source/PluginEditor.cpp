@@ -5,10 +5,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 3863, 1520, 8900);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 4450.0);
+    setResizeLimits (660, 3995, 1520, 9200);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 4600.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 4450.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 4600.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -189,10 +189,18 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupLinear (plateDampingSlider, plateDampingLabel, "PLATE DAMPING", " %", 0.0, 98.0, 0.1);
     setupLinear (plateWidthSlider, plateWidthLabel, "PLATE WIDTH", " %", 0.0, 150.0, 0.1);
     setupLinear (plateMixSlider, plateMixLabel, "PLATE MIX", " %", 0.0, 100.0, 0.1);
+    setupLinear (hallDecaySlider, hallDecayLabel, "HALL DECAY", " s", 0.5, 15.0, 0.01);
+    setupLinear (hallDampingSlider, hallDampingLabel, "HALL DAMPING", " %", 0.0, 98.0, 0.1);
+    setupLinear (hallWidthSlider, hallWidthLabel, "HALL WIDTH", " %", 0.0, 150.0, 0.1);
+    setupLinear (hallMixSlider, hallMixLabel, "HALL MIX", " %", 0.0, 100.0, 0.1);
     plateDecayAttachment = std::make_unique<SliderAttachment> (processor.parameters, "plateDecay", plateDecaySlider);
     plateDampingAttachment = std::make_unique<SliderAttachment> (processor.parameters, "plateDamping", plateDampingSlider);
     plateWidthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "plateWidth", plateWidthSlider);
     plateMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "plateMix", plateMixSlider);
+    hallDecayAttachment = std::make_unique<SliderAttachment> (processor.parameters, "hallDecay", hallDecaySlider);
+    hallDampingAttachment = std::make_unique<SliderAttachment> (processor.parameters, "hallDamping", hallDampingSlider);
+    hallWidthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "hallWidth", hallWidthSlider);
+    hallMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "hallMix", hallMixSlider);
     reverbDecayAttachment = std::make_unique<SliderAttachment> (processor.parameters, "reverbDecay", reverbDecaySlider);
     reverbDampingAttachment = std::make_unique<SliderAttachment> (processor.parameters, "reverbDamping", reverbDampingSlider);
     reverbWidthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "reverbWidth", reverbWidthSlider);
@@ -331,6 +339,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (pingPongButton, "PING-PONG");
     setupButton (reverbButton, "REVERB ENABLE");
     setupButton (plateButton, "PLATE REVERB ENABLE");
+    setupButton (hallButton, "HALL REVERB ENABLE");
     setupButton (eqButton, "PARAMETRIC EQ ENABLE");
     setupButton (shelfEqButton, "LOW/HIGH SHELF EQ ENABLE");
     setupButton (highpassButton, "HIGH-PASS ENABLE");
@@ -366,6 +375,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     pingPongAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "delayPingPong", pingPongButton);
     reverbAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "reverbEnabled", reverbButton);
     plateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "plateEnabled", plateButton);
+    hallAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "hallEnabled", hallButton);
     eqAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "eqEnabled", eqButton);
     highpassAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "highpassEnabled", highpassButton);
     lowpassAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "lowpassEnabled", lowpassButton);
@@ -648,6 +658,15 @@ void HuntericeGPEditor::resized()
         const int x = 35 + i * 176;
         plateLabels[i]->setBounds (s (x), s (4340), s (165), s (17));
         plateSliders[i]->setBounds (s (x), s (4358), s (165), s (45));
+    }
+    hallButton.setBounds (s (210), s (4420), s (380), s (24));
+    juce::Slider* hallSliders[] = { &hallDecaySlider, &hallDampingSlider, &hallWidthSlider, &hallMixSlider };
+    juce::Label* hallLabels[] = { &hallDecayLabel, &hallDampingLabel, &hallWidthLabel, &hallMixLabel };
+    for (int i = 0; i < 4; ++i)
+    {
+        const int x = 35 + i * 176;
+        hallLabels[i]->setBounds (s (x), s (4450), s (165), s (17));
+        hallSliders[i]->setBounds (s (x), s (4468), s (165), s (45));
     }
     processor.setLastEditorSize (getWidth(), getHeight());
 }
