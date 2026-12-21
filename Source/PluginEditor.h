@@ -109,7 +109,8 @@ private:
     std::unique_ptr<SliderAttachment> vibratoRateAttachment, vibratoDepthAttachment, vibratoStereoAttachment, vibratoMixAttachment;
     std::unique_ptr<SliderAttachment> tapeWowRateAttachment, tapeWowDepthAttachment, tapeFlutterRateAttachment, tapeFlutterDepthAttachment, tapeWowStereoAttachment, tapeWowMixAttachment;
     std::unique_ptr<ButtonAttachment> tapeWowAttachment;
-    std::unique_ptr<ButtonAttachment> multibandAttachment;
+    std::unique_ptr<ButtonAttachment> multibandAttachment, rotaryAttachment;
+    std::unique_ptr<SliderAttachment> rotaryLowRateAttachment, rotaryHighRateAttachment, rotaryDepthAttachment, rotaryMixAttachment;
     std::unique_ptr<SliderAttachment> multibandLowAttachment, multibandHighAttachment, multibandThresholdAttachment, multibandRatioAttachment, multibandAttackAttachment, multibandReleaseAttachment, multibandMixAttachment;
     std::unique_ptr<SliderAttachment> delayTimeAttachment, delayFeedbackAttachment, delayToneAttachment, delayMixAttachment;
     std::unique_ptr<SliderAttachment> reverbDecayAttachment, reverbDampingAttachment, reverbWidthAttachment, reverbMixAttachment;
