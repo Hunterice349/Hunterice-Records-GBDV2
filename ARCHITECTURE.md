@@ -44,6 +44,10 @@ A sine-carrier ring modulator multiplies the signal by a continuous 20–2000 Hz
 ## Auto Filter (stage 89 — CI verified in build #91)
 The Auto Filter is a two-cascade one-pole low-pass (12 dB/octave nominal) with sine LFO and linked input-envelope modulation. The cutoff is bounded below 40% of sample rate and below 18 kHz; base cutoff, rate, depth, envelope amount and mix are smoothed. LFO and envelope each move the cutoff by up to two octaves. It uses two per-channel states and a linked envelope follower, with no delay buffers or callback allocation. It is intentionally non-resonant, not a ladder filter.
 
+## Three-Band Compressor (stage 101 — CI verification pending)
+
+A linked three-band dynamics processor splits the signal into low, mid and high components using complementary one-pole crossovers, then recombines the bands after independent gain reduction. Each band has its own linked stereo peak envelope and bounded soft-knee compression gain. Low/high crossover, threshold, ratio, attack, release and wet mix are smoothed. The effect is bypassed by default, retains fixed scalar state only, and adds no latency or callback allocation. The crossovers are lightweight complementary 6 dB/octave splits rather than steep linear-phase crossovers.
+
 ## Hall Reverb (stage 99 — CI verified in build #149)
 
 A long-decay hall-style algorithm uses eight parallel feedback comb delay lines per channel followed by four all-pass diffusion stages. Delay buffers are allocated only in prepare; the callback uses bounded scalar state and no heap allocation. RT60-derived feedback is capped below unity, damping and width are bounded, and stereo input uses light crossfeed. Decay (0.5–15 s), damping (0–98%), width (0–150%) and wet mix are exposed with smoothed transitions. The engine continues running while bypassed so its internal tail decays silently rather than freezing. It supports mono/stereo layouts and contributes its decay time to the reported plugin tail. Windows x64 CI build #149 passed compilation, DSP tests and artifact packaging; DAW validation remains outstanding.
@@ -130,7 +134,9 @@ Adds a separate short-delay feedback/diffusion plate algorithm with decay, dampi
 ### Stage 6h — Hall Reverb (stage 99 — CI verified in build #149)
 Adds a separate long-decay hall algorithm with eight parallel feedback lines and four all-pass diffusion stages per channel. Delay storage is allocated only in prepare; RT60 feedback is bounded by a dedicated tested helper. Decay (0.5–15 s), damping, stereo width and wet mix are exposed. Mono/stereo processing and silent tail decay while bypassed are included. This is a lightweight algorithmic hall, not convolution reverb. Windows x64 CI build #149 passed compilation, DSP tests and artifact packaging; DAW validation remains outstanding.
 
-### Stage 6i — Tape Wow & Flutter (stage 100 — CI pending)
+### Stage 6i — Tape Wow & Flutter (stage 100 — CI verified in build #162)
+
+### Stage 6j — Three-Band Compressor (stage 101 — CI verification pending)
 Adds tape-style pitch instability using separate slow wow and fast flutter LFOs driving a preallocated fractional-delay line. Wow Rate (0.1–2 Hz), Wow Depth (0–3 ms), Flutter Rate (3–12 Hz), Flutter Depth (0–1 ms), Stereo Phase (0–100%) and Mix are adjustable. The effect is bypassed by default, transitions are smoothed, delay reads are interpolated and bounded, and delay memory is allocated only during prepare. DSP tests cover neutral delay, modulation bounds and non-finite fallback. CI verification is pending.
 
 ### Stage 6f — Steep Filters (stage 96)
@@ -159,4 +165,4 @@ Profile CPU and memory, verify install paths on different drives, test FL Studio
 A successful GitHub Actions build proves compilation and packaging only. A release is not called DAW-validated until the VST3 is installed and exercised in a real host. Every stage must preserve the last known successful build and must not replace working behavior with placeholders.
 
 
-Stage 100 adds Tape Wow & Flutter. Its implementation and DSP tests are committed; Windows x64 CI build #160 is pending. Stage 99 Hall Reverb was verified by build #149. DAW validation remains outstanding.
+Stage 100 Tape Wow & Flutter is CI-verified by build #162. Stage 101 Three-Band Compressor is implemented and awaiting CI verification. DAW validation remains outstanding.
