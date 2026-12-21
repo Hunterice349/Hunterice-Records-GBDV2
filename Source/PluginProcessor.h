@@ -19,7 +19,7 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 2.1; }
+    double getTailLengthSeconds() const override;
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
     void setCurrentProgram (int) override {}
@@ -59,6 +59,10 @@ private:
     std::array<std::vector<float>, 2> vibratoDelayBuffer;
     int vibratoDelayPosition = 0;
     double vibratoPhase = 0.0;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> delayTimeSmoother, delayFeedbackSmoother, delayToneSmoother, delayMixSmoother;
+    std::array<std::vector<float>, 2> delayBuffer;
+    std::array<float, 2> delayToneState { 0.0f, 0.0f };
+    int delayWritePosition = 0;
     std::array<float, 2> overdriveToneState { 0.0f, 0.0f };
     std::array<float, 2> distortionToneState { 0.0f, 0.0f };
     std::array<float, 2> fuzzToneState { 0.0f, 0.0f };

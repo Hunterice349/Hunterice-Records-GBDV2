@@ -5,10 +5,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 1303, 1520, 3000);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 1500.0);
+    setResizeLimits (660, 1390, 1520, 3200);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 1600.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 1500.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 1600.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -163,6 +163,14 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     vibratoDepthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "vibratoDepth", vibratoDepthSlider);
     vibratoStereoAttachment = std::make_unique<SliderAttachment> (processor.parameters, "vibratoStereo", vibratoStereoSlider);
     vibratoMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "vibratoMix", vibratoMixSlider);
+    setupLinear (delayTimeSlider, delayTimeLabel, "DELAY TIME", " ms", 1.0, 2000.0, 0.1);
+    setupLinear (delayFeedbackSlider, delayFeedbackLabel, "DELAY FEEDBACK", " %", 0.0, 95.0, 0.1);
+    setupLinear (delayToneSlider, delayToneLabel, "DELAY TONE", " Hz", 500.0, 16000.0, 1.0);
+    setupLinear (delayMixSlider, delayMixLabel, "DELAY MIX", " %", 0.0, 100.0, 0.1);
+    delayTimeAttachment = std::make_unique<SliderAttachment> (processor.parameters, "delayTime", delayTimeSlider);
+    delayFeedbackAttachment = std::make_unique<SliderAttachment> (processor.parameters, "delayFeedback", delayFeedbackSlider);
+    delayToneAttachment = std::make_unique<SliderAttachment> (processor.parameters, "delayTone", delayToneSlider);
+    delayMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "delayMix", delayMixSlider);
 
     auto setupButton = [this] (juce::ToggleButton& button, const juce::String& text)
     {
@@ -186,6 +194,8 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (phaserButton, "PHASER ENABLE");
     setupButton (tremoloButton, "TREMOLO ENABLE");
     setupButton (vibratoButton, "VIBRATO ENABLE");
+    setupButton (delayButton, "DELAY ENABLE");
+    setupButton (pingPongButton, "PING-PONG");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
     gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
     expanderAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "expanderEnabled", expanderButton);
@@ -200,6 +210,8 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     phaserAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "phaserEnabled", phaserButton);
     tremoloAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "tremoloEnabled", tremoloButton);
     vibratoAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "vibratoEnabled", vibratoButton);
+    delayAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "delayEnabled", delayButton);
+    pingPongAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "delayPingPong", pingPongButton);
 }
 
 void HuntericeGPEditor::paint (juce::Graphics& g)
@@ -213,7 +225,7 @@ void HuntericeGPEditor::paint (juce::Graphics& g)
     g.fillRoundedRectangle (juce::Rectangle<float> (static_cast<float> (panel.getX()), static_cast<float> (panel.getY()),
         static_cast<float> (panel.getWidth()), 5.0f * scale), 2.0f * scale);
     g.setColour (juce::Colour (0xff8e969d)); g.setFont (12.0f * scale);
-    g.drawFittedText ("UNIVERSAL AUDIO MULTI-PROCESSOR  |  DYNAMICS + DRIVE + MODULATION: CHORUS / FLANGER / PHASER / TREMOLO / VIBRATO",
+    g.drawFittedText ("UNIVERSAL AUDIO MULTI-PROCESSOR  |  DYNAMICS + DRIVE + MODULATION + STEREO DELAY",
         juce::roundToInt (30.0f * scale), getHeight() - juce::roundToInt (25.0f * scale),
         getWidth() - juce::roundToInt (60.0f * scale), juce::roundToInt (20.0f * scale), juce::Justification::centred, 1);
 }
@@ -245,6 +257,8 @@ void HuntericeGPEditor::resized()
     phaserButton.setBounds (s (18), s (1150), s (180), s (30));
     tremoloButton.setBounds (s (18), s (1260), s (180), s (30));
     vibratoButton.setBounds (s (18), s (1360), s (180), s (30));
+    delayButton.setBounds (s (18), s (1490), s (180), s (30));
+    pingPongButton.setBounds (s (210), s (1490), s (180), s (30));
 
     gateLabel.setBounds (s (24), s (307), s (135), s (18));
     gateThresholdSlider.setBounds (s (160), s (304), s (575), s (30));
@@ -340,6 +354,14 @@ void HuntericeGPEditor::resized()
         const int x = 90 + i * 146;
         vibratoLabels[i]->setBounds (s (x), s (1394), s (138), s (17));
         vibratoSliders[i]->setBounds (s (x), s (1412), s (138), s (40));
+    }
+    juce::Slider* delaySliders[] = { &delayTimeSlider, &delayFeedbackSlider, &delayToneSlider, &delayMixSlider };
+    juce::Label* delayLabels[] = { &delayTimeLabel, &delayFeedbackLabel, &delayToneLabel, &delayMixLabel };
+    for (int i = 0; i < 4; ++i)
+    {
+        const int x = 90 + i * 146;
+        delayLabels[i]->setBounds (s (x), s (1530), s (138), s (17));
+        delaySliders[i]->setBounds (s (x), s (1548), s (138), s (40));
     }
     processor.setLastEditorSize (getWidth(), getHeight());
 }

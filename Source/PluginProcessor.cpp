@@ -154,6 +154,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("vibratoDepth", "Vibrato Depth", juce::NormalisableRange<float> (0.0f, 5.0f, 0.01f), 2.0f, juce::AudioParameterFloatAttributes().withLabel ("ms")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("vibratoStereo", "Vibrato Stereo", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("vibratoMix", "Vibrato Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("delayEnabled", "Delay", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("delayTime", "Delay Time", juce::NormalisableRange<float> (1.0f, 2000.0f, 0.1f, 0.35f), 375.0f, juce::AudioParameterFloatAttributes().withLabel ("ms")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("delayFeedback", "Delay Feedback", juce::NormalisableRange<float> (0.0f, 95.0f, 0.1f), 35.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("delayTone", "Delay Tone", juce::NormalisableRange<float> (500.0f, 16000.0f, 1.0f, 0.35f), 8000.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("delayMix", "Delay Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 25.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("delayPingPong", "Delay Ping Pong", false));
     return layout;
 }
 
@@ -227,6 +233,14 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     const auto vibratoBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.012) + 4));
     for (auto& channel : vibratoDelayBuffer) channel.assign (vibratoBufferSize, 0.0f);
     vibratoDelayPosition = 0;
+    delayTimeSmoother.reset (processingSampleRate, 0.02);
+    delayFeedbackSmoother.reset (processingSampleRate, 0.02);
+    delayToneSmoother.reset (processingSampleRate, 0.02);
+    delayMixSmoother.reset (processingSampleRate, 0.005);
+    const auto delayBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 2.005) + 4));
+    for (auto& channel : delayBuffer) channel.assign (delayBufferSize, 0.0f);
+    delayToneState = { 0.0f, 0.0f };
+    delayWritePosition = 0;
     const auto flangerBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.020) + 4));
     for (auto& channel : flangerDelayBuffer) channel.assign (flangerBufferSize, 0.0f);
     flangerDelayPosition = 0;
@@ -281,6 +295,10 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     flangerManualSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("flangerManual")->load());
     flangerFeedbackSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("flangerEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("flangerFeedback")->load() * 0.01f : 0.0f);
     flangerMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("flangerEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("flangerMix")->load() * 0.01f : 0.0f);
+    delayTimeSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("delayTime")->load());
+    delayFeedbackSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("delayEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("delayFeedback")->load() * 0.01f : 0.0f);
+    delayToneSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("delayTone")->load());
+    delayMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("delayEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("delayMix")->load() * 0.01f : 0.0f);
     setLatencySamples (limiterLookaheadSamples);
     inputGainSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("inputGain")->load()));
     outputGainSmoother.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("outputGain")->load()));
@@ -298,6 +316,15 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     compressorEnvelope = 0.0f; compressorGain = 1.0f;
 }
 
+double HuntericeGPProcessor::getTailLengthSeconds() const
+{
+    if (parameters.getRawParameterValue ("delayEnabled")->load() < 0.5f) return 0.0;
+    const double delaySeconds = juce::jlimit (1.0f, 2000.0f, parameters.getRawParameterValue ("delayTime")->load()) * 0.001;
+    const double feedback = juce::jlimit (0.0f, 0.95f, parameters.getRawParameterValue ("delayFeedback")->load() * 0.01f);
+    if (feedback <= 0.0001) return delaySeconds;
+    const double repeats = std::ceil (std::log (0.001) / std::log (feedback));
+    return juce::jlimit (delaySeconds, 300.0, delaySeconds * (1.0 + repeats));
+}
 void HuntericeGPProcessor::releaseResources() {}
 
 bool HuntericeGPProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -437,6 +464,16 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     vibratoDepthSmoother.setTargetValue (vibratoDepth);
     vibratoStereoSmoother.setTargetValue (vibratoStereo);
     vibratoMixSmoother.setTargetValue (vibratoMix);
+    const bool delayEnabled = parameters.getRawParameterValue ("delayEnabled")->load() > 0.5f;
+    const float delayTime = parameters.getRawParameterValue ("delayTime")->load();
+    const float delayFeedback = delayEnabled ? parameters.getRawParameterValue ("delayFeedback")->load() * 0.01f : 0.0f;
+    const float delayTone = parameters.getRawParameterValue ("delayTone")->load();
+    const float delayMix = delayEnabled ? parameters.getRawParameterValue ("delayMix")->load() * 0.01f : 0.0f;
+    const bool delayPingPong = parameters.getRawParameterValue ("delayPingPong")->load() > 0.5f;
+    delayTimeSmoother.setTargetValue (delayTime);
+    delayFeedbackSmoother.setTargetValue (delayFeedback);
+    delayToneSmoother.setTargetValue (delayTone);
+    delayMixSmoother.setTargetValue (delayMix);
     chorusRateSmoother.setTargetValue (chorusRate);
     chorusDepthSmoother.setTargetValue (chorusDepth);
     chorusDelaySmoother.setTargetValue (chorusDelay);
@@ -454,7 +491,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     float* data[2] = { nullptr, nullptr };
     for (int ch = 0; ch < channels; ++ch) data[ch] = buffer.getWritePointer (ch);
 
-    // Input trim -> polarity -> gate -> expander -> compressor -> overdrive -> distortion -> fuzz -> saturation -> chorus -> flanger -> phaser -> tremolo -> master -> limiter -> balance.
+    // Input trim -> polarity -> gate -> expander -> compressor -> drive -> modulation -> delay -> master -> limiter -> balance.
     for (int i = 0; i < samples; ++i)
     {
         const float input = inputGainSmoother.getNextValue();
@@ -731,6 +768,48 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         if (vibratoPhase >= juce::MathConstants<double>::twoPi) vibratoPhase -= juce::MathConstants<double>::twoPi;
         if (++vibratoDelayPosition >= static_cast<int> (vibratoDelayBuffer[0].size())) vibratoDelayPosition = 0;
 
+        // Stereo delay: preallocated circular buffers, fractional reads and filtered feedback.
+        const float delayTimeValue = delayTimeSmoother.getNextValue();
+        const float delayFeedbackValue = delayFeedbackSmoother.getNextValue();
+        const float delayToneValue = delayToneSmoother.getNextValue();
+        const float delayMixValue = delayMixSmoother.getNextValue();
+        const float delayToneCoefficient = 1.0f - std::exp (-juce::MathConstants<float>::twoPi
+            * juce::jlimit (500.0f, 16000.0f, delayToneValue) / static_cast<float> (processingSampleRate));
+        const auto readDelay = [this, delayTimeValue] (int ch) noexcept
+        {
+            const auto& line = delayBuffer[static_cast<size_t> (ch)];
+            const int size = static_cast<int> (line.size());
+            const float samplesBack = juce::jlimit (1.0f, static_cast<float> (size - 3),
+                delayTimeValue * 0.001f * static_cast<float> (processingSampleRate));
+            const int whole = static_cast<int> (samplesBack);
+            const float fraction = samplesBack - static_cast<float> (whole);
+            int a = delayWritePosition - whole;
+            while (a < 0) a += size;
+            const int b = (a - 1 + size) % size;
+            return gbdv::dsp::linearInterpolate (line[static_cast<size_t> (a)], line[static_cast<size_t> (b)], fraction);
+        };
+        const float delayedLeft = channels > 0 ? readDelay (0) : 0.0f;
+        const float delayedRight = channels > 1 ? readDelay (1) : 0.0f;
+        const float filteredLeft = delayToneState[0] += delayToneCoefficient * (delayedLeft - delayToneState[0]);
+        const float filteredRight = delayToneState[1] += delayToneCoefficient * (delayedRight - delayToneState[1]);
+        const float dryLeft = channels > 0 ? data[0][i] : 0.0f;
+        const float dryRight = channels > 1 ? data[1][i] : 0.0f;
+        if (channels > 0)
+        {
+            const float feedbackInput = delayPingPong && channels > 1 ? filteredRight : filteredLeft;
+            delayBuffer[0][static_cast<size_t> (delayWritePosition)] =
+                gbdv::dsp::delayFeedbackSample (dryLeft, feedbackInput, delayFeedbackValue);
+            data[0][i] = gbdv::dsp::delayMixSample (dryLeft, delayedLeft, delayMixValue);
+        }
+        if (channels > 1)
+        {
+            const float feedbackInput = delayPingPong ? filteredLeft : filteredRight;
+            delayBuffer[1][static_cast<size_t> (delayWritePosition)] =
+                gbdv::dsp::delayFeedbackSample (dryRight, feedbackInput, delayFeedbackValue);
+            data[1][i] = gbdv::dsp::delayMixSample (dryRight, delayedRight, delayMixValue);
+        }
+        if (++delayWritePosition >= static_cast<int> (delayBuffer[0].size())) delayWritePosition = 0;
+
         const float leftBalance = channels == 2 ? balanceLeftSmoother.getNextValue() : 1.0f;
         const float rightBalance = channels == 2 ? balanceRightSmoother.getNextValue() : 1.0f;
         const float master = outputGainSmoother.getNextValue();
@@ -781,7 +860,7 @@ void HuntericeGPProcessor::setLastEditorSize (int width, int height) noexcept
 {
     juce::ignoreUnused (height);
     const int safeWidth = juce::jlimit (660, 1520, width);
-    const int aspectHeight = juce::roundToInt (safeWidth * 1500.0 / 760.0);
+    const int aspectHeight = juce::roundToInt (safeWidth * 1600.0 / 760.0);
     lastEditorWidth.store (safeWidth, std::memory_order_relaxed);
     lastEditorHeight.store (aspectHeight, std::memory_order_relaxed);
 }

@@ -109,6 +109,13 @@ int main()
     near (tremoloLfo (0.25f, 2.0f), 1.0f, 1.0e-6f, "tremolo square high state");
     near (tremoloLfo (0.75f, 2.0f), 0.0f, 1.0e-6f, "tremolo square low state");
     check (std::isfinite (tremoloLfo (1000000.25f, 2.0f)), "tremolo large phase finite");
+    near (delayFeedbackSample (1.0f, 0.5f, 0.5f), 1.25f, 1.0e-6f, "delay positive feedback");
+    near (delayFeedbackSample (1.0f, 0.5f, 2.0f), 1.475f, 1.0e-6f, "delay feedback upper clamp");
+    near (delayFeedbackSample (1.0f, 0.5f, -1.0f), 1.0f, 1.0e-6f, "delay feedback lower clamp");
+    near (delayMixSample (1.0f, 0.0f, 0.0f), 1.0f, 1.0e-6f, "delay dry mix");
+    near (delayMixSample (1.0f, 0.0f, 1.0f), 0.0f, 1.0e-6f, "delay wet mix");
+    near (delayMixSample (1.0f, 0.0f, 0.5f), 0.5f, 1.0e-6f, "delay half mix");
+    check (std::isfinite (delayFeedbackSample (1.0f, std::numeric_limits<float>::infinity(), 0.5f)), "delay invalid feedback finite");
     if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\n";
     return failures == 0 ? 0 : 1;
 }

@@ -145,6 +145,17 @@ inline float phaserAllpassSample (float input, float coefficient, float& previou
     return previousOutput;
 }
 
+inline float delayFeedbackSample (float input, float delayed, float feedback) noexcept
+{
+    if (! std::isfinite (input) || ! std::isfinite (delayed) || ! std::isfinite (feedback)) return 0.0f;
+    return std::clamp (input + delayed * std::clamp (feedback, 0.0f, 0.95f), -64.0f, 64.0f);
+}
+inline float delayMixSample (float dry, float wet, float mix) noexcept
+{
+    if (! std::isfinite (dry) || ! std::isfinite (wet) || ! std::isfinite (mix)) return 0.0f;
+    const float amount = std::clamp (mix, 0.0f, 1.0f);
+    return std::clamp (dry + amount * (wet - dry), -64.0f, 64.0f);
+}
 
 // Returns a normalized 0..1 tremolo LFO: sine, triangle, or rounded square.
 inline float tremoloLfo (float phaseCycles, float shape) noexcept
