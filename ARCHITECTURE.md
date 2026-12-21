@@ -120,7 +120,14 @@ Stage 91 adds a sine-carrier Ring Modulator with frequency, stereo phase spread 
 ### Stage 5 — Modulation, time and spatial effects
 Chorus, flanger, phaser, tremolo, vibrato, stereo delay, algorithmic room reverb and Stereo Widener are implemented in the fixed DSP path with successful Windows CI builds. These tests do not replace full callback stress tests or DAW validation.
 
-### Stage 6g — Plate Reverb (stage 98)\nAdds a separate short-delay feedback/diffusion plate algorithm with decay, damping, width and wet controls. Four comb lines and two all-pass stages per channel are preallocated during prepare; mono/stereo handling and tail reporting are included. CI verification is pending.\n\n### Stage 6f — Steep Filters (stage 96)
+### Stage 6g — Plate Reverb (stage 98)
+Adds a separate short-delay feedback/diffusion plate algorithm with decay, damping, width and wet controls. Four comb lines and two all-pass stages per channel are preallocated during prepare; mono/stereo handling and tail reporting are included. Windows x64 CI build #134 passed. A later fix keeps its delay network advancing while bypassed; build #135 passed.
+
+### Stage 6h — Hall Reverb (stage 99 — CI pending)
+Adds a separate long-decay hall algorithm with eight parallel feedback lines and four all-pass diffusion stages per channel. Delay storage is allocated only in prepare; RT60 feedback is bounded by a dedicated tested helper. Decay (0.5–15 s), damping, stereo width and wet mix are exposed. Mono/stereo processing and silent tail decay while bypassed are included. This is a lightweight algorithmic hall, not convolution reverb.
+
+### Stage 6f — Steep Filters (stage 96)
+Adds independent 12 dB/octave Butterworth high-pass and low-pass filters alongside the existing 6 dB/octave filters. Each has a bounded cutoff, smoothed bypass, per-channel biquad state and no callback allocation or added latency. Windows x64 CI build #121 passed, including DSP tests and artifact packaging.
 Adds independent 12 dB/octave Butterworth high-pass and low-pass filters alongside the existing 6 dB/octave filters. Each has a bounded cutoff, smoothed bypass, per-channel biquad state and no callback allocation or added latency. Windows x64 CI build #121 passed, including DSP tests and artifact packaging.
 
 ### Stage 6e — Auto-Pan (complete)
