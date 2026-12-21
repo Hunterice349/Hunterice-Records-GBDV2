@@ -519,7 +519,19 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     float* data[2] = { nullptr, nullptr };
     for (int ch = 0; ch < channels; ++ch) data[ch] = buffer.getWritePointer (ch);
 
-    // Input trim -> polarity -> gate -> expander -> compressor -> drive -> modulation -> delay -> master -> limiter -> balance.
+    // Update JUCE's reverb network once per block, not once per sample.
+    // The wet mix remains sample-smoothed in the processing loop.
+    juce::Reverb::Parameters reverbParameters;
+    const float blockDecaySeconds = reverbDecaySmoother.getNextValue();
+    reverbParameters.roomSize = juce::jlimit (0.15f, 0.95f, 0.18f + 0.76f * (blockDecaySeconds / 12.0f));
+    reverbParameters.damping = juce::jlimit (0.0f, 1.0f, reverbDampingSmoother.getNextValue());
+    reverbParameters.wetLevel = 1.0f;
+    reverbParameters.dryLevel = 0.0f;
+    reverbParameters.width = juce::jlimit (0.0f, 1.0f, reverbWidthSmoother.getNextValue());
+    reverbParameters.freezeMode = 0.0f;
+    reverb.setParameters (reverbParameters);
+
+    // Input trim -> polarity -> gate -> expander -> compressor -> drive -> modulation -> delay -> reverb -> master -> limiter -> balance.
     for (int i = 0; i < samples; ++i)
     {
         const float input = inputGainSmoother.getNextValue();
@@ -840,20 +852,9 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
 
         // Algorithmic room reverb. The JUCE network is reset during preparation;
         // processing reuses its internal state without callback allocation.
-        const float decaySeconds = reverbDecaySmoother.getNextValue();
-        const float damping = reverbDampingSmoother.getNextValue();
-        const float width = reverbWidthSmoother.getNextValue();
         const float wetMix = reverbMixSmoother.getNextValue();
         if (wetMix > 0.00001f && channels > 0)
         {
-            juce::Reverb::Parameters rp;
-            rp.roomSize = juce::jlimit (0.15f, 0.95f, 0.18f + 0.76f * (decaySeconds / 12.0f));
-            rp.damping = juce::jlimit (0.0f, 1.0f, damping);
-            rp.wetLevel = 1.0f;
-            rp.dryLevel = 0.0f;
-            rp.width = juce::jlimit (0.0f, 1.0f, width);
-            rp.freezeMode = 0.0f;
-            reverb.setParameters (rp);
             const float dryReverbLeft = data[0][i];
             const float dryReverbRight = channels > 1 ? data[1][i] : dryReverbLeft;
             if (channels > 1) reverb.processStereo (data[0] + i, data[1] + i, 1);
