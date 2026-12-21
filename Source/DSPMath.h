@@ -300,6 +300,20 @@ inline float saturationSample (float input, float driveGain, float warmth) noexc
 }
 
  
+ // High-frequency parallel exciter. Returns only the added harmonic component,
+ // leaving the dry signal and its low-frequency body intact.
+ inline float harmonicExciterDelta (float highPassed, float driveGain, float warmth) noexcept
+ {
+     if (! std::isfinite (highPassed) || ! std::isfinite (driveGain) || ! std::isfinite (warmth))
+         return 0.0f;
+     const float drive = std::clamp (driveGain, 1.0f, 16.0f);
+     const float warm = std::clamp (warmth, 0.0f, 1.0f);
+     const float x = std::clamp (highPassed, -8.0f, 8.0f);
+     const float shaped = std::tanh (x * drive) / std::max (1.0e-6f, std::tanh (drive));
+     const float harmonic = shaped - x;
+     return std::isfinite (harmonic) ? harmonic * (0.25f + 0.75f * warm) : 0.0f;
+ }
+
 inline float chorusModulationDelayMs (float baseDelayMs, float depthMs, float phase) noexcept
 {
     if (! std::isfinite (baseDelayMs) || ! std::isfinite (depthMs) || ! std::isfinite (phase))
