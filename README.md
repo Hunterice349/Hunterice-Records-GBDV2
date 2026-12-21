@@ -28,7 +28,7 @@ The intended design is input trim → ordered, reorderable effect chain → outp
 - Drive: overdrive, distortion, fuzz, saturation and parallel Harmonic Exciter.
 - Filters/EQ: three-band parametric EQ, low/high shelving EQ, gentle 6 dB/oct high-pass and low-pass, dedicated 12 dB/oct Butterworth high-pass and low-pass, notch filter, Tilt EQ and modulated Auto Filter.
 - Envelope effects: Auto-Wah with a resonant state-variable band-pass filter.
-- Modulation: chorus, flanger, phaser, tremolo, stereo Auto-Pan, vibrato, Tape Wow & Flutter and Ring Modulator.
+- Modulation: chorus, flanger, phaser, tremolo, stereo Auto-Pan, vibrato, Tape Wow & Flutter, dual-rotor Rotary Speaker and Ring Modulator.
 - Multiband dynamics: linked three-band compressor with independent low/mid/high gain reduction.
 - Time/space: stereo delay with feedback filtering and ping-pong routing; algorithmic room reverb, a separate dense-delay Plate Reverb a long-decay Hall Reverb (stage 99; CI verified in build #149).
 - Spatial: mid/side Stereo Widener and Bass Mono (low-frequency side reduction with preserved upper stereo).
