@@ -27,6 +27,9 @@ private:
     juce::Slider tremoloRateSlider, tremoloDepthSlider, tremoloShapeSlider, tremoloStereoSlider, tremoloMixSlider;
     juce::Slider vibratoRateSlider, vibratoDepthSlider, vibratoStereoSlider, vibratoMixSlider;
     juce::Slider tapeWowRateSlider, tapeWowDepthSlider, tapeFlutterRateSlider, tapeFlutterDepthSlider, tapeWowStereoSlider, tapeWowMixSlider;
+    juce::Slider multibandLowSlider, multibandHighSlider, multibandThresholdSlider, multibandRatioSlider, multibandAttackSlider, multibandReleaseSlider, multibandMixSlider;
+    juce::ToggleButton multibandButton { "THREE-BAND COMPRESSOR ENABLE" };
+    juce::Label multibandLowLabel, multibandHighLabel, multibandThresholdLabel, multibandRatioLabel, multibandAttackLabel, multibandReleaseLabel, multibandMixLabel;
     juce::ToggleButton tapeWowButton { "TAPE WOW & FLUTTER ENABLE" };
     juce::Label tapeWowRateLabel, tapeWowDepthLabel, tapeFlutterRateLabel, tapeFlutterDepthLabel, tapeWowStereoLabel, tapeWowMixLabel;
     juce::Slider delayTimeSlider, delayFeedbackSlider, delayToneSlider, delayMixSlider;
@@ -103,6 +106,8 @@ private:
     std::unique_ptr<SliderAttachment> vibratoRateAttachment, vibratoDepthAttachment, vibratoStereoAttachment, vibratoMixAttachment;
     std::unique_ptr<SliderAttachment> tapeWowRateAttachment, tapeWowDepthAttachment, tapeFlutterRateAttachment, tapeFlutterDepthAttachment, tapeWowStereoAttachment, tapeWowMixAttachment;
     std::unique_ptr<ButtonAttachment> tapeWowAttachment;
+    std::unique_ptr<ButtonAttachment> multibandAttachment;
+    std::unique_ptr<SliderAttachment> multibandLowAttachment, multibandHighAttachment, multibandThresholdAttachment, multibandRatioAttachment, multibandAttackAttachment, multibandReleaseAttachment, multibandMixAttachment;
     std::unique_ptr<SliderAttachment> delayTimeAttachment, delayFeedbackAttachment, delayToneAttachment, delayMixAttachment;
     std::unique_ptr<SliderAttachment> reverbDecayAttachment, reverbDampingAttachment, reverbWidthAttachment, reverbMixAttachment;
     std::unique_ptr<SliderAttachment> plateDecayAttachment, plateDampingAttachment, plateWidthAttachment, plateMixAttachment;
