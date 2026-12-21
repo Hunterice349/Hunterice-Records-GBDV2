@@ -65,6 +65,13 @@ int main()
     near (fuzzSample (0.5f, 4.0f, -2.0f), fuzzSample (0.5f, 4.0f, -1.0f), 1.0e-6f, "fuzz bias lower clamp");
     near (fuzzSample (0.5f, 4.0f, 2.0f), fuzzSample (0.5f, 4.0f, 1.0f), 1.0e-6f, "fuzz bias upper clamp");
 
+    near (harmonicExciterDelta (0.0f, 4.0f, 0.5f), 0.0f, 1.0e-6f, "exciter silence remains silent");
+    near (harmonicExciterDelta (0.2f, 1.0f, 0.5f), 0.0f, 1.0e-6f, "exciter unity drive adds no harmonics");
+    check (std::isfinite (harmonicExciterDelta (0.8f, 8.0f, 0.8f)), "exciter output remains finite");
+    check (std::abs (harmonicExciterDelta (0.8f, 8.0f, 0.8f)) > std::abs (harmonicExciterDelta (0.8f, 2.0f, 0.8f)), "exciter drive increases harmonic delta");
+    near (harmonicExciterDelta (0.8f, 8.0f, -1.0f), harmonicExciterDelta (0.8f, 8.0f, 0.0f), 1.0e-6f, "exciter warmth lower clamp");
+    near (harmonicExciterDelta (std::numeric_limits<float>::infinity(), 8.0f, 0.5f), 0.0f, 1.0e-6f, "exciter rejects non-finite input");
+
     near (saturationSample (0.0f, 8.0f, 0.5f), 0.0f, 1.0e-6f, "saturation zero input");
     near (saturationSample (0.2f, 5.0f, 0.5f), -saturationSample (-0.2f, 5.0f, 0.5f), 1.0e-6f, "saturation odd symmetry");
     check (std::abs (saturationSample (1.0f, 12.0f, 0.5f)) < 1.0f, "saturation bounded peak");
