@@ -143,7 +143,7 @@ private:
             const float delayed = line[static_cast<size_t> (pos)];
             dampingStates[ch][i] += (1.0f - damp) * (delayed - dampingStates[ch][i]);
             const float delaySeconds = static_cast<float> (line.size() / sampleRate);
-            const float feedback = juce::jlimit (0.0f, 0.97f, std::pow (10.0f, -3.0f * delaySeconds / safeDecay));
+            const float feedback = gbdv::dsp::reverbFeedbackForRt60 (delaySeconds, safeDecay, 0.97f);
             line[static_cast<size_t> (pos)] = juce::jlimit (-8.0f, 8.0f, input * 0.18f + dampingStates[ch][i] * feedback);
             if (++pos >= static_cast<int> (line.size())) pos = 0;
             sum += delayed * 0.125f;
