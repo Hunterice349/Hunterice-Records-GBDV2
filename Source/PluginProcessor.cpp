@@ -932,6 +932,11 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     hallDecaySmoother.skip (samples);
     hallDampingSmoother.skip (samples);
     hallWidthSmoother.skip (samples);
+    // Attack/release time constants are evaluated once per block, not exp()'d per sample.
+    multibandAttackSmoother.skip (samples);
+    multibandReleaseSmoother.skip (samples);
+    const float multibandAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * multibandAttackSmoother.getCurrentValue() * 0.001f));
+    const float multibandReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * multibandReleaseSmoother.getCurrentValue() * 0.001f));
 
     // Input trim -> polarity -> 3-band EQ -> gate -> expander -> compressor -> drive -> modulation -> delay -> reverb -> master -> limiter -> balance.
     for (int i = 0; i < samples; ++i)
@@ -1190,11 +1195,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         const float mbHighCoeff = multibandHighCoeffSmoother.getNextValue();
         const float mbThreshold = multibandThresholdSmoother.getNextValue();
         const float mbRatio = multibandRatioSmoother.getNextValue();
-        const float mbAttack = multibandAttackSmoother.getNextValue();
-        const float mbRelease = multibandReleaseSmoother.getNextValue();
         const float mbMix = multibandMixSmoother.getNextValue();
-        const float mbAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * mbAttack * 0.001f));
-        const float mbReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * mbRelease * 0.001f));
         std::array<std::array<float, 3>, 2> mbBands {};
         std::array<float, 3> mbDetector { 0.0f, 0.0f, 0.0f };
         for (int ch = 0; ch < channels; ++ch)
@@ -1212,7 +1213,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         for (int band = 0; band < 3; ++band)
         {
             const auto b = static_cast<size_t> (band);
-            const float coeff = mbDetector[b] > multibandEnvelope[b] ? mbAttackCoeff : mbReleaseCoeff;
+            const float coeff = mbDetector[b] > multibandEnvelope[b] ? multibandAttackCoeff : multibandReleaseCoeff;
             multibandEnvelope[b] += coeff * (mbDetector[b] - multibandEnvelope[b]);
             multibandGain[b] = gbdv::dsp::multibandCompressorGain (multibandEnvelope[b], mbThreshold, mbRatio);
         }
