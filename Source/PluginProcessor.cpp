@@ -956,6 +956,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     multibandReleaseSmoother.skip (samples);
     const float multibandAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * multibandAttackSmoother.getCurrentValue() * 0.001f));
     const float multibandReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * multibandReleaseSmoother.getCurrentValue() * 0.001f));
+    const float rotarySplitCoeff = gbdv::dsp::onePoleLowpassCoefficient (700.0f, static_cast<float> (processingSampleRate));
 
     // Input trim -> polarity -> 3-band EQ -> gate -> expander -> compressor -> drive -> modulation -> delay -> reverb -> master -> limiter -> balance.
     for (int i = 0; i < samples; ++i)
