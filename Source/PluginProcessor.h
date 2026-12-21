@@ -89,6 +89,89 @@ private:
 };
 
 
+class HallReverbEngine
+{
+public:
+    void prepare (double rate)
+    {
+        sampleRate = juce::jlimit (8000.0, 192000.0, rate);
+        const double combMs[8] = { 43.1, 47.9, 53.3, 59.1, 61.7, 67.1, 71.9, 79.3 };
+        const double allpassMs[4] = { 3.7, 6.1, 8.3, 11.1 };
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            for (int i = 0; i < 8; ++i)
+            {
+                const double ms = combMs[i] + (ch == 1 ? 1.07 + i * 0.23 : 0.0);
+                combBuffers[ch][i].assign (static_cast<size_t> (juce::jmax (8, juce::roundToInt (sampleRate * ms * 0.001))), 0.0f);
+            }
+            for (int i = 0; i < 4; ++i)
+            {
+                const double ms = allpassMs[i] + (ch == 1 ? 0.61 + i * 0.19 : 0.0);
+                allpassBuffers[ch][i].assign (static_cast<size_t> (juce::jmax (8, juce::roundToInt (sampleRate * ms * 0.001))), 0.0f);
+            }
+        }
+        reset();
+    }
+    void reset()
+    {
+        for (auto& channel : combBuffers) for (auto& line : channel) std::fill (line.begin(), line.end(), 0.0f);
+        for (auto& channel : allpassBuffers) for (auto& line : channel) std::fill (line.begin(), line.end(), 0.0f);
+        combPositions = {}; allpassPositions = {}; dampingStates = {};
+    }
+    void process (float inL, float inR, float& outL, float& outR, float decaySeconds, float damping, float width, bool stereo)
+    {
+        outL = processChannel (0, stereo ? 0.88f * inL + 0.12f * inR : inL, decaySeconds, damping);
+        outR = stereo ? processChannel (1, 0.88f * inR + 0.12f * inL, decaySeconds, damping) : outL;
+        if (stereo)
+        {
+            const float mid = 0.5f * (outL + outR);
+            const float side = 0.5f * (outL - outR) * juce::jlimit (0.0f, 1.5f, width);
+            outL = mid + side; outR = mid - side;
+        }
+    }
+private:
+    float processChannel (int ch, float input, float decay, float damping)
+    {
+        const float safeDecay = juce::jlimit (0.5f, 15.0f, std::isfinite (decay) ? decay : 5.0f);
+        const float damp = juce::jlimit (0.0f, 0.98f, std::isfinite (damping) ? damping : 0.4f);
+        float sum = 0.0f;
+        for (int i = 0; i < 8; ++i)
+        {
+            auto& line = combBuffers[ch][i];
+            if (line.empty()) continue;
+            auto& pos = combPositions[ch][i];
+            const float delayed = line[static_cast<size_t> (pos)];
+            dampingStates[ch][i] += (1.0f - damp) * (delayed - dampingStates[ch][i]);
+            const float delaySeconds = static_cast<float> (line.size() / sampleRate);
+            const float feedback = juce::jlimit (0.0f, 0.97f, std::pow (10.0f, -3.0f * delaySeconds / safeDecay));
+            line[static_cast<size_t> (pos)] = juce::jlimit (-8.0f, 8.0f, input * 0.18f + dampingStates[ch][i] * feedback);
+            if (++pos >= static_cast<int> (line.size())) pos = 0;
+            sum += delayed * 0.125f;
+        }
+        float value = sum;
+        for (int i = 0; i < 4; ++i)
+        {
+            auto& line = allpassBuffers[ch][i];
+            if (line.empty()) continue;
+            auto& pos = allpassPositions[ch][i];
+            const float delayed = line[static_cast<size_t> (pos)];
+            const float y = delayed - 0.72f * value;
+            line[static_cast<size_t> (pos)] = juce::jlimit (-8.0f, 8.0f, value + 0.72f * y);
+            if (++pos >= static_cast<int> (line.size())) pos = 0;
+            value = y;
+        }
+        return std::isfinite (value) ? value : 0.0f;
+    }
+    double sampleRate = 44100.0;
+    std::array<std::array<std::vector<float>, 8>, 2> combBuffers;
+    std::array<std::array<std::vector<float>, 4>, 2> allpassBuffers;
+    std::array<std::array<int, 8>, 2> combPositions {};
+    std::array<std::array<int, 4>, 2> allpassPositions {};
+    std::array<std::array<float, 8>, 2> dampingStates {};
+};
+
+
+
 class HuntericeGPProcessor final : public juce::AudioProcessor
 {
 public:
@@ -151,6 +234,8 @@ private:
     juce::Reverb reverb;
     PlateReverbEngine plateReverb;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> plateDecaySmoother, plateDampingSmoother, plateWidthSmoother, plateMixSmoother;
+    HallReverbEngine hallReverb;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> hallDecaySmoother, hallDampingSmoother, hallWidthSmoother, hallMixSmoother;
     std::array<gbdv::dsp::BiquadCoefficients, 3> eqCoefficients {};
     std::array<std::array<gbdv::dsp::BiquadState, 3>, 2> eqStates {};
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> eqMixSmoother;
