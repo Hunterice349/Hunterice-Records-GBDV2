@@ -8,9 +8,9 @@ A compact, Windows-first VST3 universal audio multi-processor for guitar, bass, 
 - Linked stereo/mono gate, downward expander and compressor with smoothed gain transitions.
 - Lookahead sample-peak limiter with adjustable ceiling/release, linked detection, 5 ms latency reporting and click-smoothed enable/disable. This is not an oversampled true-peak limiter.
 - Input and master gain stages with 20 ms smoothing; polarity inversion and stereo balance.
-- Fixed-path DSP effects: gate, expander, compressor, sample-peak limiter, Transient Shaper, overdrive, distortion, fuzz, saturation, chorus, flanger, phaser, tremolo, stereo Auto-Pan, vibrato, modulated two-pole Auto Filter, Bitcrusher with bit-depth and sample-rate reduction, sine-carrier Ring Modulator, split-band De-Esser, envelope-controlled Auto-Wah, stereo delay with ping-pong routing, algorithmic room reverb, three-band parametric peaking EQ, low/high shelving EQ, gentle 6 dB/oct high-pass and low-pass filters, notch filter, Tilt EQ and mid/side Stereo Widener.
+- Fixed-path DSP effects: gate, expander, compressor, sample-peak limiter, Transient Shaper, overdrive, distortion, fuzz, saturation, parallel Harmonic Exciter, chorus, flanger, phaser, tremolo, stereo Auto-Pan, vibrato, modulated two-pole Auto Filter, Bitcrusher with bit-depth and sample-rate reduction, sine-carrier Ring Modulator, split-band De-Esser, envelope-controlled Auto-Wah, stereo delay with ping-pong routing, algorithmic room reverb, three-band parametric peaking EQ, low/high shelving EQ, gentle 6 dB/oct high-pass and low-pass filters, notch filter, Tilt EQ and mid/side Stereo Widener.
 - Latest verified CI build #109 succeeded: Windows x64 VST3 compiled, DSP tests passed and the VST3 artifact was uploaded. [Actions run #109](https://github.com/Hunterice349/Hunterice-Records-GBDV2/actions/runs/50807104568). This confirms CI packaging, not operation inside FL Studio.
-- Stages 88–94 are CI-verified, including Auto-Wah (build #107) and stereo Auto-Pan (build #109).
+- Stages 88–94 are CI-verified, including Auto-Wah (build #107) and stereo Auto-Pan (build #109). Stage 95 adds the parallel Harmonic Exciter and is awaiting CI verification.
 - Important limitation: the current processor is still a fixed sequential signal path. The full reorderable chain, library insertion workflow, six-knob context mapping and preset browser are not yet implemented.
 
 ## Product control layout
@@ -24,7 +24,7 @@ The intended design is input trim → ordered, reorderable effect chain → outp
 ## Effect catalogue
 - Utility: trim, polarity, stereo balance and gate.
 - Dynamics: expander, compressor, sample-peak limiter and Transient Shaper (stage 88; CI verified).
-- Drive: overdrive, distortion, fuzz and saturation.
+- Drive: overdrive, distortion, fuzz, saturation and parallel Harmonic Exciter.
 - Filters/EQ: three-band parametric EQ, low/high shelving EQ, gentle high-pass and low-pass filters, notch filter, Tilt EQ and modulated Auto Filter.
 - Envelope effects: Auto-Wah with a resonant state-variable band-pass filter.
 - Modulation: chorus, flanger, phaser, tremolo, stereo Auto-Pan, vibrato and Ring Modulator.
