@@ -23,6 +23,9 @@ The three-band parametric peaking EQ provides independent low/mid/high frequency
 ## Bitcrusher (stage 90 — CI verified in build #92)
 Bitcrusher provides a symmetric 4–16 bit quantizer and sample-and-hold downsampling from 1x to 32x. Per-channel held samples, bounded integer counters, smoothed bit-depth/rate/mix parameters and a dry/wet blend avoid callback allocation and keep the effect bypassed by default. It is intentionally a digital lo-fi effect; no oversampling or anti-alias reconstruction is claimed. Windows x64 CI build #92 passed, including DSP tests and artifact packaging; DAW validation remains outstanding.
 
+## Auto-Wah (stage 93 — CI verification pending)
+An envelope-controlled wah uses a topology-preserving-transform state-variable band-pass filter. The linked mono/stereo input envelope sweeps the centre frequency upward over a bounded 0.5–4 octave range. Base frequency, sweep range, sensitivity, resonance and wet/dry mix are adjustable and smoothed. The filter uses two state variables per channel, no delay buffers and no callback allocation. It is bypassed by default; host/DAW listening and CPU validation remain outstanding.
+
 ## De-Esser (stage 92 — CI verified in build #96)
 A split-band de-esser detects linked high-frequency energy above an adjustable 3.5–12 kHz crossover and attenuates only that band. Threshold and maximum reduction are adjustable; reduction is capped at 18 dB. The detector uses a 1 ms attack and 80 ms release. Frequency, threshold, amount and enable mix are smoothed. The effect adds no latency or delay buffers and is bypassed by default. It is a compact broadband detector/split-band reducer, not a multiband dynamics processor.
 
@@ -36,7 +39,7 @@ The Auto Filter is a two-cascade one-pole low-pass (12 dB/octave nominal) with s
 The Stereo Widener uses a mid/side width control from 0% (mono fold-down) through 100% (identity) to 200% (double side component). It is active only for stereo layouts; mono processing is unchanged. Width is smoothed over 20 ms and enable/disable over 10 ms. The widened signal is placed after master gain and before the existing linked sample-peak lookahead limiter, so width increases are included in peak detection. It adds no buffers, latency, or callback allocations. The first CI attempt failed a DSP assertion; the corrected assertion passed in build #88.
 
 ## Signal and processing model
-Current implementation (fixed path, not yet reorderable): input trim → polarity inversion → three-band peaking EQ → low/high shelving EQ → gentle high-pass → gentle low-pass → notch filter → Tilt EQ → linked gate → linked downward expander → linked Transient Shaper → Bitcrusher → modulated two-pole Auto Filter → linked compressor → overdrive → distortion → fuzz → saturation → chorus → flanger → phaser → tremolo → vibrato → Ring Modulator → stereo delay → algorithmic room reverb → output/master gain → stereo widener → 5 ms lookahead sample-peak limiter → stereo balance. The limiter reports fixed latency even while bypassed to avoid host latency jumps. It is a sample-peak limiter, not an oversampled true-peak limiter.
+Current implementation (fixed path, not yet reorderable): input trim → polarity inversion → three-band peaking EQ → low/high shelving EQ → gentle high-pass → gentle low-pass → notch filter → Tilt EQ → linked gate → linked downward expander → linked Transient Shaper → Bitcrusher → modulated two-pole Auto Filter → envelope-controlled Auto-Wah → split-band De-Esser → linked compressor → overdrive → distortion → fuzz → saturation → chorus → flanger → phaser → tremolo → vibrato → Ring Modulator → stereo delay → algorithmic room reverb → output/master gain → stereo widener → 5 ms lookahead sample-peak limiter → stereo balance. The limiter reports fixed latency even while bypassed to avoid host latency jumps. It is a sample-peak limiter, not an oversampled true-peak limiter.
 
 The intended chain is modular and reorderable, but this engine is not implemented yet. The current effects run in the fixed order stated above. Do not describe the current UI as an effect library or a reorderable chain. A future chain engine must use bounded slots and CPU/resource guards; insertion and reordering must update the visual and DSP order atomically.
 
@@ -100,6 +103,9 @@ Stage 91 adds a sine-carrier Ring Modulator with frequency, stereo phase spread 
 
 ### Stage 5 — Modulation, time and spatial effects
 Chorus, flanger, phaser, tremolo, vibrato, stereo delay, algorithmic room reverb and Stereo Widener are implemented in the fixed DSP path with successful Windows CI builds. These tests do not replace full callback stress tests or DAW validation.
+
+### Stage 6d — Auto-Wah
+Stage 93 adds an envelope-controlled TPT state-variable band-pass wah with adjustable base frequency, sweep range, sensitivity, resonance and mix. CI verification is pending.
 
 ### Stage 6c — De-Esser (complete)
 Stage 92 adds a split-band De-Esser with linked high-frequency detection, adjustable crossover, threshold and bounded reduction. Windows x64 CI build #96 passed, including DSP tests and artifact packaging; DAW validation remains outstanding.
