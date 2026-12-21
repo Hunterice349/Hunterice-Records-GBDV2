@@ -788,10 +788,10 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             const int b = (a - 1 + size) % size;
             return gbdv::dsp::linearInterpolate (line[static_cast<size_t> (a)], line[static_cast<size_t> (b)], fraction);
         };
-        const float delayedLeft = channels > 0 ? readDelay (0) : 0.0f;
-        const float delayedRight = channels > 1 ? readDelay (1) : 0.0f;
-        const float filteredLeft = delayToneState[0] += delayToneCoefficient * (delayedLeft - delayToneState[0]);
-        const float filteredRight = delayToneState[1] += delayToneCoefficient * (delayedRight - delayToneState[1]);
+        const float delayEchoLeft = channels > 0 ? readDelay (0) : 0.0f;
+        const float delayEchoRight = channels > 1 ? readDelay (1) : 0.0f;
+        const float filteredLeft = delayToneState[0] += delayToneCoefficient * (delayEchoLeft - delayToneState[0]);
+        const float filteredRight = delayToneState[1] += delayToneCoefficient * (delayEchoRight - delayToneState[1]);
         const float dryLeft = channels > 0 ? data[0][i] : 0.0f;
         const float dryRight = channels > 1 ? data[1][i] : 0.0f;
         if (channels > 0)
@@ -799,14 +799,14 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             const float feedbackInput = delayPingPong && channels > 1 ? filteredRight : filteredLeft;
             delayBuffer[0][static_cast<size_t> (delayWritePosition)] =
                 gbdv::dsp::delayFeedbackSample (dryLeft, feedbackInput, delayFeedbackValue);
-            data[0][i] = gbdv::dsp::delayMixSample (dryLeft, delayedLeft, delayMixValue);
+            data[0][i] = gbdv::dsp::delayMixSample (dryLeft, delayEchoLeft, delayMixValue);
         }
         if (channels > 1)
         {
             const float feedbackInput = delayPingPong ? filteredLeft : filteredRight;
             delayBuffer[1][static_cast<size_t> (delayWritePosition)] =
                 gbdv::dsp::delayFeedbackSample (dryRight, feedbackInput, delayFeedbackValue);
-            data[1][i] = gbdv::dsp::delayMixSample (dryRight, delayedRight, delayMixValue);
+            data[1][i] = gbdv::dsp::delayMixSample (dryRight, delayEchoRight, delayMixValue);
         }
         if (++delayWritePosition >= static_cast<int> (delayBuffer[0].size())) delayWritePosition = 0;
 
