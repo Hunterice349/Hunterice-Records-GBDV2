@@ -85,6 +85,8 @@ private:
     std::array<float, 2> tiltLowState { 0.0f, 0.0f };
     float tiltPivotCoefficient = 0.0f;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> stereoWidthSmoother, stereoWidenerMixSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> bassMonoCoefficientSmoother, bassMonoAmountSmoother, bassMonoMixSmoother;
+    std::array<float, 2> bassMonoLowState { 0.0f, 0.0f };
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> transientAttackSmoother, transientSustainSmoother, transientMixSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> autoFilterCutoffSmoother, autoFilterRateSmoother, autoFilterDepthSmoother, autoFilterEnvelopeAmountSmoother, autoFilterMixSmoother;
     std::array<float, 2> autoFilterState1 { 0.0f, 0.0f }, autoFilterState2 { 0.0f, 0.0f };

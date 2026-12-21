@@ -44,11 +44,14 @@ A sine-carrier ring modulator multiplies the signal by a continuous 20–2000 Hz
 ## Auto Filter (stage 89 — CI verified in build #91)
 The Auto Filter is a two-cascade one-pole low-pass (12 dB/octave nominal) with sine LFO and linked input-envelope modulation. The cutoff is bounded below 40% of sample rate and below 18 kHz; base cutoff, rate, depth, envelope amount and mix are smoothed. LFO and envelope each move the cutoff by up to two octaves. It uses two per-channel states and a linked envelope follower, with no delay buffers or callback allocation. It is intentionally non-resonant, not a ladder filter.
 
+## Bass Mono (stage 97 — CI verification pending)
+Bass Mono uses a smoothed one-pole low-pass crossover (60–300 Hz) to estimate the low band in each channel, then reduces only that band's side component while retaining the mid component. Frequencies above the crossover retain their original stereo difference. Amount is adjustable from 0–100%, bypass is off by default, and the stage is placed after Stereo Widener and before the linked sample-peak limiter so the limiter sees the final stereo image. It uses two scalar low-pass states, no delay buffers, no callback allocations and no added latency. Mono layouts are unchanged.
+
 ## Stereo Widener (stage 87 — CI verified in build #88)
 The Stereo Widener uses a mid/side width control from 0% (mono fold-down) through 100% (identity) to 200% (double side component). It is active only for stereo layouts; mono processing is unchanged. Width is smoothed over 20 ms and enable/disable over 10 ms. The widened signal is placed after master gain and before the existing linked sample-peak lookahead limiter, so width increases are included in peak detection. It adds no buffers, latency, or callback allocations. The first CI attempt failed a DSP assertion; the corrected assertion passed in build #88.
 
 ## Signal and processing model
-Current implementation (fixed path, not yet reorderable): input trim → polarity inversion → three-band peaking EQ → low/high shelving EQ → gentle high-pass → gentle low-pass → 12 dB/octave Butterworth high-pass → 12 dB/octave Butterworth low-pass → notch filter → Tilt EQ → linked gate → linked downward expander → linked Transient Shaper → Bitcrusher → modulated two-pole Auto Filter → envelope-controlled Auto-Wah → split-band De-Esser → linked compressor → overdrive → distortion → fuzz → saturation → parallel Harmonic Exciter → chorus → flanger → phaser → tremolo → stereo Auto-Pan → vibrato → Ring Modulator → stereo delay → algorithmic room reverb → output/master gain → stereo widener → 5 ms lookahead sample-peak limiter → stereo balance. The limiter reports fixed latency even while bypassed to avoid host latency jumps. It is a sample-peak limiter, not an oversampled true-peak limiter.
+Current implementation (fixed path, not yet reorderable): input trim → polarity inversion → three-band peaking EQ → low/high shelving EQ → gentle high-pass → gentle low-pass → 12 dB/octave Butterworth high-pass → 12 dB/octave Butterworth low-pass → notch filter → Tilt EQ → linked gate → linked downward expander → linked Transient Shaper → Bitcrusher → modulated two-pole Auto Filter → envelope-controlled Auto-Wah → split-band De-Esser → linked compressor → overdrive → distortion → fuzz → saturation → parallel Harmonic Exciter → chorus → flanger → phaser → tremolo → stereo Auto-Pan → vibrato → Ring Modulator → stereo delay → algorithmic room reverb → output/master gain → stereo widener → Bass Mono → 5 ms lookahead sample-peak limiter → stereo balance. The limiter reports fixed latency even while bypassed to avoid host latency jumps. It is a sample-peak limiter, not an oversampled true-peak limiter.
 
 The intended chain is modular and reorderable, but this engine is not implemented yet. The current effects run in the fixed order stated above. Do not describe the current UI as an effect library or a reorderable chain. A future chain engine must use bounded slots and CPU/resource guards; insertion and reordering must update the visual and DSP order atomically.
 
@@ -60,7 +63,7 @@ The intended chain is modular and reorderable, but this engine is not implemente
 4a. Drive enhancement: parallel Harmonic Exciter.
 5. Modulation: chorus, flanger, phaser, tremolo, stereo Auto-Pan, vibrato and Ring Modulator.
 6. Time/space: stereo delay with ping-pong routing and algorithmic room reverb.
-7. Spatial: mid/side Stereo Widener.
+7. Spatial: mid/side Stereo Widener and Bass Mono low-frequency side reduction.
 8. Planned: steeper filter variants, plate/hall reverb, amp models, cabinet convolution/IR loader, bass shaping and vocal/creative transformations.
 
 ## Six-knob mapping

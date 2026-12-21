@@ -33,6 +33,9 @@ private:
     juce::Slider lowShelfFrequencySlider, lowShelfGainSlider, lowShelfSlopeSlider, highShelfFrequencySlider, highShelfGainSlider, highShelfSlopeSlider;
     juce::Slider highpassCutoffSlider, lowpassCutoffSlider, steepHighpassCutoffSlider, steepLowpassCutoffSlider, notchFrequencySlider, notchQSlider, tiltAmountSlider;
     juce::ToggleButton steepHighpassButton { "12 dB/OCT HIGH-PASS ENABLE" }, steepLowpassButton { "12 dB/OCT LOW-PASS ENABLE" };
+    juce::ToggleButton bassMonoButton { "BASS MONO ENABLE" };
+    juce::Slider bassMonoCutoffSlider, bassMonoAmountSlider;
+    juce::Label bassMonoCutoffLabel, bassMonoAmountLabel;
     juce::Label steepHighpassCutoffLabel, steepLowpassCutoffLabel;
     juce::Slider transientAttackSlider, transientSustainSlider, autoFilterCutoffSlider, autoFilterRateSlider, autoFilterDepthSlider, autoFilterEnvelopeSlider, autoFilterMixSlider;
     juce::Slider bitcrusherBitsSlider, bitcrusherRateSlider, bitcrusherMixSlider;
@@ -108,7 +111,8 @@ private:
     std::unique_ptr<ButtonAttachment> autoPanAttachment;
     std::unique_ptr<ButtonAttachment> bitcrusherAttachment, ringModAttachment;
     std::unique_ptr<ButtonAttachment> autoFilterAttachment;
-    std::unique_ptr<ButtonAttachment> eqAttachment, shelfEqAttachment, highpassAttachment, lowpassAttachment, steepHighpassAttachment, steepLowpassAttachment, notchAttachment, tiltAttachment, stereoWidenerAttachment, transientShaperAttachment;
+    std::unique_ptr<ButtonAttachment> eqAttachment, shelfEqAttachment, highpassAttachment, lowpassAttachment, steepHighpassAttachment, steepLowpassAttachment, notchAttachment, tiltAttachment, stereoWidenerAttachment, transientShaperAttachment, bassMonoAttachment;
+    std::unique_ptr<SliderAttachment> bassMonoCutoffAttachment, bassMonoAmountAttachment;
     std::unique_ptr<ButtonAttachment> polarityAttachment, gateAttachment, expanderAttachment, compAttachment, limiterAttachment, overdriveAttachment, distortionAttachment, fuzzAttachment, saturationAttachment, chorusAttachment, flangerAttachment, phaserAttachment, tremoloAttachment, vibratoAttachment, delayAttachment, pingPongAttachment, reverbAttachment;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HuntericeGPEditor)
 };

@@ -26,6 +26,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
         juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("stereoWidenerEnabled", "Stereo Widener", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("stereoWidth", "Stereo Width", juce::NormalisableRange<float> (0.0f, 200.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("bassMonoEnabled", "Bass Mono", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("bassMonoCutoff", "Bass Mono Crossover", juce::NormalisableRange<float> (60.0f, 300.0f, 0.1f, 0.5f), 120.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("bassMonoAmount", "Bass Mono Amount", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("transientShaperEnabled", "Transient Shaper", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("transientAttack", "Transient Attack", juce::NormalisableRange<float> (-100.0f, 100.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("transientSustain", "Transient Sustain", juce::NormalisableRange<float> (-100.0f, 100.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
@@ -370,6 +373,13 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     stereoWidthSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("stereoWidth")->load());
     stereoWidenerMixSmoother.reset (processingSampleRate, 0.01);
     stereoWidenerMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("stereoWidenerEnabled")->load() > 0.5f ? 1.0f : 0.0f);
+    bassMonoCoefficientSmoother.reset (processingSampleRate, 0.02);
+    bassMonoCoefficientSmoother.setCurrentAndTargetValue (gbdv::dsp::onePoleLowpassCoefficient (parameters.getRawParameterValue ("bassMonoCutoff")->load(), static_cast<float> (processingSampleRate)));
+    bassMonoAmountSmoother.reset (processingSampleRate, 0.02);
+    bassMonoAmountSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("bassMonoAmount")->load());
+    bassMonoMixSmoother.reset (processingSampleRate, 0.01);
+    bassMonoMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("bassMonoEnabled")->load() > 0.5f ? 1.0f : 0.0f);
+    bassMonoLowState = {};
     transientAttackSmoother.reset (processingSampleRate, 0.02);
     transientSustainSmoother.reset (processingSampleRate, 0.02);
     transientMixSmoother.reset (processingSampleRate, 0.01);
@@ -535,6 +545,9 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     balanceRightSmoother.setTargetValue (balance < 0.0f ? 1.0f + balance / 100.0f : 1.0f);
     stereoWidthSmoother.setTargetValue (parameters.getRawParameterValue ("stereoWidth")->load());
     stereoWidenerMixSmoother.setTargetValue (parameters.getRawParameterValue ("stereoWidenerEnabled")->load() > 0.5f ? 1.0f : 0.0f);
+    bassMonoCoefficientSmoother.setTargetValue (gbdv::dsp::onePoleLowpassCoefficient (parameters.getRawParameterValue ("bassMonoCutoff")->load(), static_cast<float> (processingSampleRate)));
+    bassMonoAmountSmoother.setTargetValue (parameters.getRawParameterValue ("bassMonoAmount")->load());
+    bassMonoMixSmoother.setTargetValue (parameters.getRawParameterValue ("bassMonoEnabled")->load() > 0.5f ? 1.0f : 0.0f);
     transientAttackSmoother.setTargetValue (parameters.getRawParameterValue ("transientAttack")->load());
     transientSustainSmoother.setTargetValue (parameters.getRawParameterValue ("transientSustain")->load());
     transientMixSmoother.setTargetValue (parameters.getRawParameterValue ("transientShaperEnabled")->load() > 0.5f ? 1.0f : 0.0f);
@@ -1366,6 +1379,18 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             const auto widened = gbdv::dsp::stereoWidenerSample (preLimiterLeft, preLimiterRight, width);
             preLimiterLeft += mix * (widened.left - preLimiterLeft);
             preLimiterRight += mix * (widened.right - preLimiterRight);
+        }
+        // Centre low frequencies after widening and before limiter peak detection.
+        if (channels == 2)
+        {
+            const float coefficient = bassMonoCoefficientSmoother.getNextValue();
+            const float amount = bassMonoAmountSmoother.getNextValue();
+            const float mix = bassMonoMixSmoother.getNextValue();
+            const float lowLeft = gbdv::dsp::onePoleLowpassSample (preLimiterLeft, coefficient, bassMonoLowState[0]);
+            const float lowRight = gbdv::dsp::onePoleLowpassSample (preLimiterRight, coefficient, bassMonoLowState[1]);
+            const auto centred = gbdv::dsp::bassMonoSample (preLimiterLeft, preLimiterRight, lowLeft, lowRight, amount);
+            preLimiterLeft += mix * (centred.left - preLimiterLeft);
+            preLimiterRight += mix * (centred.right - preLimiterRight);
         }
         const float limiterDetector = juce::jmax (std::abs (preLimiterLeft), std::abs (preLimiterRight));
 

@@ -222,6 +222,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupLinear (tiltAmountSlider, tiltAmountLabel, "TILT AMOUNT (DARK / BRIGHT)", " dB", -12.0, 12.0, 0.1);
     setupLinear (stereoWidthSlider, stereoWidthLabel, "STEREO WIDTH (0 MONO / 100 NORMAL / 200 WIDE)", " %", 0.0, 200.0, 0.1);
     stereoWidthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "stereoWidth", stereoWidthSlider);
+    setupLinear (bassMonoCutoffSlider, bassMonoCutoffLabel, "BASS MONO CROSSOVER", " Hz", 60.0, 300.0, 0.1);
+    setupLinear (bassMonoAmountSlider, bassMonoAmountLabel, "BASS MONO AMOUNT", " %", 0.0, 100.0, 0.1);
+    bassMonoCutoffAttachment = std::make_unique<SliderAttachment> (processor.parameters, "bassMonoCutoff", bassMonoCutoffSlider);
+    bassMonoAmountAttachment = std::make_unique<SliderAttachment> (processor.parameters, "bassMonoAmount", bassMonoAmountSlider);
     setupLinear (transientAttackSlider, transientAttackLabel, "TRANSIENT ATTACK", " %", -100.0, 100.0, 0.1);
     setupLinear (transientSustainSlider, transientSustainLabel, "TRANSIENT SUSTAIN", " %", -100.0, 100.0, 0.1);
     transientAttackAttachment = std::make_unique<SliderAttachment> (processor.parameters, "transientAttack", transientAttackSlider);
@@ -327,6 +331,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (notchButton, "NOTCH FILTER ENABLE");
     setupButton (tiltButton, "TILT EQ ENABLE");
     setupButton (stereoWidenerButton, "STEREO WIDENER ENABLE");
+    setupButton (bassMonoButton, "BASS MONO ENABLE");
     setupButton (transientShaperButton, "TRANSIENT SHAPER ENABLE");
     setupButton (autoFilterButton, "AUTO FILTER ENABLE");
     setupButton (bitcrusherButton, "BITCRUSHER ENABLE");
@@ -360,6 +365,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     notchAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "notchEnabled", notchButton);
     tiltAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "tiltEnabled", tiltButton);
     stereoWidenerAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "stereoWidenerEnabled", stereoWidenerButton);
+    bassMonoAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "bassMonoEnabled", bassMonoButton);
     transientShaperAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "transientShaperEnabled", transientShaperButton);
     autoFilterAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "autoFilterEnabled", autoFilterButton);
 }
@@ -619,5 +625,10 @@ void HuntericeGPEditor::resized()
     steepLowpassButton.setBounds (s (390), s (4100), s (350), s (28));
     steepLowpassCutoffLabel.setBounds (s (420), s (4140), s (280), s (17));
     steepLowpassCutoffSlider.setBounds (s (415), s (4158), s (300), s (45));
+    bassMonoButton.setBounds (s (210), s (4210), s (380), s (24));
+    bassMonoCutoffLabel.setBounds (s (45), s (4238), s (300), s (17));
+    bassMonoCutoffSlider.setBounds (s (45), s (4255), s (300), s (38));
+    bassMonoAmountLabel.setBounds (s (415), s (4238), s (300), s (17));
+    bassMonoAmountSlider.setBounds (s (415), s (4255), s (300), s (38));
     processor.setLastEditorSize (getWidth(), getHeight());
 }

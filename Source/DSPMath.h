@@ -152,6 +152,20 @@ inline StereoPair stereoWidenerSample (float left, float right, float widthPerce
              std::isfinite (outR) ? std::clamp (outR, -64.0f, 64.0f) : 0.0f };
 }
 
+// Low-frequency mono fold: attenuates only the low-band side component.
+inline StereoPair bassMonoSample (float left, float right, float lowLeft, float lowRight, float amountPercent) noexcept
+{
+    if (! std::isfinite (left) || ! std::isfinite (right) || ! std::isfinite (lowLeft)
+        || ! std::isfinite (lowRight) || ! std::isfinite (amountPercent))
+        return { 0.0f, 0.0f };
+    const float amount = std::clamp (amountPercent, 0.0f, 100.0f) * 0.01f;
+    const float lowSide = 0.5f * (std::clamp (lowLeft, -64.0f, 64.0f) - std::clamp (lowRight, -64.0f, 64.0f));
+    const float l = std::clamp (left, -64.0f, 64.0f) - amount * lowSide;
+    const float r = std::clamp (right, -64.0f, 64.0f) + amount * lowSide;
+    return { std::isfinite (l) ? std::clamp (l, -64.0f, 64.0f) : 0.0f,
+             std::isfinite (r) ? std::clamp (r, -64.0f, 64.0f) : 0.0f };
+}
+
 // Stereo Auto-Pan gain curves. 0% depth is transparent; 180 degrees alternates channels.
 inline StereoPair autoPanGains (float phaseRadians, float depthPercent, float stereoPhaseDegrees) noexcept
 {
