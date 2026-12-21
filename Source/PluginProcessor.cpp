@@ -35,6 +35,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("autoFilterDepth", "Auto Filter LFO Depth", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 50.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("autoFilterEnvelope", "Auto Filter Envelope", juce::NormalisableRange<float> (-100.0f, 100.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("autoFilterMix", "Auto Filter Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("bitcrusherEnabled", "Bitcrusher", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("bitcrusherBits", "Bitcrusher Bit Depth", juce::NormalisableRange<float> (4.0f, 16.0f, 1.0f), 12.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("bitcrusherRate", "Bitcrusher Downsample", juce::NormalisableRange<float> (1.0f, 32.0f, 1.0f), 1.0f, juce::AudioParameterFloatAttributes().withLabel ("x")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("bitcrusherMix", "Bitcrusher Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("gateEnabled", "Gate", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("gateThreshold", "Gate Threshold",
         juce::NormalisableRange<float> (-80.0f, 0.0f, 0.1f), -60.0f,
@@ -340,6 +344,10 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     autoFilterEnvelopeAmountSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("autoFilterEnvelope")->load());
     autoFilterMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("autoFilterEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("autoFilterMix")->load() * 0.01f : 0.0f);
     autoFilterState1 = { 0.0f, 0.0f }; autoFilterState2 = { 0.0f, 0.0f }; autoFilterEnvelope = 0.0f; autoFilterPhase = 0.0;
+    bitcrusherBitsSmoother.reset (processingSampleRate, 0.02); bitcrusherRateSmoother.reset (processingSampleRate, 0.02); bitcrusherMixSmoother.reset (processingSampleRate, 0.01);
+    bitcrusherBitsSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("bitcrusherBits")->load()); bitcrusherRateSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("bitcrusherRate")->load());
+    bitcrusherMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("bitcrusherEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("bitcrusherMix")->load() * 0.01f : 0.0f);
+    bitcrusherHeld = { 0.0f, 0.0f }; bitcrusherCounter = 0;
     const auto flangerBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.020) + 4));
     for (auto& channel : flangerDelayBuffer) channel.assign (flangerBufferSize, 0.0f);
     flangerDelayPosition = 0;
@@ -456,6 +464,8 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     autoFilterDepthSmoother.setTargetValue (parameters.getRawParameterValue ("autoFilterDepth")->load());
     autoFilterEnvelopeAmountSmoother.setTargetValue (parameters.getRawParameterValue ("autoFilterEnvelope")->load());
     autoFilterMixSmoother.setTargetValue (parameters.getRawParameterValue ("autoFilterEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("autoFilterMix")->load() * 0.01f : 0.0f);
+    bitcrusherBitsSmoother.setTargetValue (parameters.getRawParameterValue ("bitcrusherBits")->load()); bitcrusherRateSmoother.setTargetValue (parameters.getRawParameterValue ("bitcrusherRate")->load());
+    bitcrusherMixSmoother.setTargetValue (parameters.getRawParameterValue ("bitcrusherEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("bitcrusherMix")->load() * 0.01f : 0.0f);
     const float autoFilterEnvelopeAttack = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.005));
     const float autoFilterEnvelopeRelease = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.150));
     const float transientFastAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.001));
@@ -799,6 +809,22 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             const float output = dry + transientMix * (shaped - dry);
             data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
         }
+
+        const float crushBits = bitcrusherBitsSmoother.getNextValue();
+        const int crushRate = juce::jlimit (1, 32, juce::roundToInt (bitcrusherRateSmoother.getNextValue()));
+        const float crushMix = bitcrusherMixSmoother.getNextValue();
+        if (bitcrusherCounter <= 0)
+        {
+            for (int ch = 0; ch < channels; ++ch) bitcrusherHeld[static_cast<size_t> (ch)] = gbdv::dsp::bitcrusherQuantize (data[ch][i], crushBits);
+            bitcrusherCounter = crushRate;
+        }
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            const float dry = data[ch][i];
+            const float output = dry + crushMix * (bitcrusherHeld[static_cast<size_t> (ch)] - dry);
+            data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
+        }
+        --bitcrusherCounter;
 
         float autoFilterDetector = 0.0f;
         for (int ch = 0; ch < channels; ++ch) autoFilterDetector = juce::jmax (autoFilterDetector, std::abs (data[ch][i]));

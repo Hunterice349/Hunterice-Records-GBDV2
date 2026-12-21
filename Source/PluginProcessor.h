@@ -85,6 +85,9 @@ private:
     std::array<float, 2> autoFilterState1 { 0.0f, 0.0f }, autoFilterState2 { 0.0f, 0.0f };
     float autoFilterEnvelope = 0.0f;
     double autoFilterPhase = 0.0;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> bitcrusherBitsSmoother, bitcrusherRateSmoother, bitcrusherMixSmoother;
+    std::array<float, 2> bitcrusherHeld { 0.0f, 0.0f };
+    int bitcrusherCounter = 0;
     float transientFastEnvelope = 0.0f, transientSlowEnvelope = 0.0f;
     std::array<std::vector<float>, 2> delayBuffer;
     std::array<float, 2> delayToneState { 0.0f, 0.0f };

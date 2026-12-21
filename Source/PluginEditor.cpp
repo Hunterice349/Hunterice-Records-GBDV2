@@ -5,10 +5,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 2910, 1520, 6700);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 3360.0);
+    setResizeLimits (660, 3040, 1520, 7000);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 3490.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 3360.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 3490.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -222,6 +222,13 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     autoFilterDepthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "autoFilterDepth", autoFilterDepthSlider);
     autoFilterEnvelopeAttachment = std::make_unique<SliderAttachment> (processor.parameters, "autoFilterEnvelope", autoFilterEnvelopeSlider);
     autoFilterMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "autoFilterMix", autoFilterMixSlider);
+    setupLinear (bitcrusherBitsSlider, bitcrusherBitsLabel, "BIT DEPTH", " bit", 4.0, 16.0, 1.0);
+    setupLinear (bitcrusherRateSlider, bitcrusherRateLabel, "DOWNSAMPLE", " x", 1.0, 32.0, 1.0);
+    setupLinear (bitcrusherMixSlider, bitcrusherMixLabel, "BITCRUSHER MIX", " %", 0.0, 100.0, 0.1);
+    bitcrusherBitsAttachment = std::make_unique<SliderAttachment> (processor.parameters, "bitcrusherBits", bitcrusherBitsSlider);
+    bitcrusherRateAttachment = std::make_unique<SliderAttachment> (processor.parameters, "bitcrusherRate", bitcrusherRateSlider);
+    bitcrusherMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "bitcrusherMix", bitcrusherMixSlider);
+    bitcrusherAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "bitcrusherEnabled", bitcrusherButton);
     tiltAmountAttachment = std::make_unique<SliderAttachment> (processor.parameters, "tiltAmount", tiltAmountSlider);
     setupLinear (lowShelfFrequencySlider, lowShelfFrequencyLabel, "LOW SHELF FREQUENCY", " Hz", 30.0, 1000.0, 0.1);
     setupLinear (lowShelfGainSlider, lowShelfGainLabel, "LOW SHELF GAIN", " dB", -18.0, 18.0, 0.1);
@@ -270,6 +277,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (stereoWidenerButton, "STEREO WIDENER ENABLE");
     setupButton (transientShaperButton, "TRANSIENT SHAPER ENABLE");
     setupButton (autoFilterButton, "AUTO FILTER ENABLE");
+    setupButton (bitcrusherButton, "BITCRUSHER ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
     gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
     expanderAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "expanderEnabled", expanderButton);
@@ -508,5 +516,9 @@ void HuntericeGPEditor::resized()
     juce::Slider* autoFilterSliders[] = { &autoFilterCutoffSlider, &autoFilterRateSlider, &autoFilterDepthSlider, &autoFilterEnvelopeSlider, &autoFilterMixSlider };
     juce::Label* autoFilterLabels[] = { &autoFilterCutoffLabel, &autoFilterRateLabel, &autoFilterDepthLabel, &autoFilterEnvelopeLabel, &autoFilterMixLabel };
     for (int i = 0; i < 5; ++i) { const int x = 18 + i * 146; autoFilterLabels[i]->setBounds (s (x), s (3110), s (138), s (17)); autoFilterSliders[i]->setBounds (s (x), s (3128), s (138), s (45)); }
+    bitcrusherButton.setBounds (s (210), s (3210), s (380), s (28));
+    juce::Slider* crushSliders[] = { &bitcrusherBitsSlider, &bitcrusherRateSlider, &bitcrusherMixSlider };
+    juce::Label* crushLabels[] = { &bitcrusherBitsLabel, &bitcrusherRateLabel, &bitcrusherMixLabel };
+    for (int i = 0; i < 3; ++i) { const int x = 45 + i * 230; crushLabels[i]->setBounds (s (x), s (3250), s (210), s (17)); crushSliders[i]->setBounds (s (x), s (3268), s (210), s (45)); }
     processor.setLastEditorSize (getWidth(), getHeight());
 }

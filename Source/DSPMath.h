@@ -129,6 +129,16 @@ inline StereoPair stereoWidenerSample (float left, float right, float widthPerce
              std::isfinite (outR) ? std::clamp (outR, -64.0f, 64.0f) : 0.0f };
 }
 
+// Symmetric mid-tread quantizer for a bounded bit-depth reducer.
+inline float bitcrusherQuantize (float input, float bitDepth) noexcept
+{
+    if (!std::isfinite (input) || !std::isfinite (bitDepth)) return 0.0f;
+    const int bits = static_cast<int> (std::round (std::clamp (bitDepth, 4.0f, 16.0f)));
+    const float levels = static_cast<float> ((1 << (bits - 1)) - 1);
+    const float bounded = std::clamp (input, -1.0f, 1.0f);
+    return std::clamp (std::round (bounded * levels) / levels, -1.0f, 1.0f);
+}
+
 // Modulated low-pass cutoff: LFO and envelope move the base frequency by up to +/-2 octaves.
 inline float autoFilterCutoffHz (float baseHz, float lfo, float envelope, float lfoDepthPercent, float envelopeAmountPercent, float sampleRate) noexcept
 {

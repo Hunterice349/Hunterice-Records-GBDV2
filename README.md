@@ -8,9 +8,9 @@ A compact, Windows-first VST3 universal audio multi-processor for guitar, bass, 
 - Linked stereo/mono gate, downward expander and compressor with smoothed gain transitions.
 - Lookahead sample-peak limiter with adjustable ceiling/release, linked detection, 5 ms latency reporting and click-smoothed enable/disable. This is not an oversampled true-peak limiter.
 - Input and master gain stages with 20 ms smoothing; polarity inversion and stereo balance.
-- Fixed-path DSP effects: gate, expander, compressor, sample-peak limiter, Transient Shaper, overdrive, distortion, fuzz, saturation, chorus, flanger, phaser, tremolo, vibrato, modulated two-pole Auto Filter, stereo delay with ping-pong routing, algorithmic room reverb, three-band parametric peaking EQ, low/high shelving EQ, gentle 6 dB/oct high-pass and low-pass filters, notch filter, Tilt EQ and mid/side Stereo Widener.
-- Latest verified CI build #90 succeeded: Windows x64 VST3 compiled, DSP tests passed and the VST3 artifact was uploaded (2,372,214 bytes). [Actions run #90](https://github.com/Hunterice349/Hunterice-Records-GBDV2/actions/runs/50790102285). This confirms CI packaging, not operation inside FL Studio.
-- Stage 88 Transient Shaper is CI-verified. Stage 89 adds a modulated two-pole Auto Filter with LFO and envelope movement; CI verification is pending.
+- Fixed-path DSP effects: gate, expander, compressor, sample-peak limiter, Transient Shaper, overdrive, distortion, fuzz, saturation, chorus, flanger, phaser, tremolo, vibrato, modulated two-pole Auto Filter, Bitcrusher with bit-depth and sample-rate reduction, stereo delay with ping-pong routing, algorithmic room reverb, three-band parametric peaking EQ, low/high shelving EQ, gentle 6 dB/oct high-pass and low-pass filters, notch filter, Tilt EQ and mid/side Stereo Widener.
+- Latest verified CI build #91 succeeded: Windows x64 VST3 compiled, DSP tests passed and the VST3 artifact was uploaded (2,376,849 bytes). [Actions run #91](https://github.com/Hunterice349/Hunterice-Records-GBDV2/actions/runs/50791414885). This confirms CI packaging, not operation inside FL Studio.
+- Stages 88 (Transient Shaper) and 89 (Auto Filter) are CI-verified. Stage 90 adds Bitcrusher; CI verification is pending.
 - Important limitation: the current processor is still a fixed sequential signal path. The full reorderable chain, library insertion workflow, six-knob context mapping and preset browser are not yet implemented.
 
 ## Product control layout

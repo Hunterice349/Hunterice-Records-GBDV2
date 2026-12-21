@@ -209,6 +209,11 @@ int main()
     near (wideWidth.left - wideWidth.right, 2.0f, 1.0e-6f, "200% doubles side difference");
     const auto badWidth = stereoWidenerSample (std::numeric_limits<float>::infinity(), 0.0f, 100.0f);
     check (badWidth.left == 0.0f && badWidth.right == 0.0f, "stereo width rejects non-finite input");
+    near (bitcrusherQuantize (0.0f, 12.0f), 0.0f, 1.0e-7f, "bitcrusher zero remains zero");
+    near (bitcrusherQuantize (0.5f, 16.0f), 0.5f, 2.0e-5f, "bitcrusher high resolution accuracy");
+    near (bitcrusherQuantize (-0.5f, 8.0f), -bitcrusherQuantize (0.5f, 8.0f), 1.0e-7f, "bitcrusher symmetry");
+    near (bitcrusherQuantize (4.0f, 4.0f), 1.0f, 1.0e-7f, "bitcrusher clamps positive input");
+    check (std::isfinite (bitcrusherQuantize (std::numeric_limits<float>::infinity(), 8.0f)), "bitcrusher rejects non-finite input");
     // Auto Filter modulation must be predictable and remain below the Nyquist safety bound.
     near (autoFilterCutoffHz (1000.0f, 0.0f, 0.0f, 100.0f, 0.0f, 48000.0f), 1000.0f, 1.0e-3f, "auto filter neutral cutoff");
     near (autoFilterCutoffHz (1000.0f, 1.0f, 0.0f, 100.0f, 0.0f, 48000.0f), 4000.0f, 1.0e-2f, "auto filter LFO cutoff rise");
