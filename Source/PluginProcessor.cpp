@@ -189,6 +189,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterBool> ("notchEnabled", "Notch Filter", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("notchFrequency", "Notch Frequency", juce::NormalisableRange<float> (20.0f, 18000.0f, 0.1f, 0.35f), 1000.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("notchQ", "Notch Q", juce::NormalisableRange<float> (0.5f, 20.0f, 0.01f, 0.5f), 8.0f));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("tiltEnabled", "Tilt EQ", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("tiltAmount", "Tilt Amount", juce::NormalisableRange<float> (-12.0f, 12.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("dB")));
     return layout;
 }
 
@@ -301,6 +303,12 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     notchCoefficients = gbdv::dsp::makeNotchEq (static_cast<float> (processingSampleRate),
         parameters.getRawParameterValue ("notchFrequency")->load(), parameters.getRawParameterValue ("notchQ")->load());
     notchStates = {};
+    tiltAmountSmoother.reset (processingSampleRate, 0.02);
+    tiltAmountSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("tiltAmount")->load());
+    tiltMixSmoother.reset (processingSampleRate, 0.01);
+    tiltMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("tiltEnabled")->load() > 0.5f ? 1.0f : 0.0f);
+    tiltPivotCoefficient = gbdv::dsp::onePoleLowpassCoefficient (1000.0f, static_cast<float> (processingSampleRate));
+    tiltLowState = {};
     const auto flangerBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.020) + 4));
     for (auto& channel : flangerDelayBuffer) channel.assign (flangerBufferSize, 0.0f);
     flangerDelayPosition = 0;
@@ -576,6 +584,8 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float notchQ = parameters.getRawParameterValue ("notchQ")->load();
     notchMixSmoother.setTargetValue (notchEnabled ? 1.0f : 0.0f);
     notchCoefficients = gbdv::dsp::makeNotchEq (static_cast<float> (processingSampleRate), notchFrequency, notchQ);
+    tiltAmountSmoother.setTargetValue (parameters.getRawParameterValue ("tiltAmount")->load());
+    tiltMixSmoother.setTargetValue (parameters.getRawParameterValue ("tiltEnabled")->load() > 0.5f ? 1.0f : 0.0f);
     reverbDecaySmoother.setTargetValue (reverbDecay);
     reverbDampingSmoother.setTargetValue (reverbDamping);
     reverbWidthSmoother.setTargetValue (reverbWidth);
@@ -672,6 +682,15 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             const float dry = data[ch][i];
             const float wet = gbdv::dsp::processBiquad (dry, notchCoefficients, notchStates[static_cast<size_t> (ch)]);
             data[ch][i] = std::isfinite (wet) ? dry + notchMix * (wet - dry) : 0.0f;
+        }
+        const float tilt = tiltAmountSmoother.getNextValue(), tiltMix = tiltMixSmoother.getNextValue();
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            const auto c = static_cast<size_t> (ch);
+            const float dry = data[ch][i];
+            const float low = gbdv::dsp::onePoleLowpassSample (dry, tiltPivotCoefficient, tiltLowState[c]);
+            const float wet = gbdv::dsp::tiltEqSample (dry, low, tilt);
+            data[ch][i] = dry + tiltMix * (wet - dry);
         }
         float detector = 0.0f;
         for (int ch = 0; ch < channels; ++ch)
@@ -1041,7 +1060,7 @@ void HuntericeGPProcessor::setLastEditorSize (int width, int height) noexcept
 {
     juce::ignoreUnused (height);
     const int safeWidth = juce::jlimit (660, 1520, width);
-    const int aspectHeight = juce::roundToInt (safeWidth * 2760.0 / 760.0);
+    const int aspectHeight = juce::roundToInt (safeWidth * 2880.0 / 760.0);
     lastEditorWidth.store (safeWidth, std::memory_order_relaxed);
     lastEditorHeight.store (aspectHeight, std::memory_order_relaxed);
 }

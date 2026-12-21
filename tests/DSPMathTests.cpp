@@ -187,5 +187,17 @@ int main()
     const auto notchClamp = makeNotchEq (48000.0f, 0.0f, 0.0f);
     check (std::isfinite (notchClamp.b0) && std::isfinite (notchClamp.a2), "notch clamps invalid control extremes");
     if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\n";
+    // Tilt response: zero is unity; positive tilts brighter, negative darker.
+    const float tc = onePoleLowpassCoefficient (1000.0f, 48000.0f);
+    float sl = 0.0f, sh = 0.0f, bl = 0.0f, bh = 0.0f, dl = 0.0f, dh = 0.0f;
+    for (int i = 0; i < 48000; ++i)
+    {
+        const float phase = 6.28318530718f * static_cast<float> (i) / 48000.0f;
+        const float xl = std::sin (phase * 150.0f), xh = std::sin (phase * 8000.0f);
+        const float ll = onePoleLowpassSample (xl, tc, sl), lh = onePoleLowpassSample (xh, tc, sh);
+        if (i > 24000) { near (tiltEqSample (xl, ll, 0.0f), xl, 1.0e-5f, "tilt zero unity"); bl = std::max (bl, std::abs (tiltEqSample (xl, ll, 8.0f))); bh = std::max (bh, std::abs (tiltEqSample (xh, lh, 8.0f))); dl = std::max (dl, std::abs (tiltEqSample (xl, ll, -8.0f))); dh = std::max (dh, std::abs (tiltEqSample (xh, lh, -8.0f))); }
+    }
+    check (bh > bl, "positive tilt emphasizes highs"); check (dl > dh, "negative tilt emphasizes lows");
+    check (std::isfinite (tiltEqSample (1.0f, 0.5f, 100.0f)), "tilt clamps extremes");
     return failures == 0 ? 0 : 1;
 }

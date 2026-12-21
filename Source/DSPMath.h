@@ -106,6 +106,17 @@ inline float onePoleLowpassSample (float input, float coefficient, float& state)
 }
 
 // Positive compressor gain-reduction amount in dB, with a continuous soft knee.
+// Complementary one-pole tilt EQ around a fixed 1 kHz pivot.
+inline float tiltEqSample (float input, float lowState, float tiltDb) noexcept
+{
+    if (!std::isfinite(input) || !std::isfinite(lowState) || !std::isfinite(tiltDb)) return 0.0f;
+    const float half = std::clamp(tiltDb, -12.0f, 12.0f) * 0.5f;
+    const float lo = std::pow(10.0f, -half / 20.0f), hi = std::pow(10.0f, half / 20.0f);
+    const float x = std::clamp(input, -64.0f, 64.0f), low = std::clamp(lowState, -64.0f, 64.0f);
+    const float y = low * lo + (x - low) * hi;
+    return std::isfinite(y) ? std::clamp(y, -64.0f, 64.0f) : 0.0f;
+}
+
 inline float compressorGainReductionDb (float overThresholdDb, float ratio, float kneeWidthDb) noexcept
 {
     const float slope = 1.0f - 1.0f / std::max (1.0f, ratio);

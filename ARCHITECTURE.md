@@ -18,11 +18,14 @@ The control layout is fixed as follows:
 ## Implemented EQ and high-pass filter
 The three-band parametric peaking EQ provides independent low/mid/high frequency, gain and Q controls. Frequency ranges are 30–500 Hz, 100–10000 Hz and 1000–18000 Hz; gain is ±18 dB and Q is 0.2–4.0. It uses RBJ peaking biquads, separate per-channel filter state, finite-value protection and an enable ramp. Coefficients are recalculated once per audio block; rapid frequency automation should be checked in real hosts for zippering. The high-pass filter uses a smoothed one-pole low-pass subtraction (6 dB/octave), with a 20–1000 Hz cutoff control, per-channel state and a 10 ms click-reduced enable ramp. The low-pass filter uses the matching one-pole low-pass output with a 200–20000 Hz cutoff control, per-channel state, 20 ms coefficient smoothing and a 10 ms click-reduced enable ramp. Both filters keep their states warm while bypassed; they are gentle 6 dB/octave tone-shaping filters, not steep surgical filters.
 
-## Notch filter (stage 85)
+## Notch filter (stage 85 — CI verified)
 The notch uses an RBJ biquad with adjustable centre frequency (20–18000 Hz) and Q (0.5–20). Higher Q values produce a narrower cut. It has independent mono/stereo state, finite-value protection and a 10 ms enable/disable crossfade. Coefficients are updated once per audio block, so fast automated frequency/Q sweeps still require listening tests in real hosts for zippering. The filter adds no latency and allocates no memory in the audio callback.
 
+## Tilt EQ (stage 86)
+One control spans -12 dB (darker) to +12 dB (brighter) around a fixed 1 kHz pivot. A complementary one-pole low/high split applies equal and opposite half-tilt gains. The amount is smoothed over 20 ms, enable/disable over 10 ms, filter state remains warm while bypassed, and processing is allocation-free. The pivot is fixed; this is broad tone shaping, not a surgical EQ.
+
 ## Signal and processing model
-Current implementation (fixed path, not yet reorderable): input trim → polarity inversion → three-band peaking EQ → low/high shelving EQ → gentle high-pass → gentle low-pass → notch filter → linked gate → linked downward expander → linked compressor → overdrive → distortion → fuzz → saturation → chorus → flanger → phaser → tremolo → vibrato → stereo delay → algorithmic room reverb → output/master gain → 5 ms lookahead sample-peak limiter → stereo balance. The limiter reports fixed latency even while bypassed to avoid host latency jumps. The limiter reports its fixed latency to the host, including while bypassed, to avoid latency changes during automation.
+Current implementation (fixed path, not yet reorderable): input trim → polarity inversion → three-band peaking EQ → low/high shelving EQ → gentle high-pass → gentle low-pass → notch filter → Tilt EQ → linked gate → linked downward expander → linked compressor → overdrive → distortion → fuzz → saturation → chorus → flanger → phaser → tremolo → vibrato → stereo delay → algorithmic room reverb → output/master gain → 5 ms lookahead sample-peak limiter → stereo balance. The limiter reports fixed latency even while bypassed to avoid host latency jumps. The limiter reports its fixed latency to the host, including while bypassed, to avoid latency changes during automation.
 The intended chain is modular and reorderable, but this engine is not implemented yet. The current effects run in the fixed order stated above. Do not describe the current UI as an effect library or a reorderable chain. A future chain engine must use bounded slots and CPU/resource guards; insertion and reordering must update the visual and DSP order atomically.
 
 ## Initial effect catalogue
@@ -30,7 +33,7 @@ Effects are introduced in validated groups, not all at once:
 1. Utility: input/output trim, polarity, mono/stereo utility, pan/balance, simple gate.
 2. Dynamics: compressor and lookahead peak limiter are implemented in the current fixed processing path; a downward expander is implemented as a separate stage after the gate.
 3. Drive: soft/hard clipping, overdrive, distortion, fuzz, saturation.
-4. Filters/EQ: three-band parametric peaking EQ, low/high shelving EQ, gentle 6 dB/oct high-pass and low-pass filters, and a narrow-band notch filter are implemented; steeper filter variants remain planned.
+4. Filters/EQ: three-band parametric peaking EQ, low/high shelving EQ, gentle 6 dB/oct high-pass and low-pass filters, and a narrow-band notch filter are implemented; stage 86 adds a one-control Tilt EQ (CI pending); steeper filter variants remain planned.
 5. Modulation: chorus, flanger, phaser, tremolo, vibrato and stereo delay with ping-pong routing and algorithmic room reverb have been added to the fixed DSP path.
 6. Time/space: delay, ping-pong delay, room/plate/hall reverb.
 7. Guitar/bass: amp models, cabinet convolution/IR loader, bass shaping.
@@ -75,7 +78,7 @@ The current fixed path includes input trim, polarity, gate, downward expander, c
 Add remaining utility, filters, gate, drive and dynamics with parameter smoothing, mono/stereo tests, CPU checks and null/edge-case tests.
 
 ### Stage 5 — Modulation and time effects
-Chorus, flanger, phaser, tremolo, vibrato, stereo delay and algorithmic room reverb are implemented in the fixed DSP path. Reverb is the new stage and awaits Windows CI verification. The current tests do not replace full callback stress tests or DAW validation.
+Chorus, flanger, phaser, tremolo, vibrato, stereo delay and algorithmic room reverb are implemented in the fixed DSP path. these effects have successful Windows CI builds. The current tests do not replace full callback stress tests or DAW validation.
 
 ### Stage 6 — Amp, cabinet and IR
 Add amp/cabinet processing and optional user IR loading. Load/decode/precompute off the audio thread; validate sample rates, channel counts, file sizes and memory limits.

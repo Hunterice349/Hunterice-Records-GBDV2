@@ -76,6 +76,9 @@ private:
     gbdv::dsp::BiquadCoefficients notchCoefficients {};
     std::array<gbdv::dsp::BiquadState, 2> notchStates {};
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> notchMixSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> tiltAmountSmoother, tiltMixSmoother;
+    std::array<float, 2> tiltLowState { 0.0f, 0.0f };
+    float tiltPivotCoefficient = 0.0f;
     std::array<std::vector<float>, 2> delayBuffer;
     std::array<float, 2> delayToneState { 0.0f, 0.0f };
     int delayWritePosition = 0;

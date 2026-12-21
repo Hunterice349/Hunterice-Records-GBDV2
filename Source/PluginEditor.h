@@ -28,8 +28,8 @@ private:
     juce::Slider eqLowSlider, eqMidSlider, eqHighSlider;
     juce::Slider eqLowFrequencySlider, eqMidFrequencySlider, eqHighFrequencySlider, eqLowQSlider, eqMidQSlider, eqHighQSlider;
     juce::Slider lowShelfFrequencySlider, lowShelfGainSlider, lowShelfSlopeSlider, highShelfFrequencySlider, highShelfGainSlider, highShelfSlopeSlider;
-    juce::Slider highpassCutoffSlider, lowpassCutoffSlider, notchFrequencySlider, notchQSlider;
-    juce::ToggleButton eqButton { "PARAMETRIC EQ ENABLE" }, shelfEqButton { "SHELF EQ ENABLE" }, highpassButton { "HIGH-PASS ENABLE" }, lowpassButton { "LOW-PASS ENABLE" }, notchButton { "NOTCH FILTER ENABLE" };
+    juce::Slider highpassCutoffSlider, lowpassCutoffSlider, notchFrequencySlider, notchQSlider, tiltAmountSlider;
+    juce::ToggleButton eqButton { "PARAMETRIC EQ ENABLE" }, shelfEqButton { "SHELF EQ ENABLE" }, highpassButton { "HIGH-PASS ENABLE" }, lowpassButton { "LOW-PASS ENABLE" }, notchButton { "NOTCH FILTER ENABLE" }, tiltButton { "TILT EQ ENABLE" };
     juce::ToggleButton polarityButton { "POLARITY INVERT" }, gateButton { "GATE ENABLE" }, expanderButton { "EXPANDER ENABLE" }, compButton { "COMPRESSOR ENABLE" }, limiterButton { "LIMITER ENABLE" }, overdriveButton { "OVERDRIVE ENABLE" }, distortionButton { "DISTORTION ENABLE" }, fuzzButton { "FUZZ ENABLE" }, saturationButton { "SATURATION ENABLE" }, chorusButton { "CHORUS ENABLE" }, flangerButton { "FLANGER ENABLE" }, phaserButton { "PHASER ENABLE" }, tremoloButton { "TREMOLO ENABLE" }, vibratoButton { "VIBRATO ENABLE" }, delayButton { "DELAY ENABLE" }, pingPongButton { "PING-PONG" }, reverbButton { "REVERB ENABLE" };
     juce::Label titleLabel, inputLabel, outputLabel, balanceLabel, gateLabel;
     juce::Label expanderThresholdLabel, expanderRatioLabel, expanderRangeLabel, expanderAttackLabel, expanderReleaseLabel;
@@ -49,7 +49,7 @@ private:
     juce::Label eqLowLabel, eqMidLabel, eqHighLabel;
     juce::Label eqLowFrequencyLabel, eqMidFrequencyLabel, eqHighFrequencyLabel, eqLowQLabel, eqMidQLabel, eqHighQLabel;
     juce::Label lowShelfFrequencyLabel, lowShelfGainLabel, lowShelfSlopeLabel, highShelfFrequencyLabel, highShelfGainLabel, highShelfSlopeLabel;
-    juce::Label highpassCutoffLabel, lowpassCutoffLabel, notchFrequencyLabel, notchQLabel;
+    juce::Label highpassCutoffLabel, lowpassCutoffLabel, notchFrequencyLabel, notchQLabel, tiltAmountLabel;
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
     std::unique_ptr<SliderAttachment> inputAttachment, outputAttachment, balanceAttachment, gateThresholdAttachment;
@@ -70,8 +70,8 @@ private:
     std::unique_ptr<SliderAttachment> eqLowAttachment, eqMidAttachment, eqHighAttachment;
     std::unique_ptr<SliderAttachment> eqLowFrequencyAttachment, eqMidFrequencyAttachment, eqHighFrequencyAttachment, eqLowQAttachment, eqMidQAttachment, eqHighQAttachment;
     std::unique_ptr<SliderAttachment> lowShelfFrequencyAttachment, lowShelfGainAttachment, lowShelfSlopeAttachment, highShelfFrequencyAttachment, highShelfGainAttachment, highShelfSlopeAttachment;
-    std::unique_ptr<SliderAttachment> highpassCutoffAttachment, lowpassCutoffAttachment, notchFrequencyAttachment, notchQAttachment;
-    std::unique_ptr<ButtonAttachment> eqAttachment, shelfEqAttachment, highpassAttachment, lowpassAttachment, notchAttachment;
+    std::unique_ptr<SliderAttachment> highpassCutoffAttachment, lowpassCutoffAttachment, notchFrequencyAttachment, notchQAttachment, tiltAmountAttachment;
+    std::unique_ptr<ButtonAttachment> eqAttachment, shelfEqAttachment, highpassAttachment, lowpassAttachment, notchAttachment, tiltAttachment;
     std::unique_ptr<ButtonAttachment> polarityAttachment, gateAttachment, expanderAttachment, compAttachment, limiterAttachment, overdriveAttachment, distortionAttachment, fuzzAttachment, saturationAttachment, chorusAttachment, flangerAttachment, phaserAttachment, tremoloAttachment, vibratoAttachment, delayAttachment, pingPongAttachment, reverbAttachment;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HuntericeGPEditor)
 };

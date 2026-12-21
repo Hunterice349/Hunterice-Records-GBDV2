@@ -11,8 +11,8 @@ A compact, Windows-first VST3 universal audio multi-processor for guitar, bass, 
 - Lookahead sample-peak limiter with adjustable ceiling/release, linked detection, 5 ms latency reporting and click-smoothed enable/disable.
 - Basic input and output gain processing, now with a 20 ms shared gain ramp to reduce clicks/zipper noise during automation.
 - Initial dark hardware-inspired interface.
-- Latest verified CI build #69 succeeded: Windows x64 VST3 compiled, DSP tests passed and the VST3 artifact uploaded (2,345,337 bytes). This confirms CI packaging, not operation inside FL Studio.
-- Implemented fixed-path DSP effects: gate, expander, compressor, sample-peak limiter, overdrive, distortion, fuzz, saturation, chorus, flanger, phaser, tremolo, vibrato, stereo delay with ping-pong routing, algorithmic room reverb, three-band parametric peaking EQ, low/high shelving EQ, and gentle 6 dB/oct high-pass and low-pass filters. A narrow-band notch filter is being added in stage 85 and is not yet CI-verified.
+- Latest verified CI build #85 succeeded: Windows x64 VST3 compiled, DSP tests passed and the VST3 artifact uploaded (2,366,041 bytes). This confirms CI packaging, not operation inside FL Studio.
+- Implemented fixed-path DSP effects: gate, expander, compressor, sample-peak limiter, overdrive, distortion, fuzz, saturation, chorus, flanger, phaser, tremolo, vibrato, stereo delay with ping-pong routing, algorithmic room reverb, three-band parametric peaking EQ, low/high shelving EQ, and gentle 6 dB/oct high-pass and low-pass filters. A narrow-band notch filter is verified in stage 85; stage 86 adds a one-control Tilt EQ and awaits CI verification.
 - Important limitation: the current processor is still a fixed sequential signal path. The full reorderable chain, library insertion workflow, six-knob context mapping and preset browser are not yet implemented.
 
 ## Product control layout
@@ -27,7 +27,7 @@ Input trim → ordered, reorderable effect chain → output/master stage. The ch
 - Utility: trim, polarity, mono/stereo tools, pan/balance, gate.
 - Dynamics: compressor, limiter, expander.
 - Drive: overdrive, distortion, fuzz, saturation.
-- Filters/EQ: three-band parametric peaking EQ, adjustable low/high shelving EQ, gentle 6 dB/oct high-pass and low-pass filters implemented; notch filter is the current stage 85 addition.
+- Filters/EQ: three-band parametric peaking EQ, adjustable low/high shelving EQ, gentle 6 dB/oct high-pass and low-pass filters implemented; notch filter (stage 85) and one-knob Tilt EQ (stage 86; CI pending).
 - Modulation: chorus, flanger, phaser, tremolo and vibrato.
 - Time/space: stereo delay with feedback filtering and ping-pong routing; algorithmic room reverb with decay, damping, width and wet mix.
 - Time/space: delay variants and reverb.
