@@ -800,15 +800,19 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     float* data[2] = { nullptr, nullptr };
     for (int ch = 0; ch < channels; ++ch) data[ch] = buffer.getWritePointer (ch);
 
-    // Update JUCE's reverb network once per block, not once per sample.
-    // The wet mix remains sample-smoothed in the processing loop.
+    // Advance block-rate reverb controls by the complete block length.
+    // Calling getNextValue() only once per block would make the 50 ms ramps
+    // depend on host block size and run far too slowly at normal buffer sizes.
+    reverbDecaySmoother.skip (samples);
+    reverbDampingSmoother.skip (samples);
+    reverbWidthSmoother.skip (samples);
     juce::Reverb::Parameters reverbParameters;
-    const float blockDecaySeconds = reverbDecaySmoother.getNextValue();
+    const float blockDecaySeconds = reverbDecaySmoother.getCurrentValue();
     reverbParameters.roomSize = juce::jlimit (0.15f, 0.95f, 0.18f + 0.76f * (blockDecaySeconds / 12.0f));
-    reverbParameters.damping = juce::jlimit (0.0f, 1.0f, reverbDampingSmoother.getNextValue());
+    reverbParameters.damping = juce::jlimit (0.0f, 1.0f, reverbDampingSmoother.getCurrentValue());
     reverbParameters.wetLevel = 1.0f;
     reverbParameters.dryLevel = 0.0f;
-    reverbParameters.width = juce::jlimit (0.0f, 1.0f, reverbWidthSmoother.getNextValue());
+    reverbParameters.width = juce::jlimit (0.0f, 1.0f, reverbWidthSmoother.getCurrentValue());
     reverbParameters.freezeMode = 0.0f;
     reverb.setParameters (reverbParameters);
 
