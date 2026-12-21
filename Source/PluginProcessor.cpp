@@ -213,6 +213,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("plateDamping", "Plate Damping", juce::NormalisableRange<float> (0.0f, 98.0f, 0.1f), 35.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("plateWidth", "Plate Width", juce::NormalisableRange<float> (0.0f, 150.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("plateMix", "Plate Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 20.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("hallEnabled", "Hall Reverb", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("hallDecay", "Hall Decay", juce::NormalisableRange<float> (0.5f, 15.0f, 0.01f), 5.0f, juce::AudioParameterFloatAttributes().withLabel ("s")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("hallDamping", "Hall Damping", juce::NormalisableRange<float> (0.0f, 98.0f, 0.1f), 40.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("hallWidth", "Hall Width", juce::NormalisableRange<float> (0.0f, 150.0f, 0.1f), 115.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("hallMix", "Hall Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 18.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("eqEnabled", "Three Band EQ", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("eqLowGain", "EQ Low", juce::NormalisableRange<float> (-18.0f, 18.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("dB")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("eqMidGain", "EQ Mid", juce::NormalisableRange<float> (-18.0f, 18.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("dB")));
@@ -349,6 +354,15 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     plateWidthSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("plateWidth")->load() * 0.01f);
     plateMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("plateEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("plateMix")->load() * 0.01f : 0.0f);
     plateReverb.prepare (processingSampleRate);
+    hallDecaySmoother.reset (processingSampleRate, 0.05);
+    hallDampingSmoother.reset (processingSampleRate, 0.05);
+    hallWidthSmoother.reset (processingSampleRate, 0.05);
+    hallMixSmoother.reset (processingSampleRate, 0.01);
+    hallDecaySmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("hallDecay")->load());
+    hallDampingSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("hallDamping")->load() * 0.01f);
+    hallWidthSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("hallWidth")->load() * 0.01f);
+    hallMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("hallEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("hallMix")->load() * 0.01f : 0.0f);
+    hallReverb.prepare (processingSampleRate);
     eqMixSmoother.reset (processingSampleRate, 0.01);
     eqMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("eqEnabled")->load() > 0.5f ? 1.0f : 0.0f);
     eqStates = {};
@@ -539,6 +553,8 @@ double HuntericeGPProcessor::getTailLengthSeconds() const
         tail += juce::jlimit (0.2f, 12.0f, parameters.getRawParameterValue ("reverbDecay")->load());
     if (parameters.getRawParameterValue ("plateEnabled")->load() > 0.5f)
         tail += juce::jlimit (0.3f, 8.0f, parameters.getRawParameterValue ("plateDecay")->load());
+    if (parameters.getRawParameterValue ("hallEnabled")->load() > 0.5f)
+        tail += juce::jlimit (0.5f, 15.0f, parameters.getRawParameterValue ("hallDecay")->load());
     return juce::jlimit (0.0, 300.0, tail);
 }
 void HuntericeGPProcessor::releaseResources() {}
@@ -749,6 +765,11 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float plateDamping = parameters.getRawParameterValue ("plateDamping")->load() * 0.01f;
     const float plateWidth = parameters.getRawParameterValue ("plateWidth")->load() * 0.01f;
     const float plateMix = plateEnabled ? parameters.getRawParameterValue ("plateMix")->load() * 0.01f : 0.0f;
+    const bool hallEnabled = parameters.getRawParameterValue ("hallEnabled")->load() > 0.5f;
+    const float hallDecay = parameters.getRawParameterValue ("hallDecay")->load();
+    const float hallDamping = parameters.getRawParameterValue ("hallDamping")->load() * 0.01f;
+    const float hallWidth = parameters.getRawParameterValue ("hallWidth")->load() * 0.01f;
+    const float hallMix = hallEnabled ? parameters.getRawParameterValue ("hallMix")->load() * 0.01f : 0.0f;
     const bool eqEnabled = parameters.getRawParameterValue ("eqEnabled")->load() > 0.5f;
     const float eqLowGain = parameters.getRawParameterValue ("eqLowGain")->load();
     const float eqMidGain = parameters.getRawParameterValue ("eqMidGain")->load();
@@ -800,6 +821,10 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     plateDampingSmoother.setTargetValue (plateDamping);
     plateWidthSmoother.setTargetValue (plateWidth);
     plateMixSmoother.setTargetValue (plateMix);
+    hallDecaySmoother.setTargetValue (hallDecay);
+    hallDampingSmoother.setTargetValue (hallDamping);
+    hallWidthSmoother.setTargetValue (hallWidth);
+    hallMixSmoother.setTargetValue (hallMix);
     delayTimeSmoother.setTargetValue (delayTime);
     delayFeedbackSmoother.setTargetValue (delayFeedback);
     delayToneSmoother.setTargetValue (delayTone);
@@ -843,6 +868,9 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     plateDecaySmoother.skip (samples);
     plateDampingSmoother.skip (samples);
     plateWidthSmoother.skip (samples);
+    hallDecaySmoother.skip (samples);
+    hallDampingSmoother.skip (samples);
+    hallWidthSmoother.skip (samples);
 
     // Input trim -> polarity -> 3-band EQ -> gate -> expander -> compressor -> drive -> modulation -> delay -> reverb -> master -> limiter -> balance.
     for (int i = 0; i < samples; ++i)
@@ -1413,6 +1441,21 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
                 plateWidthSmoother.getCurrentValue(), channels > 1);
             data[0][i] = gbdv::dsp::delayMixSample (dryL, wetL, plateWet);
             if (channels > 1) data[1][i] = gbdv::dsp::delayMixSample (dryR, wetR, plateWet);
+        }
+
+        // Long, dense hall network is independent from Room and Plate reverbs.
+        const float hallWet = hallMixSmoother.getNextValue();
+        if (channels > 0)
+        {
+            const float dryL = data[0][i];
+            const float dryR = channels > 1 ? data[1][i] : dryL;
+            float wetL = 0.0f, wetR = 0.0f;
+            // Keep the network advancing while bypassed to let its tail decay silently.
+            hallReverb.process (dryL, dryR, wetL, wetR,
+                hallDecaySmoother.getCurrentValue(), hallDampingSmoother.getCurrentValue(),
+                hallWidthSmoother.getCurrentValue(), channels > 1);
+            data[0][i] = gbdv::dsp::delayMixSample (dryL, wetL, hallWet);
+            if (channels > 1) data[1][i] = gbdv::dsp::delayMixSample (dryR, wetR, hallWet);
         }
 
         const float leftBalance = channels == 2 ? balanceLeftSmoother.getNextValue() : 1.0f;
