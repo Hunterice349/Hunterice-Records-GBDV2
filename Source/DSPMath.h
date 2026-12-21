@@ -385,6 +385,20 @@ inline float tapeWowFlutterDelayMs (float wowDepthMs, float flutterDepthMs, floa
     return std::clamp (2.0f + wow + flutter, 0.5f, 6.5f);
 }
 
+// Rotary-speaker rotor gain: a rotating source combines cyclic amplitude and
+// stereo pan modulation. Depth zero is exactly transparent; output stays bounded.
+inline float rotarySpeakerGain (float phase, float depth, bool rightChannel) noexcept
+{
+    if (! std::isfinite (phase) || ! std::isfinite (depth)) return 1.0f;
+    const float amount = std::clamp (depth, 0.0f, 1.0f);
+    const float channelPhase = phase + (rightChannel ? 1.57079632679f : -1.57079632679f);
+    const float pan = std::sin (channelPhase);
+    const float amplitude = 0.82f + 0.18f * std::cos (channelPhase);
+    const float panGain = 1.0f + 0.35f * amount * pan;
+    const float gain = 1.0f + amount * (amplitude * panGain - 1.0f);
+    return std::clamp (gain, 0.0f, 1.5f);
+}
+
 inline float vibratoDelayMs (float depthMs, float phase) noexcept
 {
     if (! std::isfinite (depthMs) || ! std::isfinite (phase)) return 5.0f;
