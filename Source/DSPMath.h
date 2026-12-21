@@ -267,6 +267,17 @@ inline float compressorGainReductionDb (float overThresholdDb, float ratio, floa
     return slope * position * position / (2.0f * width);
 }
 
+// Linked three-band compressor transfer. Returns a bounded linear gain for one band.
+inline float multibandCompressorGain (float detectorLevel, float thresholdDb, float ratio) noexcept
+{
+    if (! std::isfinite (detectorLevel) || ! std::isfinite (thresholdDb) || ! std::isfinite (ratio)) return 1.0f;
+    const float levelDb = detectorLevel > 1.0e-9f ? 20.0f * std::log10 (detectorLevel) : -180.0f;
+    const float overDb = levelDb - std::clamp (thresholdDb, -60.0f, 0.0f);
+    const float reductionDb = std::clamp (compressorGainReductionDb (overDb, std::clamp (ratio, 1.0f, 20.0f), 6.0f), 0.0f, 48.0f);
+    const float gain = std::pow (10.0f, -reductionDb / 20.0f);
+    return std::isfinite (gain) ? std::clamp (gain, 0.003981f, 1.0f) : 1.0f;
+}
+
 // Sample-peak limiter gain. Caller supplies positive linear peak and ceiling.
 inline float limiterGainForPeak (float peak, float ceiling) noexcept
 {
