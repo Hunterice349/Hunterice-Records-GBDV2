@@ -148,6 +148,13 @@ int main()
     for(int i=0;i<256;++i){const float x=std::sin(6.2831853f*1000.0f*static_cast<float>(i)/48000.0f);const float y=processBiquad(x,cutEq,cutState);if(i>100)cutPeak=std::max(cutPeak,std::abs(y));}
     check(cutPeak<0.8f,"EQ cut response");
     check(std::isfinite(processBiquad(std::numeric_limits<float>::infinity(),flatEq,flatState)),"EQ invalid input finite");
+    const auto lowBand = makePeakingEq (48000.0f, 80.0f, 0.5f, 9.0f);
+    const auto highBand = makePeakingEq (48000.0f, 12000.0f, 2.5f, -9.0f);
+    check (std::isfinite (lowBand.b0) && std::isfinite (lowBand.a2), "parametric EQ low frequency coefficients finite");
+    check (std::isfinite (highBand.b0) && std::isfinite (highBand.a2), "parametric EQ high frequency coefficients finite");
+    check (std::abs (lowBand.b0 - highBand.b0) > 1.0e-4f, "parametric EQ frequency and Q change coefficients");
+    const auto clampedBand = makePeakingEq (48000.0f, 0.0f, 0.0f, 100.0f);
+    check (std::isfinite (clampedBand.b0) && std::isfinite (clampedBand.a1), "parametric EQ clamps invalid control extremes");
     if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\n";
     return failures == 0 ? 0 : 1;
 }

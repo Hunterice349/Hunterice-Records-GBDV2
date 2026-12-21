@@ -12,7 +12,7 @@ A compact, Windows-first VST3 universal audio multi-processor for guitar, bass, 
 - Basic input and output gain processing, now with a 20 ms shared gain ramp to reduce clicks/zipper noise during automation.
 - Initial dark hardware-inspired interface.
 - Latest verified CI build #69 succeeded: Windows x64 VST3 compiled, DSP tests passed and the VST3 artifact uploaded (2,345,337 bytes). This confirms CI packaging, not operation inside FL Studio.
-- Implemented fixed-path DSP effects: gate, expander, compressor, sample-peak limiter, overdrive, distortion, fuzz, saturation, chorus, flanger, phaser, tremolo, vibrato, stereo delay with ping-pong routing, algorithmic room reverb, three-band peaking EQ (120 Hz / 1 kHz / 8 kHz), and smoothed 6 dB/oct high-pass and low-pass filters.
+- Implemented fixed-path DSP effects: gate, expander, compressor, sample-peak limiter, overdrive, distortion, fuzz, saturation, chorus, flanger, phaser, tremolo, vibrato, stereo delay with ping-pong routing, algorithmic room reverb, three-band parametric peaking EQ with adjustable frequency, gain and Q per band, and smoothed 6 dB/oct high-pass and low-pass filters.
 - Important limitation: the current processor is still a fixed sequential signal path. The full reorderable chain, library insertion workflow, six-knob context mapping and preset browser are not yet implemented.
 
 ## Product control layout

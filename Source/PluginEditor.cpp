@@ -181,10 +181,22 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     reverbMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "reverbMix", reverbMixSlider);
     setupLinear (eqLowSlider, eqLowLabel, "EQ LOW 120 Hz", " dB", -18.0, 18.0, 0.1);
     setupLinear (eqMidSlider, eqMidLabel, "EQ MID 1 kHz", " dB", -18.0, 18.0, 0.1);
-    setupLinear (eqHighSlider, eqHighLabel, "EQ HIGH 8 kHz", " dB", -18.0, 18.0, 0.1);
+    setupLinear (eqHighSlider, eqHighLabel, "EQ HIGH GAIN", " dB", -18.0, 18.0, 0.1);
     eqLowAttachment = std::make_unique<SliderAttachment> (processor.parameters, "eqLowGain", eqLowSlider);
     eqMidAttachment = std::make_unique<SliderAttachment> (processor.parameters, "eqMidGain", eqMidSlider);
     eqHighAttachment = std::make_unique<SliderAttachment> (processor.parameters, "eqHighGain", eqHighSlider);
+    setupLinear (eqLowFrequencySlider, eqLowFrequencyLabel, "LOW FREQUENCY", " Hz", 30.0, 500.0, 0.1);
+    setupLinear (eqMidFrequencySlider, eqMidFrequencyLabel, "MID FREQUENCY", " Hz", 100.0, 10000.0, 1.0);
+    setupLinear (eqHighFrequencySlider, eqHighFrequencyLabel, "HIGH FREQUENCY", " Hz", 1000.0, 18000.0, 1.0);
+    setupLinear (eqLowQSlider, eqLowQLabel, "LOW Q / WIDTH", "", 0.2, 4.0, 0.01);
+    setupLinear (eqMidQSlider, eqMidQLabel, "MID Q / WIDTH", "", 0.2, 4.0, 0.01);
+    setupLinear (eqHighQSlider, eqHighQLabel, "HIGH Q / WIDTH", "", 0.2, 4.0, 0.01);
+    eqLowFrequencyAttachment = std::make_unique<SliderAttachment> (processor.parameters, "eqLowFrequency", eqLowFrequencySlider);
+    eqMidFrequencyAttachment = std::make_unique<SliderAttachment> (processor.parameters, "eqMidFrequency", eqMidFrequencySlider);
+    eqHighFrequencyAttachment = std::make_unique<SliderAttachment> (processor.parameters, "eqHighFrequency", eqHighFrequencySlider);
+    eqLowQAttachment = std::make_unique<SliderAttachment> (processor.parameters, "eqLowQ", eqLowQSlider);
+    eqMidQAttachment = std::make_unique<SliderAttachment> (processor.parameters, "eqMidQ", eqMidQSlider);
+    eqHighQAttachment = std::make_unique<SliderAttachment> (processor.parameters, "eqHighQ", eqHighQSlider);
     setupLinear (highpassCutoffSlider, highpassCutoffLabel, "HIGH-PASS CUTOFF", " Hz", 20.0, 1000.0, 0.1);
     highpassCutoffAttachment = std::make_unique<SliderAttachment> (processor.parameters, "highpassCutoff", highpassCutoffSlider);
     setupLinear (lowpassCutoffSlider, lowpassCutoffLabel, "LOW-PASS CUTOFF", " Hz", 200.0, 20000.0, 1.0);
@@ -215,7 +227,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (delayButton, "DELAY ENABLE");
     setupButton (pingPongButton, "PING-PONG");
     setupButton (reverbButton, "REVERB ENABLE");
-    setupButton (eqButton, "3-BAND EQ ENABLE");
+    setupButton (eqButton, "PARAMETRIC EQ ENABLE");
     setupButton (highpassButton, "HIGH-PASS ENABLE");
     setupButton (lowpassButton, "LOW-PASS ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
@@ -403,15 +415,23 @@ void HuntericeGPEditor::resized()
     }
     juce::Slider* eqSliders[] = { &eqLowSlider, &eqMidSlider, &eqHighSlider };
     juce::Label* eqLabels[] = { &eqLowLabel, &eqMidLabel, &eqHighLabel };
+    juce::Slider* eqFrequencySliders[] = { &eqLowFrequencySlider, &eqMidFrequencySlider, &eqHighFrequencySlider };
+    juce::Label* eqFrequencyLabels[] = { &eqLowFrequencyLabel, &eqMidFrequencyLabel, &eqHighFrequencyLabel };
+    juce::Slider* eqQSliders[] = { &eqLowQSlider, &eqMidQSlider, &eqHighQSlider };
+    juce::Label* eqQLabels[] = { &eqLowQLabel, &eqMidQLabel, &eqHighQLabel };
     for (int i = 0; i < 3; ++i)
     {
         const int x = 90 + i * 190;
         eqLabels[i]->setBounds (s (x), s (1750), s (180), s (17));
         eqSliders[i]->setBounds (s (x), s (1768), s (180), s (40));
+        eqFrequencyLabels[i]->setBounds (s (x), s (1950), s (180), s (17));
+        eqFrequencySliders[i]->setBounds (s (x), s (1968), s (180), s (40));
+        eqQLabels[i]->setBounds (s (x), s (2030), s (180), s (17));
+        eqQSliders[i]->setBounds (s (x), s (2048), s (180), s (40));
     }
-    highpassCutoffLabel.setBounds (s (250), s (1815), s (250), s (17));
-    highpassCutoffSlider.setBounds (s (250), s (1833), s (300), s (55));
-    lowpassCutoffLabel.setBounds (s (250), s (1915), s (250), s (17));
-    lowpassCutoffSlider.setBounds (s (250), s (1933), s (300), s (55));
+    highpassCutoffLabel.setBounds (s (250), s (2140), s (250), s (17));
+    highpassCutoffSlider.setBounds (s (250), s (2158), s (300), s (55));
+    lowpassCutoffLabel.setBounds (s (250), s (2220), s (250), s (17));
+    lowpassCutoffSlider.setBounds (s (250), s (2238), s (300), s (55));
     processor.setLastEditorSize (getWidth(), getHeight());
 }
