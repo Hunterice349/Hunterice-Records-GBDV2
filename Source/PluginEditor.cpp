@@ -294,6 +294,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (bitcrusherButton, "BITCRUSHER ENABLE");
     setupButton (ringModButton, "RING MODULATOR ENABLE");
     setupButton (deEsserButton, "DE-ESSER ENABLE");
+    setupButton (autoWahButton, "AUTO-WAH ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
     gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
     expanderAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "expanderEnabled", expanderButton);
