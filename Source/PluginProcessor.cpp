@@ -1515,6 +1515,32 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         if (tapeFlutterPhase >= juce::MathConstants<double>::twoPi) tapeFlutterPhase -= juce::MathConstants<double>::twoPi;
         if (! tapeWowDelayBuffer[0].empty() && ++tapeWowDelayPosition >= static_cast<int> (tapeWowDelayBuffer[0].size())) tapeWowDelayPosition = 0;
 
+        // Rotary Speaker: independent low-frequency drum and high-frequency horn rotors.
+        // Complementary one-pole split keeps the crossover sum flat; rotor phases advance
+        // continuously and rate changes are smoothed to emulate mechanical spin-up/down.
+        const float rotaryLowRate = rotaryLowRateSmoother.getNextValue();
+        const float rotaryHighRate = rotaryHighRateSmoother.getNextValue();
+        const float rotaryDepth = rotaryDepthSmoother.getNextValue();
+        const float rotaryMix = rotaryMixSmoother.getNextValue();
+        const float rotarySplitCoeff = gbdv::dsp::onePoleLowpassCoefficient (700.0f, static_cast<float> (processingSampleRate));
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            const auto channel = static_cast<size_t> (ch);
+            const float dry = data[ch][i];
+            const float low = gbdv::dsp::onePoleLowpassSample (dry, rotarySplitCoeff, rotaryLowState[channel]);
+            const float high = dry - low;
+            const bool right = ch == 1;
+            const float lowGain = gbdv::dsp::rotarySpeakerGain (static_cast<float> (rotaryLowPhase), rotaryDepth, right);
+            const float highGain = gbdv::dsp::rotarySpeakerGain (static_cast<float> (rotaryHighPhase), rotaryDepth, right);
+            const float wet = low * lowGain + high * highGain;
+            const float output = dry + rotaryMix * (wet - dry);
+            data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
+        }
+        rotaryLowPhase += juce::MathConstants<double>::twoPi * static_cast<double> (rotaryLowRate) / processingSampleRate;
+        rotaryHighPhase += juce::MathConstants<double>::twoPi * static_cast<double> (rotaryHighRate) / processingSampleRate;
+        if (rotaryLowPhase >= juce::MathConstants<double>::twoPi) rotaryLowPhase -= juce::MathConstants<double>::twoPi;
+        if (rotaryHighPhase >= juce::MathConstants<double>::twoPi) rotaryHighPhase -= juce::MathConstants<double>::twoPi;
+
         // Ring Modulator: continuous sine carrier, with an optional right-channel phase spread.
         const float ringRateValue = ringModRateSmoother.getNextValue();
         const float ringStereoValue = ringModStereoSmoother.getNextValue();
