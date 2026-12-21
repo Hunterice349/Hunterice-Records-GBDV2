@@ -1,6 +1,8 @@
 #pragma once
 #include <JuceHeader.h>
 #include <atomic>
+#include <algorithm>
+#include <cmath>
 #include <array>
 #include <vector>
 #include "DSPMath.h"
