@@ -173,6 +173,26 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     vibratoDepthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "vibratoDepth", vibratoDepthSlider);
     vibratoStereoAttachment = std::make_unique<SliderAttachment> (processor.parameters, "vibratoStereo", vibratoStereoSlider);
     vibratoMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "vibratoMix", vibratoMixSlider);
+    setupLinear (tapeWowRateSlider, tapeWowRateLabel, "TAPE WOW RATE", " Hz", 0.1, 2.0, 0.01);
+    setupLinear (tapeWowDepthSlider, tapeWowDepthLabel, "TAPE WOW DEPTH", " ms", 0.0, 3.0, 0.01);
+    setupLinear (tapeFlutterRateSlider, tapeFlutterRateLabel, "TAPE FLUTTER RATE", " Hz", 3.0, 12.0, 0.01);
+    setupLinear (tapeFlutterDepthSlider, tapeFlutterDepthLabel, "TAPE FLUTTER DEPTH", " ms", 0.0, 1.0, 0.01);
+    setupLinear (tapeWowStereoSlider, tapeWowStereoLabel, "TAPE STEREO", " %", 0.0, 100.0, 0.1);
+    setupLinear (tapeWowMixSlider, tapeWowMixLabel, "TAPE MIX", " %", 0.0, 100.0, 0.1);
+    tapeWowAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "tapeWowEnabled", tapeWowButton);
+    tapeWowRateAttachment = std::make_unique<SliderAttachment> (processor.parameters, "tapeWowRate", tapeWowRateSlider);
+    tapeWowDepthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "tapeWowDepth", tapeWowDepthSlider);
+    tapeFlutterRateAttachment = std::make_unique<SliderAttachment> (processor.parameters, "tapeFlutterRate", tapeFlutterRateSlider);
+    tapeFlutterDepthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "tapeFlutterDepth", tapeFlutterDepthSlider);
+    tapeWowStereoAttachment = std::make_unique<SliderAttachment> (processor.parameters, "tapeWowStereo", tapeWowStereoSlider);
+    tapeWowMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "tapeWowMix", tapeWowMixSlider);
+    addAndMakeVisible (tapeWowButton);
+    addAndMakeVisible (tapeWowRateSlider); addAndMakeVisible (tapeWowRateLabel);
+    addAndMakeVisible (tapeWowDepthSlider); addAndMakeVisible (tapeWowDepthLabel);
+    addAndMakeVisible (tapeFlutterRateSlider); addAndMakeVisible (tapeFlutterRateLabel);
+    addAndMakeVisible (tapeFlutterDepthSlider); addAndMakeVisible (tapeFlutterDepthLabel);
+    addAndMakeVisible (tapeWowStereoSlider); addAndMakeVisible (tapeWowStereoLabel);
+    addAndMakeVisible (tapeWowMixSlider); addAndMakeVisible (tapeWowMixLabel);
     setupLinear (delayTimeSlider, delayTimeLabel, "DELAY TIME", " ms", 1.0, 2000.0, 0.1);
     setupLinear (delayFeedbackSlider, delayFeedbackLabel, "DELAY FEEDBACK", " %", 0.0, 95.0, 0.1);
     setupLinear (delayToneSlider, delayToneLabel, "DELAY TONE", " Hz", 500.0, 16000.0, 1.0);
@@ -658,6 +678,15 @@ void HuntericeGPEditor::resized()
         const int x = 35 + i * 176;
         plateLabels[i]->setBounds (s (x), s (4340), s (165), s (17));
         plateSliders[i]->setBounds (s (x), s (4358), s (165), s (45));
+    }
+    tapeWowButton.setBounds (s (210), s (4540), s (380), s (24));
+    juce::Slider* tapeSliders[] = { &tapeWowRateSlider, &tapeWowDepthSlider, &tapeFlutterRateSlider, &tapeFlutterDepthSlider, &tapeWowStereoSlider, &tapeWowMixSlider };
+    juce::Label* tapeLabels[] = { &tapeWowRateLabel, &tapeWowDepthLabel, &tapeFlutterRateLabel, &tapeFlutterDepthLabel, &tapeWowStereoLabel, &tapeWowMixLabel };
+    for (int i = 0; i < 6; ++i)
+    {
+        const int x = 10 + i * 124;
+        tapeLabels[i]->setBounds (s (x), s (4570), s (118), s (17));
+        tapeSliders[i]->setBounds (s (x), s (4588), s (118), s (45));
     }
     hallButton.setBounds (s (210), s (4420), s (380), s (24));
     juce::Slider* hallSliders[] = { &hallDecaySlider, &hallDampingSlider, &hallWidthSlider, &hallMixSlider };
