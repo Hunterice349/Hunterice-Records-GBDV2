@@ -13,6 +13,8 @@ inline float expanderGainDb (float levelDb, float thresholdDb, float ratio, floa
     if (levelDb >= thresholdDb || safeRange <= 0.0f || safeRatio <= 1.0f)
         return 0.0f;
     return std::max (-safeRange, (levelDb - thresholdDb) * (safeRatio - 1.0f));
+}
+
 // RBJ peaking-EQ biquad helpers.
 struct BiquadCoefficients { float b0=1.0f, b1=0.0f, b2=0.0f, a1=0.0f, a2=0.0f; };
 struct BiquadState { float x1=0.0f, x2=0.0f, y1=0.0f, y2=0.0f; };
@@ -31,8 +33,6 @@ inline float processBiquad (float x, const BiquadCoefficients& c, BiquadState& s
     if (!std::isfinite(x)) { s={}; return 0.0f; }
     const float y=c.b0*x+c.b1*s.x1+c.b2*s.x2-c.a1*s.y1-c.a2*s.y2;
     s.x2=s.x1; s.x1=x; s.y2=s.y1; s.y1=std::isfinite(y)?std::clamp(y,-64.0f,64.0f):0.0f; return s.y1;
-}
-
 }
 
 // Positive compressor gain-reduction amount in dB, with a continuous soft knee.
