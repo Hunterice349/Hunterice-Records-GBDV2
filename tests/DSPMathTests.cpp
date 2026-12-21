@@ -206,7 +206,7 @@ int main()
     near (monoWidth.left, 0.3f, 1.0e-6f, "zero width folds left to mono");
     near (monoWidth.right, 0.3f, 1.0e-6f, "zero width folds right to mono");
     const auto wideWidth = stereoWidenerSample (0.8f, -0.2f, 200.0f);
-    near (wideWidth.left - wideWidth.right, 1.0f, 1.0e-6f, "200% doubles side difference");
+    near (wideWidth.left - wideWidth.right, 2.0f, 1.0e-6f, "200% doubles side difference");
     const auto badWidth = stereoWidenerSample (std::numeric_limits<float>::infinity(), 0.0f, 100.0f);
     check (badWidth.left == 0.0f && badWidth.right == 0.0f, "stereo width rejects non-finite input");
     if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\\n";
