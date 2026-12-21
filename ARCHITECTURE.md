@@ -17,6 +17,9 @@ The target control layout is fixed as follows:
 
 These are product requirements; the current UI does not yet implement the complete hardware-style workflow.
 
+## Steep Filters (stage 96 — CI verification pending)
+Dedicated second-order Butterworth high-pass and low-pass filters provide a steeper 12 dB/octave response alongside, not in place of, the existing gentle one-pole 6 dB/octave filters. Each has an independent enable and cutoff control. Coefficients are bounded against invalid sample rates and cutoff values; per-channel biquad state is retained and enable transitions are smoothed. The filters add no latency, buffers or callback allocations. They remain bypassed by default.
+
 ## Implemented EQ and filters
 The three-band parametric peaking EQ provides independent low/mid/high frequency, gain and Q controls. The high-pass and low-pass filters use one-pole processing (6 dB/octave), with per-channel state and smoothed enable/cutoff changes; they are gentle tone-shaping filters, not steep surgical filters. The low/high shelving EQ uses RBJ biquads. The notch filter uses an RBJ biquad with adjustable centre frequency and Q; coefficients update once per audio block, so fast automated sweeps still require listening tests in real hosts. The Tilt EQ is a complementary one-pole low/high split around a fixed 1 kHz pivot, with a -12 to +12 dB control.
 
@@ -45,7 +48,7 @@ The Auto Filter is a two-cascade one-pole low-pass (12 dB/octave nominal) with s
 The Stereo Widener uses a mid/side width control from 0% (mono fold-down) through 100% (identity) to 200% (double side component). It is active only for stereo layouts; mono processing is unchanged. Width is smoothed over 20 ms and enable/disable over 10 ms. The widened signal is placed after master gain and before the existing linked sample-peak lookahead limiter, so width increases are included in peak detection. It adds no buffers, latency, or callback allocations. The first CI attempt failed a DSP assertion; the corrected assertion passed in build #88.
 
 ## Signal and processing model
-Current implementation (fixed path, not yet reorderable): input trim → polarity inversion → three-band peaking EQ → low/high shelving EQ → gentle high-pass → gentle low-pass → notch filter → Tilt EQ → linked gate → linked downward expander → linked Transient Shaper → Bitcrusher → modulated two-pole Auto Filter → envelope-controlled Auto-Wah → split-band De-Esser → linked compressor → overdrive → distortion → fuzz → saturation → parallel Harmonic Exciter → chorus → flanger → phaser → tremolo → stereo Auto-Pan → vibrato → Ring Modulator → stereo delay → algorithmic room reverb → output/master gain → stereo widener → 5 ms lookahead sample-peak limiter → stereo balance. The limiter reports fixed latency even while bypassed to avoid host latency jumps. It is a sample-peak limiter, not an oversampled true-peak limiter.
+Current implementation (fixed path, not yet reorderable): input trim → polarity inversion → three-band peaking EQ → low/high shelving EQ → gentle high-pass → gentle low-pass → 12 dB/octave Butterworth high-pass → 12 dB/octave Butterworth low-pass → notch filter → Tilt EQ → linked gate → linked downward expander → linked Transient Shaper → Bitcrusher → modulated two-pole Auto Filter → envelope-controlled Auto-Wah → split-band De-Esser → linked compressor → overdrive → distortion → fuzz → saturation → parallel Harmonic Exciter → chorus → flanger → phaser → tremolo → stereo Auto-Pan → vibrato → Ring Modulator → stereo delay → algorithmic room reverb → output/master gain → stereo widener → 5 ms lookahead sample-peak limiter → stereo balance. The limiter reports fixed latency even while bypassed to avoid host latency jumps. It is a sample-peak limiter, not an oversampled true-peak limiter.
 
 The intended chain is modular and reorderable, but this engine is not implemented yet. The current effects run in the fixed order stated above. Do not describe the current UI as an effect library or a reorderable chain. A future chain engine must use bounded slots and CPU/resource guards; insertion and reordering must update the visual and DSP order atomically.
 
@@ -110,6 +113,9 @@ Stage 91 adds a sine-carrier Ring Modulator with frequency, stereo phase spread 
 
 ### Stage 5 — Modulation, time and spatial effects
 Chorus, flanger, phaser, tremolo, vibrato, stereo delay, algorithmic room reverb and Stereo Widener are implemented in the fixed DSP path with successful Windows CI builds. These tests do not replace full callback stress tests or DAW validation.
+
+### Stage 6f — Steep Filters (stage 96)
+Adds independent 12 dB/octave Butterworth high-pass and low-pass filters alongside the existing 6 dB/octave filters. Each has a bounded cutoff, smoothed bypass, per-channel biquad state and no callback allocation or added latency. CI verification pending.
 
 ### Stage 6e — Auto-Pan (complete)
 Stage 94 adds stereo LFO panning with rate, depth, phase spread and wet/dry controls. It is bypassed by default, smoothed, mono-transparent and has no callback allocations. Windows x64 CI build #109 passed, including DSP tests and artifact packaging; DAW validation remains outstanding.

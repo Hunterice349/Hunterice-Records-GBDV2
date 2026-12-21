@@ -31,7 +31,9 @@ private:
     juce::Slider eqLowSlider, eqMidSlider, eqHighSlider;
     juce::Slider eqLowFrequencySlider, eqMidFrequencySlider, eqHighFrequencySlider, eqLowQSlider, eqMidQSlider, eqHighQSlider;
     juce::Slider lowShelfFrequencySlider, lowShelfGainSlider, lowShelfSlopeSlider, highShelfFrequencySlider, highShelfGainSlider, highShelfSlopeSlider;
-    juce::Slider highpassCutoffSlider, lowpassCutoffSlider, notchFrequencySlider, notchQSlider, tiltAmountSlider;
+    juce::Slider highpassCutoffSlider, lowpassCutoffSlider, steepHighpassCutoffSlider, steepLowpassCutoffSlider, notchFrequencySlider, notchQSlider, tiltAmountSlider;
+    juce::ToggleButton steepHighpassButton { "12 dB/OCT HIGH-PASS ENABLE" }, steepLowpassButton { "12 dB/OCT LOW-PASS ENABLE" };
+    juce::Label steepHighpassCutoffLabel, steepLowpassCutoffLabel;
     juce::Slider transientAttackSlider, transientSustainSlider, autoFilterCutoffSlider, autoFilterRateSlider, autoFilterDepthSlider, autoFilterEnvelopeSlider, autoFilterMixSlider;
     juce::Slider bitcrusherBitsSlider, bitcrusherRateSlider, bitcrusherMixSlider;
     juce::Slider ringModRateSlider, ringModStereoSlider, ringModMixSlider;
@@ -93,7 +95,7 @@ private:
     std::unique_ptr<SliderAttachment> eqLowAttachment, eqMidAttachment, eqHighAttachment;
     std::unique_ptr<SliderAttachment> eqLowFrequencyAttachment, eqMidFrequencyAttachment, eqHighFrequencyAttachment, eqLowQAttachment, eqMidQAttachment, eqHighQAttachment;
     std::unique_ptr<SliderAttachment> lowShelfFrequencyAttachment, lowShelfGainAttachment, lowShelfSlopeAttachment, highShelfFrequencyAttachment, highShelfGainAttachment, highShelfSlopeAttachment;
-    std::unique_ptr<SliderAttachment> highpassCutoffAttachment, lowpassCutoffAttachment, notchFrequencyAttachment, notchQAttachment, tiltAmountAttachment;
+    std::unique_ptr<SliderAttachment> highpassCutoffAttachment, lowpassCutoffAttachment, steepHighpassCutoffAttachment, steepLowpassCutoffAttachment, notchFrequencyAttachment, notchQAttachment, tiltAmountAttachment;
     std::unique_ptr<SliderAttachment> transientAttackAttachment, transientSustainAttachment;
     std::unique_ptr<SliderAttachment> autoFilterCutoffAttachment, autoFilterRateAttachment, autoFilterDepthAttachment, autoFilterEnvelopeAttachment, autoFilterMixAttachment;
     std::unique_ptr<SliderAttachment> bitcrusherBitsAttachment, bitcrusherRateAttachment, bitcrusherMixAttachment;
@@ -106,7 +108,7 @@ private:
     std::unique_ptr<ButtonAttachment> autoPanAttachment;
     std::unique_ptr<ButtonAttachment> bitcrusherAttachment, ringModAttachment;
     std::unique_ptr<ButtonAttachment> autoFilterAttachment;
-    std::unique_ptr<ButtonAttachment> eqAttachment, shelfEqAttachment, highpassAttachment, lowpassAttachment, notchAttachment, tiltAttachment, stereoWidenerAttachment, transientShaperAttachment;
+    std::unique_ptr<ButtonAttachment> eqAttachment, shelfEqAttachment, highpassAttachment, lowpassAttachment, steepHighpassAttachment, steepLowpassAttachment, notchAttachment, tiltAttachment, stereoWidenerAttachment, transientShaperAttachment;
     std::unique_ptr<ButtonAttachment> polarityAttachment, gateAttachment, expanderAttachment, compAttachment, limiterAttachment, overdriveAttachment, distortionAttachment, fuzzAttachment, saturationAttachment, chorusAttachment, flangerAttachment, phaserAttachment, tremoloAttachment, vibratoAttachment, delayAttachment, pingPongAttachment, reverbAttachment;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HuntericeGPEditor)
 };

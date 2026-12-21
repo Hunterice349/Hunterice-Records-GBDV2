@@ -5,10 +5,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 3647, 1520, 8400);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 4200.0);
+    setResizeLimits (660, 3734, 1520, 8600);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 4300.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 4200.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 4300.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -210,6 +210,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupLinear (highpassCutoffSlider, highpassCutoffLabel, "HIGH-PASS CUTOFF", " Hz", 20.0, 1000.0, 0.1);
     highpassCutoffAttachment = std::make_unique<SliderAttachment> (processor.parameters, "highpassCutoff", highpassCutoffSlider);
     setupLinear (lowpassCutoffSlider, lowpassCutoffLabel, "LOW-PASS CUTOFF", " Hz", 200.0, 20000.0, 1.0);
+    setupLinear (steepHighpassCutoffSlider, steepHighpassCutoffLabel, "12 dB/OCT HP CUTOFF", " Hz", 20.0, 1000.0, 0.1);
+    setupLinear (steepLowpassCutoffSlider, steepLowpassCutoffLabel, "12 dB/OCT LP CUTOFF", " Hz", 200.0, 20000.0, 1.0);
+    steepHighpassCutoffAttachment = std::make_unique<SliderAttachment> (processor.parameters, "steepHighpassCutoff", steepHighpassCutoffSlider);
+    steepLowpassCutoffAttachment = std::make_unique<SliderAttachment> (processor.parameters, "steepLowpassCutoff", steepLowpassCutoffSlider);
     lowpassCutoffAttachment = std::make_unique<SliderAttachment> (processor.parameters, "lowpassCutoff", lowpassCutoffSlider);
     setupLinear (notchFrequencySlider, notchFrequencyLabel, "NOTCH FREQUENCY", " Hz", 20.0, 18000.0, 0.1);
     setupLinear (notchQSlider, notchQLabel, "NOTCH WIDTH (Q)", "", 0.5, 20.0, 0.01);
@@ -318,6 +322,8 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (shelfEqButton, "LOW/HIGH SHELF EQ ENABLE");
     setupButton (highpassButton, "HIGH-PASS ENABLE");
     setupButton (lowpassButton, "LOW-PASS ENABLE");
+    setupButton (steepHighpassButton, "12 dB/OCT HIGH-PASS ENABLE");
+    setupButton (steepLowpassButton, "12 dB/OCT LOW-PASS ENABLE");
     setupButton (notchButton, "NOTCH FILTER ENABLE");
     setupButton (tiltButton, "TILT EQ ENABLE");
     setupButton (stereoWidenerButton, "STEREO WIDENER ENABLE");
@@ -348,6 +354,8 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     eqAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "eqEnabled", eqButton);
     highpassAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "highpassEnabled", highpassButton);
     lowpassAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "lowpassEnabled", lowpassButton);
+    steepHighpassAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "steepHighpassEnabled", steepHighpassButton);
+    steepLowpassAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "steepLowpassEnabled", steepLowpassButton);
     shelfEqAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "shelfEqEnabled", shelfEqButton);
     notchAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "notchEnabled", notchButton);
     tiltAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "tiltEnabled", tiltButton);
@@ -605,5 +613,11 @@ void HuntericeGPEditor::resized()
         exciterLabels[i]->setBounds (s (x), s (4010), s (138), s (17));
         exciterSliders[i]->setBounds (s (x), s (4028), s (138), s (45));
     }
+    steepHighpassButton.setBounds (s (210), s (4100), s (380), s (28));
+    steepHighpassCutoffLabel.setBounds (s (60), s (4140), s (280), s (17));
+    steepHighpassCutoffSlider.setBounds (s (45), s (4158), s (300), s (45));
+    steepLowpassButton.setBounds (s (390), s (4100), s (350), s (28));
+    steepLowpassCutoffLabel.setBounds (s (420), s (4140), s (280), s (17));
+    steepLowpassCutoffSlider.setBounds (s (415), s (4158), s (300), s (45));
     processor.setLastEditorSize (getWidth(), getHeight());
 }

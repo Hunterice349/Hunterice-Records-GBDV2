@@ -75,6 +75,9 @@ private:
     std::array<float, 2> highpassLowpassState { 0.0f, 0.0f };
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> lowpassCoefficientSmoother, lowpassMixSmoother;
     std::array<float, 2> lowpassState { 0.0f, 0.0f };
+    gbdv::dsp::BiquadCoefficients steepHighpassCoefficients {}, steepLowpassCoefficients {};
+    std::array<gbdv::dsp::BiquadState, 2> steepHighpassStates {}, steepLowpassStates {};
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> steepHighpassMixSmoother, steepLowpassMixSmoother;
     gbdv::dsp::BiquadCoefficients notchCoefficients {};
     std::array<gbdv::dsp::BiquadState, 2> notchStates {};
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> notchMixSmoother;

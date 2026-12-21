@@ -226,6 +226,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("highpassCutoff", "High Pass Cutoff", juce::NormalisableRange<float> (20.0f, 1000.0f, 0.1f, 0.35f), 80.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("lowpassEnabled", "Low Pass Filter", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("lowpassCutoff", "Low Pass Cutoff", juce::NormalisableRange<float> (200.0f, 20000.0f, 1.0f, 0.35f), 12000.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("steepHighpassEnabled", "Steep High Pass", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("steepHighpassCutoff", "Steep High Pass Cutoff", juce::NormalisableRange<float> (20.0f, 1000.0f, 0.1f, 0.35f), 80.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("steepLowpassEnabled", "Steep Low Pass", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("steepLowpassCutoff", "Steep Low Pass Cutoff", juce::NormalisableRange<float> (200.0f, 20000.0f, 1.0f, 0.35f), 12000.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("notchEnabled", "Notch Filter", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("notchFrequency", "Notch Frequency", juce::NormalisableRange<float> (20.0f, 18000.0f, 0.1f, 0.35f), 1000.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("notchQ", "Notch Q", juce::NormalisableRange<float> (0.5f, 20.0f, 0.01f, 0.5f), 8.0f));
@@ -344,6 +348,13 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     lowpassMixSmoother.reset (processingSampleRate, 0.01);
     lowpassMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("lowpassEnabled")->load() > 0.5f ? 1.0f : 0.0f);
     lowpassState = {};
+    steepHighpassCoefficients = gbdv::dsp::makeButterworthHighPass (static_cast<float> (processingSampleRate), parameters.getRawParameterValue ("steepHighpassCutoff")->load());
+    steepLowpassCoefficients = gbdv::dsp::makeButterworthLowPass (static_cast<float> (processingSampleRate), parameters.getRawParameterValue ("steepLowpassCutoff")->load());
+    steepHighpassStates = {}; steepLowpassStates = {};
+    steepHighpassMixSmoother.reset (processingSampleRate, 0.01);
+    steepHighpassMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("steepHighpassEnabled")->load() > 0.5f ? 1.0f : 0.0f);
+    steepLowpassMixSmoother.reset (processingSampleRate, 0.01);
+    steepLowpassMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("steepLowpassEnabled")->load() > 0.5f ? 1.0f : 0.0f);
     notchMixSmoother.reset (processingSampleRate, 0.01);
     notchMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("notchEnabled")->load() > 0.5f ? 1.0f : 0.0f);
     notchCoefficients = gbdv::dsp::makeNotchEq (static_cast<float> (processingSampleRate),
@@ -736,6 +747,10 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float lowpassCutoff = parameters.getRawParameterValue ("lowpassCutoff")->load();
     lowpassCoefficientSmoother.setTargetValue (gbdv::dsp::onePoleLowpassCoefficient (lowpassCutoff, static_cast<float>(processingSampleRate)));
     lowpassMixSmoother.setTargetValue (lowpassEnabled ? 1.0f : 0.0f);
+    steepHighpassCoefficients = gbdv::dsp::makeButterworthHighPass (static_cast<float> (processingSampleRate), parameters.getRawParameterValue ("steepHighpassCutoff")->load());
+    steepLowpassCoefficients = gbdv::dsp::makeButterworthLowPass (static_cast<float> (processingSampleRate), parameters.getRawParameterValue ("steepLowpassCutoff")->load());
+    steepHighpassMixSmoother.setTargetValue (parameters.getRawParameterValue ("steepHighpassEnabled")->load() > 0.5f ? 1.0f : 0.0f);
+    steepLowpassMixSmoother.setTargetValue (parameters.getRawParameterValue ("steepLowpassEnabled")->load() > 0.5f ? 1.0f : 0.0f);
     const bool notchEnabled = parameters.getRawParameterValue ("notchEnabled")->load() > 0.5f;
     const float notchFrequency = parameters.getRawParameterValue ("notchFrequency")->load();
     const float notchQ = parameters.getRawParameterValue ("notchQ")->load();
@@ -836,6 +851,17 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             const float dry = data[ch][i];
             const float low = gbdv::dsp::onePoleLowpassSample (dry, lowpassCoefficient, lowpassState[static_cast<size_t>(ch)]);
             data[ch][i] = std::isfinite (low) ? dry + lowpassMix * (low - dry) : 0.0f;
+        }
+        const float steepHighpassMix = steepHighpassMixSmoother.getNextValue();
+        const float steepLowpassMix = steepLowpassMixSmoother.getNextValue();
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            const auto c = static_cast<size_t> (ch);
+            const float dry = data[ch][i];
+            const float hp = gbdv::dsp::processBiquad (dry, steepHighpassCoefficients, steepHighpassStates[c]);
+            const float hpBlend = dry + steepHighpassMix * (hp - dry);
+            const float lp = gbdv::dsp::processBiquad (hpBlend, steepLowpassCoefficients, steepLowpassStates[c]);
+            data[ch][i] = std::isfinite (lp) ? hpBlend + steepLowpassMix * (lp - hpBlend) : 0.0f;
         }
         const float notchMix = notchMixSmoother.getNextValue();
         for (int ch = 0; ch < channels; ++ch)

@@ -89,6 +89,29 @@ inline float processBiquad (float x, const BiquadCoefficients& c, BiquadState& s
     s.x2=s.x1; s.x1=x; s.y2=s.y1; s.y1=std::isfinite(y)?std::clamp(y,-64.0f,64.0f):0.0f; return s.y1;
 }
 
+inline BiquadCoefficients makeButterworthLowPass (float sampleRate, float frequency) noexcept
+{
+    BiquadCoefficients c;
+    if (!std::isfinite (sampleRate) || sampleRate < 1000.0f || !std::isfinite (frequency)) return c;
+    const float sr = std::clamp (sampleRate, 1000.0f, 768000.0f), f = std::clamp (frequency, 5.0f, sr * 0.45f);
+    constexpr float q = 0.70710678118f;
+    const float w = 6.28318530718f * f / sr, cs = std::cos (w), alpha = std::sin (w) / (2.0f * q), a0 = 1.0f + alpha;
+    c.b0 = (1.0f - cs) * 0.5f / a0; c.b1 = (1.0f - cs) / a0; c.b2 = c.b0;
+    c.a1 = -2.0f * cs / a0; c.a2 = (1.0f - alpha) / a0;
+    return c;
+}
+inline BiquadCoefficients makeButterworthHighPass (float sampleRate, float frequency) noexcept
+{
+    BiquadCoefficients c;
+    if (!std::isfinite (sampleRate) || sampleRate < 1000.0f || !std::isfinite (frequency)) return c;
+    const float sr = std::clamp (sampleRate, 1000.0f, 768000.0f), f = std::clamp (frequency, 5.0f, sr * 0.45f);
+    constexpr float q = 0.70710678118f;
+    const float w = 6.28318530718f * f / sr, cs = std::cos (w), alpha = std::sin (w) / (2.0f * q), a0 = 1.0f + alpha;
+    c.b0 = (1.0f + cs) * 0.5f / a0; c.b1 = -(1.0f + cs) / a0; c.b2 = c.b0;
+    c.a1 = -2.0f * cs / a0; c.a2 = (1.0f - alpha) / a0;
+    return c;
+}
+
 // Stable one-pole low-pass coefficient and sample update used by the 6 dB/oct high-pass.
 inline float onePoleLowpassCoefficient (float cutoffHz, float sampleRate) noexcept
 {

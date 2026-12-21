@@ -143,6 +143,21 @@ int main()
     }
     check (highFrequencyPeak < 0.15f, "low-pass attenuates high frequency");
     check (std::isfinite (onePoleLowpassSample (std::numeric_limits<float>::infinity(), lpCoeff, lowpassFilterState)), "low-pass invalid input finite");
+    const auto steepLp = makeButterworthLowPass (48000.0f, 1000.0f);
+    const auto steepHp = makeButterworthHighPass (48000.0f, 1000.0f);
+    BiquadState lpState, hpState; float lpHigh = 0.0f, hpLow = 0.0f;
+    for (int i = 0; i < 48000; ++i)
+    {
+        const float lowTone = std::sin (6.2831853f * 100.0f * static_cast<float> (i) / 48000.0f);
+        const float highTone = std::sin (6.2831853f * 10000.0f * static_cast<float> (i) / 48000.0f);
+        const float lp = processBiquad (highTone, steepLp, lpState), hp = processBiquad (lowTone, steepHp, hpState);
+        if (i > 24000) { lpHigh = std::max (lpHigh, std::abs (lp)); hpLow = std::max (hpLow, std::abs (hp)); }
+        check (std::isfinite (lp) && std::isfinite (hp), "steep filters remain finite");
+    }
+    check (lpHigh < 0.03f, "12 dB/oct low-pass rejects high frequency");
+    check (hpLow < 0.03f, "12 dB/oct high-pass rejects low frequency");
+    const auto invalidSteep = makeButterworthLowPass (48000.0f, std::numeric_limits<float>::quiet_NaN());
+    check (std::isfinite (invalidSteep.b0) && std::isfinite (invalidSteep.a2), "steep filter invalid cutoff falls back safely");
     const auto flatEq = makePeakingEq (48000.0f, 1000.0f, 0.707f, 0.0f);
     BiquadState flatState;
     near (processBiquad (1.0f, flatEq, flatState), 1.0f, 1.0e-5f, "EQ zero gain unity");
