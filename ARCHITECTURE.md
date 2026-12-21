@@ -44,7 +44,11 @@ A sine-carrier ring modulator multiplies the signal by a continuous 20–2000 Hz
 ## Auto Filter (stage 89 — CI verified in build #91)
 The Auto Filter is a two-cascade one-pole low-pass (12 dB/octave nominal) with sine LFO and linked input-envelope modulation. The cutoff is bounded below 40% of sample rate and below 18 kHz; base cutoff, rate, depth, envelope amount and mix are smoothed. LFO and envelope each move the cutoff by up to two octaves. It uses two per-channel states and a linked envelope follower, with no delay buffers or callback allocation. It is intentionally non-resonant, not a ladder filter.
 
-## Plate Reverb (stage 98 — CI verified in build #134)
+## Hall Reverb (stage 99 — CI verified in build #149)
+
+A long-decay hall-style algorithm uses eight parallel feedback comb delay lines per channel followed by four all-pass diffusion stages. Delay buffers are allocated only in prepare; the callback uses bounded scalar state and no heap allocation. RT60-derived feedback is capped below unity, damping and width are bounded, and stereo input uses light crossfeed. Decay (0.5–15 s), damping (0–98%), width (0–150%) and wet mix are exposed with smoothed transitions. The engine continues running while bypassed so its internal tail decays silently rather than freezing. It supports mono/stereo layouts and contributes its decay time to the reported plugin tail. Windows x64 CI build #149 passed compilation, DSP tests and artifact packaging; DAW validation remains outstanding.
+
+## Plate Reverb (stage 98 — CI verified in build #134; bypass-tail fix in #135)
 A separate compact plate-style algorithm uses four parallel short feedback delay lines per channel followed by two all-pass diffusion stages. Delay buffers are allocated only during prepare; processing uses bounded scalar state and performs no callback allocation. Decay (0.3–8 s), damping (0–98%), stereo width (0–150%) and wet mix are exposed, with the effect bypassed by default and smoothed parameter transitions. It runs independently after Room Reverb, supports mono and stereo layouts, and contributes its decay time to the reported plugin tail. This is a lightweight algorithmic plate approximation, not a convolution plate or a physical plate model.
 
 ## Bass Mono (stage 97 — CI verified in build #124)
@@ -65,9 +69,9 @@ The intended chain is modular and reorderable, but this engine is not implemente
 4. Filters/EQ: three-band parametric EQ, low/high shelving EQ, gentle high-pass/low-pass, notch, Tilt EQ and modulated Auto Filter.
 4a. Drive enhancement: parallel Harmonic Exciter.
 5. Modulation: chorus, flanger, phaser, tremolo, stereo Auto-Pan, vibrato and Ring Modulator.
-6. Time/space: stereo delay with ping-pong routing, algorithmic room reverb, separate Plate Reverb and separate Hall Reverb (stage 99; CI pending).
+6. Time/space: stereo delay with ping-pong routing, algorithmic room reverb, separate Plate Reverb and separate Hall Reverb (stage 99; CI verified in build #149).
 7. Spatial: mid/side Stereo Widener and Bass Mono low-frequency side reduction.
-8. Planned: steeper filter variants, hall reverb, amp models, cabinet convolution/IR loader, bass shaping and vocal/creative transformations.
+8. Planned: steeper filter variants, amp models, cabinet convolution/IR loader, bass shaping and vocal/creative transformations.
 
 ## Six-knob mapping
 Each effect should expose a compact, curated set of up to six primary controls. Unused controls must be visibly inactive, not silently mapped to unrelated parameters. Fine parameter editing can also be available on the screen. Parameter names, units and values must update when the selected effect changes. This mapping is not yet implemented.
