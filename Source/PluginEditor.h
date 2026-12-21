@@ -33,6 +33,9 @@ private:
     juce::Slider bitcrusherBitsSlider, bitcrusherRateSlider, bitcrusherMixSlider;
     juce::Slider ringModRateSlider, ringModStereoSlider, ringModMixSlider;
     juce::Slider deEsserFrequencySlider, deEsserThresholdSlider, deEsserAmountSlider;
+    juce::Slider autoWahBaseSlider, autoWahRangeSlider, autoWahSensitivitySlider, autoWahResonanceSlider, autoWahMixSlider;
+    juce::ToggleButton autoWahButton { "AUTO-WAH ENABLE" };
+    juce::Label autoWahBaseLabel, autoWahRangeLabel, autoWahSensitivityLabel, autoWahResonanceLabel, autoWahMixLabel;
     juce::ToggleButton deEsserButton { "DE-ESSER ENABLE" };
     juce::Label deEsserFrequencyLabel, deEsserThresholdLabel, deEsserAmountLabel;
     juce::ToggleButton ringModButton { "RING MODULATOR ENABLE" };
@@ -89,6 +92,8 @@ private:
     std::unique_ptr<SliderAttachment> ringModRateAttachment, ringModStereoAttachment, ringModMixAttachment;
     std::unique_ptr<SliderAttachment> deEsserFrequencyAttachment, deEsserThresholdAttachment, deEsserAmountAttachment;
     std::unique_ptr<ButtonAttachment> deEsserAttachment;
+    std::unique_ptr<ButtonAttachment> autoWahAttachment;
+    std::unique_ptr<SliderAttachment> autoWahBaseAttachment, autoWahRangeAttachment, autoWahSensitivityAttachment, autoWahResonanceAttachment, autoWahMixAttachment;
     std::unique_ptr<ButtonAttachment> bitcrusherAttachment, ringModAttachment;
     std::unique_ptr<ButtonAttachment> autoFilterAttachment;
     std::unique_ptr<ButtonAttachment> eqAttachment, shelfEqAttachment, highpassAttachment, lowpassAttachment, notchAttachment, tiltAttachment, stereoWidenerAttachment, transientShaperAttachment;
