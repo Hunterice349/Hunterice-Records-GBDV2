@@ -302,6 +302,11 @@ int main()
     near (transientShaperGainDb (1.0f, 0.0f, 1000.0f, 1000.0f), 12.0f, 1.0e-5f, "transient gain bounded");
     check (std::isfinite (transientShaperGainDb (std::numeric_limits<float>::infinity(), 0.0f, 50.0f, 50.0f)), "transient rejects non-finite envelope");
     // Tape Wow & Flutter: independent modulation depths stay bounded and finite.
+    near (multibandCompressorGain (0.0f, -18.0f, 3.0f), 1.0f, 1.0e-6f, "multiband silence remains unity");
+    near (multibandCompressorGain (0.1f, -18.0f, 1.0f), 1.0f, 1.0e-6f, "multiband 1:1 ratio remains unity");
+    check (multibandCompressorGain (1.0f, -18.0f, 4.0f) < 1.0f, "multiband reduces above threshold");
+    check (multibandCompressorGain (1.0f, -18.0f, 4.0f) >= 0.003981f, "multiband gain reduction is bounded");
+    near (multibandCompressorGain (std::numeric_limits<float>::infinity(), -18.0f, 4.0f), 1.0f, 1.0e-6f, "multiband rejects non-finite detector");
     near (tapeWowFlutterDelayMs (0.0f, 0.0f, 1.0f, 2.0f), 2.0f, 1.0e-6f, "tape modulation neutral delay");
     check (tapeWowFlutterDelayMs (3.0f, 1.0f, 1.57079632679f, 1.57079632679f) <= 6.5f, "tape modulation positive bound");
     near (tapeWowFlutterDelayMs (3.0f, 1.0f, -1.57079632679f, -1.57079632679f), 0.5f, 1.0e-5f, "tape modulation negative bound");
