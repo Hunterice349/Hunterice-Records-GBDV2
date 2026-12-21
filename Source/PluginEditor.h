@@ -28,6 +28,9 @@ private:
     juce::Slider vibratoRateSlider, vibratoDepthSlider, vibratoStereoSlider, vibratoMixSlider;
     juce::Slider tapeWowRateSlider, tapeWowDepthSlider, tapeFlutterRateSlider, tapeFlutterDepthSlider, tapeWowStereoSlider, tapeWowMixSlider;
     juce::Slider multibandLowSlider, multibandHighSlider, multibandThresholdSlider, multibandRatioSlider, multibandAttackSlider, multibandReleaseSlider, multibandMixSlider;
+    juce::Slider rotaryLowRateSlider, rotaryHighRateSlider, rotaryDepthSlider, rotaryMixSlider;
+    juce::ToggleButton rotaryButton { "ROTARY SPEAKER ENABLE" };
+    juce::Label rotaryLowRateLabel, rotaryHighRateLabel, rotaryDepthLabel, rotaryMixLabel;
     juce::ToggleButton multibandButton { "THREE-BAND COMPRESSOR ENABLE" };
     juce::Label multibandLowLabel, multibandHighLabel, multibandThresholdLabel, multibandRatioLabel, multibandAttackLabel, multibandReleaseLabel, multibandMixLabel;
     juce::ToggleButton tapeWowButton { "TAPE WOW & FLUTTER ENABLE" };
