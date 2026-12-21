@@ -366,6 +366,14 @@ inline float linearInterpolate (float a, float b, float fraction) noexcept
 }
 
  
+inline float tapeWowFlutterDelayMs (float wowDepthMs, float flutterDepthMs, float wowPhase, float flutterPhase) noexcept
+{
+    if (! std::isfinite (wowDepthMs) || ! std::isfinite (flutterDepthMs) || ! std::isfinite (wowPhase) || ! std::isfinite (flutterPhase)) return 2.0f;
+    const float wow = std::clamp (wowDepthMs, 0.0f, 3.0f) * std::sin (wowPhase);
+    const float flutter = std::clamp (flutterDepthMs, 0.0f, 1.0f) * std::sin (flutterPhase);
+    return std::clamp (2.0f + wow + flutter, 0.5f, 6.5f);
+}
+
 inline float vibratoDelayMs (float depthMs, float phase) noexcept
 {
     if (! std::isfinite (depthMs) || ! std::isfinite (phase)) return 5.0f;
