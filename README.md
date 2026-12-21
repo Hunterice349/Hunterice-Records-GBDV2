@@ -45,7 +45,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design, DSP safety rules, ef
 2. Product shell and parameter model — partial; current UI exposes individual controls, not the final hardware workflow.
 3. Reorderable chain engine — not yet implemented.
 4. Core utility, drive, dynamics, EQ and filters — fixed-path effects implemented and extended.
-5. Modulation, time and spatial effects — chorus, flanger, phaser, tremolo, vibrato, stereo delay, algorithmic room reverb, Plate Reverb and Stereo Widener have successful CI builds; Hall Reverb is CI-verified in build #149.
+5. Modulation, time and spatial effects — chorus, flanger, phaser, tremolo, vibrato, stereo delay, algorithmic room reverb, Plate Reverb and Stereo Widener have successful CI builds; Hall Reverb is CI-verified in build #149. Rotary Speaker (stage 102) is implemented and awaiting CI verification.
 6. Amp, cabinet and IR — planned.
 7. Presets and library workflow — planned.
 8. Optimization and DAW validation — ongoing; real-host testing is still required.
