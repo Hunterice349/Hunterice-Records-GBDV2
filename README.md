@@ -8,9 +8,9 @@ A compact, Windows-first VST3 universal audio multi-processor for guitar, bass, 
 - Linked stereo/mono gate, downward expander and compressor with smoothed gain transitions.
 - Lookahead sample-peak limiter with adjustable ceiling/release, linked detection, 5 ms latency reporting and click-smoothed enable/disable. This is not an oversampled true-peak limiter.
 - Input and master gain stages with 20 ms smoothing; polarity inversion and stereo balance.
-- Fixed-path DSP effects: gate, expander, compressor, sample-peak limiter, Transient Shaper, overdrive, distortion, fuzz, saturation, parallel Harmonic Exciter, chorus, flanger, phaser, tremolo, stereo Auto-Pan, vibrato, modulated two-pole Auto Filter, Bitcrusher with bit-depth and sample-rate reduction, sine-carrier Ring Modulator, split-band De-Esser, envelope-controlled Auto-Wah, stereo delay with ping-pong routing, algorithmic room reverb, independent algorithmic Plate Reverb and long-decay Hall Reverb, three-band parametric peaking EQ, low/high shelving EQ, gentle 6 dB/oct high-pass and low-pass filters, notch filter, Tilt EQ and mid/side Stereo Widener.
+- Fixed-path DSP effects: gate, expander, compressor, sample-peak limiter, Transient Shaper, overdrive, distortion, fuzz, saturation, parallel Harmonic Exciter, chorus, flanger, phaser, tremolo, stereo Auto-Pan, vibrato, Tape Wow & Flutter, modulated two-pole Auto Filter, Bitcrusher with bit-depth and sample-rate reduction, sine-carrier Ring Modulator, split-band De-Esser, envelope-controlled Auto-Wah, stereo delay with ping-pong routing, algorithmic room reverb, independent algorithmic Plate Reverb and long-decay Hall Reverb, three-band parametric peaking EQ, low/high shelving EQ, gentle 6 dB/oct high-pass and low-pass filters, notch filter, Tilt EQ and mid/side Stereo Widener.
 - Latest verified CI build #149 succeeded: Windows x64 VST3 compiled, DSP tests passed and the VST3 artifact was uploaded. [Actions run #149](https://github.com/Hunterice349/Hunterice-Records-GBDV2/actions/runs/50823137679). This confirms CI packaging, not operation inside FL Studio.
-- Stages 88–99 are CI-verified through build #149. Stage 96 adds dedicated second-order Butterworth 12 dB/octave high-pass and low-pass filters; Stage 97 adds low-frequency Bass Mono; Stage 98 adds an independent algorithmic Plate Reverb. Stage 98's bypass-tail correction is CI-verified in build #135.
+- Stages 88–99 are CI-verified through build #149. Stage 100 (Tape Wow & Flutter) is implemented and awaiting CI verification in build #160. Stage 96 adds dedicated second-order Butterworth 12 dB/octave high-pass and low-pass filters; Stage 97 adds low-frequency Bass Mono; Stage 98 adds an independent algorithmic Plate Reverb. Stage 98's bypass-tail correction is CI-verified in build #135.
 - Stage 97 (Bass Mono) is CI-verified in build #124. It narrows only the low-frequency side component after stereo widening and before limiter detection. Stage 98 (Plate Reverb) passed Windows x64 CI build #134, including DSP tests and artifact packaging. The subsequent bypass-tail correction passed build #135.
 - Important limitation: the current processor is still a fixed sequential signal path. The full reorderable chain, library insertion workflow, six-knob context mapping and preset browser are not yet implemented.
 
@@ -28,10 +28,10 @@ The intended design is input trim → ordered, reorderable effect chain → outp
 - Drive: overdrive, distortion, fuzz, saturation and parallel Harmonic Exciter.
 - Filters/EQ: three-band parametric EQ, low/high shelving EQ, gentle 6 dB/oct high-pass and low-pass, dedicated 12 dB/oct Butterworth high-pass and low-pass, notch filter, Tilt EQ and modulated Auto Filter.
 - Envelope effects: Auto-Wah with a resonant state-variable band-pass filter.
-- Modulation: chorus, flanger, phaser, tremolo, stereo Auto-Pan, vibrato and Ring Modulator.
-- Time/space: stereo delay with feedback filtering and ping-pong routing; algorithmic room reverb, a separate dense-delay Plate Reverb and a long-decay Hall Reverb (stage 99; CI verified in build #149).
+- Modulation: chorus, flanger, phaser, tremolo, stereo Auto-Pan, vibrato, Tape Wow & Flutter and Ring Modulator.
+- Time/space: stereo delay with feedback filtering and ping-pong routing; algorithmic room reverb, a separate dense-delay Plate Reverb a long-decay Hall Reverb (stage 99; CI verified in build #149).
 - Spatial: mid/side Stereo Widener and Bass Mono (low-frequency side reduction with preserved upper stereo).
-- Planned: steeper filters, additional reverb algorithms, amp processing, cabinet/IR loader and vocal/creative transformations.
+- Planned: amp processing, cabinet/IR loader, reorderable chain engine, presets and vocal/creative transformations.
 
 An effect is considered implemented only when its DSP, parameters, state restore, mono/stereo behavior and CPU cost are validated.
 
@@ -63,3 +63,6 @@ JUCE is fetched at configure time from its pinned upstream tag.
 ### Stage 100 — Tape Wow & Flutter
 
 Adds a tape-style pitch-instability effect using separate slow wow and fast flutter LFOs driving a preallocated fractional-delay line. Controls: Wow Rate (0.1–2 Hz), Wow Depth (0–3 ms), Flutter Rate (3–12 Hz), Flutter Depth (0–1 ms), Stereo Phase (0–100%) and Mix (0–100%). The effect is bypassed by default, parameter transitions are smoothed, delay reads are interpolated, and the modulation delay is bounded to prevent invalid buffer reads. Delay memory is allocated only in `prepareToPlay`; no callback allocations are introduced. DSP tests cover neutral delay, modulation bounds and non-finite fallback. Stage 100 CI verification is pending.
+
+
+Stage 100 — Tape Wow & Flutter is implemented in the processor and UI. DSP tests cover neutral delay, modulation bounds and non-finite fallback. Windows x64 CI build #160 is pending; do not treat this stage as verified until compilation, tests and artifact upload succeed.
