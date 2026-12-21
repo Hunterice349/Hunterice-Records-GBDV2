@@ -685,6 +685,11 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     multibandAttackSmoother.setTargetValue (parameters.getRawParameterValue ("multibandAttack")->load());
     multibandReleaseSmoother.setTargetValue (parameters.getRawParameterValue ("multibandRelease")->load());
     multibandMixSmoother.setTargetValue (multibandEnabled ? parameters.getRawParameterValue ("multibandMix")->load() * 0.01f : 0.0f);
+    const bool rotaryEnabled = parameters.getRawParameterValue ("rotaryEnabled")->load() > 0.5f;
+    rotaryLowRateSmoother.setTargetValue (parameters.getRawParameterValue ("rotaryLowRate")->load());
+    rotaryHighRateSmoother.setTargetValue (parameters.getRawParameterValue ("rotaryHighRate")->load());
+    rotaryDepthSmoother.setTargetValue (parameters.getRawParameterValue ("rotaryDepth")->load() * 0.01f);
+    rotaryMixSmoother.setTargetValue (rotaryEnabled ? parameters.getRawParameterValue ("rotaryMix")->load() * 0.01f : 0.0f);
     const bool compEnabled = parameters.getRawParameterValue ("compressorEnabled")->load() > 0.5f;
     const float compThreshold = parameters.getRawParameterValue ("compressorThreshold")->load();
     const float compRatio = juce::jmax (1.0f, parameters.getRawParameterValue ("compressorRatio")->load());
