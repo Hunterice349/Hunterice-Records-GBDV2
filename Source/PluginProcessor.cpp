@@ -722,6 +722,8 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float compReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * compReleaseMs * 0.001));
     const float deEsserAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.001));
     const float deEsserReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.080));
+    const float autoWahAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.005));
+    const float autoWahReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.120));
 
     const int channels = juce::jmin (2, getTotalNumInputChannels(), getTotalNumOutputChannels(), buffer.getNumChannels());
     const int samples = buffer.getNumSamples();
@@ -915,9 +917,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         const float wahQ = autoWahResonanceSmoother.getNextValue(), wahMix = autoWahMixSmoother.getNextValue();
         float wahDetector = 0.0f;
         for (int ch = 0; ch < channels; ++ch) wahDetector = juce::jmax (wahDetector, std::abs (data[ch][i]));
-        const float wahAttack = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.005));
-        const float wahRelease = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.120));
-        autoWahEnvelope += (wahDetector > autoWahEnvelope ? wahAttack : wahRelease) * (wahDetector - autoWahEnvelope);
+        autoWahEnvelope += (wahDetector > autoWahEnvelope ? autoWahAttackCoeff : autoWahReleaseCoeff) * (wahDetector - autoWahEnvelope);
         const float wahControl = std::clamp (autoWahEnvelope * (1.0f + wahSensitivity * 7.0f), 0.0f, 1.0f);
         const float wahCutoff = wahBase * std::pow (2.0f, wahControl * wahRange);
         for (int ch = 0; ch < channels; ++ch)
