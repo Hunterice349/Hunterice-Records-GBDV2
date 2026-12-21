@@ -160,6 +160,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("delayTone", "Delay Tone", juce::NormalisableRange<float> (500.0f, 16000.0f, 1.0f, 0.35f), 8000.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("delayMix", "Delay Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 25.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("delayPingPong", "Delay Ping Pong", false));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("reverbEnabled", "Reverb", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("reverbDecay", "Reverb Decay", juce::NormalisableRange<float> (0.2f, 12.0f, 0.01f), 2.8f, juce::AudioParameterFloatAttributes().withLabel ("s")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("reverbDamping", "Reverb Damping", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 45.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("reverbWidth", "Reverb Width", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("reverbMix", "Reverb Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 20.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     return layout;
 }
 
@@ -241,6 +246,15 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     for (auto& channel : delayBuffer) channel.assign (delayBufferSize, 0.0f);
     delayToneState = { 0.0f, 0.0f };
     delayWritePosition = 0;
+    reverbDecaySmoother.reset (processingSampleRate, 0.05);
+    reverbDampingSmoother.reset (processingSampleRate, 0.05);
+    reverbWidthSmoother.reset (processingSampleRate, 0.05);
+    reverbMixSmoother.reset (processingSampleRate, 0.01);
+    reverbDecaySmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("reverbDecay")->load());
+    reverbDampingSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("reverbDamping")->load() * 0.01f);
+    reverbWidthSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("reverbWidth")->load() * 0.01f);
+    reverbMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("reverbEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("reverbMix")->load() * 0.01f : 0.0f);
+    reverb.reset();
     const auto flangerBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.020) + 4));
     for (auto& channel : flangerDelayBuffer) channel.assign (flangerBufferSize, 0.0f);
     flangerDelayPosition = 0;
@@ -318,12 +332,16 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
 
 double HuntericeGPProcessor::getTailLengthSeconds() const
 {
-    if (parameters.getRawParameterValue ("delayEnabled")->load() < 0.5f) return 0.0;
-    const double delaySeconds = juce::jlimit (1.0f, 2000.0f, parameters.getRawParameterValue ("delayTime")->load()) * 0.001;
-    const double feedback = juce::jlimit (0.0f, 0.95f, parameters.getRawParameterValue ("delayFeedback")->load() * 0.01f);
-    if (feedback <= 0.0001) return delaySeconds;
-    const double repeats = std::ceil (std::log (0.001) / std::log (feedback));
-    return juce::jlimit (delaySeconds, 300.0, delaySeconds * (1.0 + repeats));
+    double tail = 0.0;
+    if (parameters.getRawParameterValue ("delayEnabled")->load() > 0.5f)
+    {
+        const double delaySeconds = juce::jlimit (1.0f, 2000.0f, parameters.getRawParameterValue ("delayTime")->load()) * 0.001;
+        const double feedback = juce::jlimit (0.0f, 0.95f, parameters.getRawParameterValue ("delayFeedback")->load() * 0.01f);
+        tail += feedback <= 0.0001 ? delaySeconds : delaySeconds * (1.0 + std::ceil (std::log (0.001) / std::log (feedback)));
+    }
+    if (parameters.getRawParameterValue ("reverbEnabled")->load() > 0.5f)
+        tail += juce::jlimit (0.2f, 12.0f, parameters.getRawParameterValue ("reverbDecay")->load());
+    return juce::jlimit (0.0, 300.0, tail);
 }
 void HuntericeGPProcessor::releaseResources() {}
 
@@ -470,6 +488,15 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float delayTone = parameters.getRawParameterValue ("delayTone")->load();
     const float delayMix = delayEnabled ? parameters.getRawParameterValue ("delayMix")->load() * 0.01f : 0.0f;
     const bool delayPingPong = parameters.getRawParameterValue ("delayPingPong")->load() > 0.5f;
+    const bool reverbEnabled = parameters.getRawParameterValue ("reverbEnabled")->load() > 0.5f;
+    const float reverbDecay = parameters.getRawParameterValue ("reverbDecay")->load();
+    const float reverbDamping = parameters.getRawParameterValue ("reverbDamping")->load() * 0.01f;
+    const float reverbWidth = parameters.getRawParameterValue ("reverbWidth")->load() * 0.01f;
+    const float reverbMix = reverbEnabled ? parameters.getRawParameterValue ("reverbMix")->load() * 0.01f : 0.0f;
+    reverbDecaySmoother.setTargetValue (reverbDecay);
+    reverbDampingSmoother.setTargetValue (reverbDamping);
+    reverbWidthSmoother.setTargetValue (reverbWidth);
+    reverbMixSmoother.setTargetValue (reverbMix);
     delayTimeSmoother.setTargetValue (delayTime);
     delayFeedbackSmoother.setTargetValue (delayFeedback);
     delayToneSmoother.setTargetValue (delayTone);
@@ -810,6 +837,30 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         }
         if (++delayWritePosition >= static_cast<int> (delayBuffer[0].size())) delayWritePosition = 0;
 
+        // Algorithmic room reverb. The JUCE network is reset during preparation;
+        // processing reuses its internal state without callback allocation.
+        const float decaySeconds = reverbDecaySmoother.getNextValue();
+        const float damping = reverbDampingSmoother.getNextValue();
+        const float width = reverbWidthSmoother.getNextValue();
+        const float wetMix = reverbMixSmoother.getNextValue();
+        if (wetMix > 0.00001f && channels > 0)
+        {
+            juce::Reverb::Parameters rp;
+            rp.roomSize = juce::jlimit (0.15f, 0.95f, 0.18f + 0.76f * (decaySeconds / 12.0f));
+            rp.damping = juce::jlimit (0.0f, 1.0f, damping);
+            rp.wetLevel = 1.0f;
+            rp.dryLevel = 0.0f;
+            rp.width = juce::jlimit (0.0f, 1.0f, width);
+            rp.freezeMode = 0.0f;
+            reverb.setParameters (rp);
+            const float dryReverbLeft = data[0][i];
+            const float dryReverbRight = channels > 1 ? data[1][i] : dryReverbLeft;
+            if (channels > 1) reverb.processStereo (data[0] + i, data[1] + i, 1);
+            else reverb.processMono (data[0] + i, 1);
+            data[0][i] = gbdv::dsp::delayMixSample (dryReverbLeft, data[0][i], wetMix);
+            if (channels > 1) data[1][i] = gbdv::dsp::delayMixSample (dryReverbRight, data[1][i], wetMix);
+        }
+
         const float leftBalance = channels == 2 ? balanceLeftSmoother.getNextValue() : 1.0f;
         const float rightBalance = channels == 2 ? balanceRightSmoother.getNextValue() : 1.0f;
         const float master = outputGainSmoother.getNextValue();
@@ -860,7 +911,7 @@ void HuntericeGPProcessor::setLastEditorSize (int width, int height) noexcept
 {
     juce::ignoreUnused (height);
     const int safeWidth = juce::jlimit (660, 1520, width);
-    const int aspectHeight = juce::roundToInt (safeWidth * 1600.0 / 760.0);
+    const int aspectHeight = juce::roundToInt (safeWidth * 1700.0 / 760.0);
     lastEditorWidth.store (safeWidth, std::memory_order_relaxed);
     lastEditorHeight.store (aspectHeight, std::memory_order_relaxed);
 }

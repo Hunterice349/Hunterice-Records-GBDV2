@@ -5,10 +5,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 1390, 1520, 3200);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 1600.0);
+    setResizeLimits (660, 1480, 1520, 3400);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 1700.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 1600.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 1700.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -171,6 +171,14 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     delayFeedbackAttachment = std::make_unique<SliderAttachment> (processor.parameters, "delayFeedback", delayFeedbackSlider);
     delayToneAttachment = std::make_unique<SliderAttachment> (processor.parameters, "delayTone", delayToneSlider);
     delayMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "delayMix", delayMixSlider);
+    setupLinear (reverbDecaySlider, reverbDecayLabel, "REVERB DECAY", " s", 0.2, 12.0, 0.01);
+    setupLinear (reverbDampingSlider, reverbDampingLabel, "REVERB DAMPING", " %", 0.0, 100.0, 0.1);
+    setupLinear (reverbWidthSlider, reverbWidthLabel, "REVERB WIDTH", " %", 0.0, 100.0, 0.1);
+    setupLinear (reverbMixSlider, reverbMixLabel, "REVERB MIX", " %", 0.0, 100.0, 0.1);
+    reverbDecayAttachment = std::make_unique<SliderAttachment> (processor.parameters, "reverbDecay", reverbDecaySlider);
+    reverbDampingAttachment = std::make_unique<SliderAttachment> (processor.parameters, "reverbDamping", reverbDampingSlider);
+    reverbWidthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "reverbWidth", reverbWidthSlider);
+    reverbMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "reverbMix", reverbMixSlider);
 
     auto setupButton = [this] (juce::ToggleButton& button, const juce::String& text)
     {
@@ -196,6 +204,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (vibratoButton, "VIBRATO ENABLE");
     setupButton (delayButton, "DELAY ENABLE");
     setupButton (pingPongButton, "PING-PONG");
+    setupButton (reverbButton, "REVERB ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
     gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
     expanderAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "expanderEnabled", expanderButton);
@@ -212,6 +221,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     vibratoAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "vibratoEnabled", vibratoButton);
     delayAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "delayEnabled", delayButton);
     pingPongAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "delayPingPong", pingPongButton);
+    reverbAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "reverbEnabled", reverbButton);
 }
 
 void HuntericeGPEditor::paint (juce::Graphics& g)
@@ -259,6 +269,7 @@ void HuntericeGPEditor::resized()
     vibratoButton.setBounds (s (18), s (1360), s (180), s (30));
     delayButton.setBounds (s (18), s (1490), s (180), s (30));
     pingPongButton.setBounds (s (210), s (1490), s (180), s (30));
+    reverbButton.setBounds (s (18), s (1590), s (180), s (30));
 
     gateLabel.setBounds (s (24), s (307), s (135), s (18));
     gateThresholdSlider.setBounds (s (160), s (304), s (575), s (30));
@@ -362,6 +373,14 @@ void HuntericeGPEditor::resized()
         const int x = 90 + i * 146;
         delayLabels[i]->setBounds (s (x), s (1530), s (138), s (17));
         delaySliders[i]->setBounds (s (x), s (1548), s (138), s (40));
+    }
+    juce::Slider* reverbSliders[] = { &reverbDecaySlider, &reverbDampingSlider, &reverbWidthSlider, &reverbMixSlider };
+    juce::Label* reverbLabels[] = { &reverbDecayLabel, &reverbDampingLabel, &reverbWidthLabel, &reverbMixLabel };
+    for (int i = 0; i < 4; ++i)
+    {
+        const int x = 90 + i * 146;
+        reverbLabels[i]->setBounds (s (x), s (1630), s (138), s (17));
+        reverbSliders[i]->setBounds (s (x), s (1648), s (138), s (40));
     }
     processor.setLastEditorSize (getWidth(), getHeight());
 }

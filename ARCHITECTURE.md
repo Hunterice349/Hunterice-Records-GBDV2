@@ -25,7 +25,7 @@ Effects are introduced in validated groups, not all at once:
 2. Dynamics: compressor and lookahead peak limiter are implemented in the current fixed processing path; a downward expander is implemented as a separate stage after the gate.
 3. Drive: soft/hard clipping, overdrive, distortion, fuzz, saturation.
 4. Filters/EQ: HPF, LPF, parametric bands, tone filters.
-5. Modulation: chorus, flanger, phaser, tremolo, vibrato and stereo delay with ping-pong routing have been added to the fixed DSP path. Reverb remains outstanding.
+5. Modulation: chorus, flanger, phaser, tremolo, vibrato and stereo delay with ping-pong routing and algorithmic room reverb have been added to the fixed DSP path.
 6. Time/space: delay, ping-pong delay, room/plate/hall reverb.
 7. Guitar/bass: amp models, cabinet convolution/IR loader, bass shaping.
 8. Vocal/special: pitch/formant-oriented effects and creative transformations, only after latency/quality validation.
@@ -69,7 +69,7 @@ The current fixed path includes input trim, polarity, gate, downward expander, c
 Add utility, filters, gate, drive and dynamics with parameter smoothing, mono/stereo tests, CPU checks and null/edge-case tests.
 
 ### Stage 5 — Modulation and time effects
-Chorus, flanger, phaser, tremolo, vibrato and stereo delay are implemented in the fixed DSP path and have successful Windows CI builds with DSP helper tests. Reverb remains future work. The current tests do not replace full callback stress tests or DAW validation.
+Chorus, flanger, phaser, tremolo, vibrato, stereo delay and algorithmic room reverb are implemented in the fixed DSP path. Reverb is the new stage and awaits Windows CI verification. The current tests do not replace full callback stress tests or DAW validation.
 
 ### Stage 6 — Amp, cabinet and IR
 Add amp/cabinet processing and optional user IR loading. Load/decode/precompute off the audio thread; validate sample rates, channel counts, file sizes and memory limits.
