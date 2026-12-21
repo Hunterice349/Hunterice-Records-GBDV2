@@ -48,6 +48,8 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> fuzzMixSmoother, fuzzLevelSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> saturationDriveSmoother, saturationWarmthSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> saturationMixSmoother, saturationLevelSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> exciterCutoffSmoother, exciterDriveSmoother, exciterWarmthSmoother, exciterMixSmoother, exciterLevelSmoother;
+    std::array<float, 2> exciterLowState { 0.0f, 0.0f };
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> chorusRateSmoother, chorusDepthSmoother, chorusDelaySmoother, chorusMixSmoother, chorusWidthSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> flangerRateSmoother, flangerDepthSmoother, flangerManualSmoother, flangerFeedbackSmoother, flangerMixSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> phaserRateSmoother, phaserDepthSmoother, phaserCentreSmoother, phaserFeedbackSmoother, phaserMixSmoother;
