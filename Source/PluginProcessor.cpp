@@ -197,6 +197,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("vibratoDepth", "Vibrato Depth", juce::NormalisableRange<float> (0.0f, 5.0f, 0.01f), 2.0f, juce::AudioParameterFloatAttributes().withLabel ("ms")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("vibratoStereo", "Vibrato Stereo", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("vibratoMix", "Vibrato Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("tapeWowEnabled", "Tape Wow & Flutter", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("tapeWowRate", "Tape Wow Rate", juce::NormalisableRange<float> (0.1f, 2.0f, 0.01f), 0.4f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("tapeWowDepth", "Tape Wow Depth", juce::NormalisableRange<float> (0.0f, 3.0f, 0.01f), 0.8f, juce::AudioParameterFloatAttributes().withLabel ("ms")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("tapeFlutterRate", "Tape Flutter Rate", juce::NormalisableRange<float> (3.0f, 12.0f, 0.01f), 6.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("tapeFlutterDepth", "Tape Flutter Depth", juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.18f, juce::AudioParameterFloatAttributes().withLabel ("ms")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("tapeWowStereo", "Tape Wow Stereo", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 25.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("tapeWowMix", "Tape Wow Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 20.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("delayEnabled", "Delay", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("delayTime", "Delay Time", juce::NormalisableRange<float> (1.0f, 2000.0f, 0.1f, 0.35f), 375.0f, juce::AudioParameterFloatAttributes().withLabel ("ms")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("delayFeedback", "Delay Feedback", juce::NormalisableRange<float> (0.0f, 95.0f, 0.1f), 35.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
@@ -320,6 +327,21 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     vibratoStereoSmoother.reset (processingSampleRate, 0.02);
     vibratoMixSmoother.reset (processingSampleRate, 0.005);
     vibratoPhase = 0.0;
+    tapeWowRateSmoother.reset (processingSampleRate, 0.05);
+    tapeWowDepthSmoother.reset (processingSampleRate, 0.05);
+    tapeFlutterRateSmoother.reset (processingSampleRate, 0.05);
+    tapeFlutterDepthSmoother.reset (processingSampleRate, 0.05);
+    tapeWowStereoSmoother.reset (processingSampleRate, 0.05);
+    tapeWowMixSmoother.reset (processingSampleRate, 0.01);
+    tapeWowRateSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("tapeWowRate")->load());
+    tapeWowDepthSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("tapeWowDepth")->load());
+    tapeFlutterRateSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("tapeFlutterRate")->load());
+    tapeFlutterDepthSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("tapeFlutterDepth")->load());
+    tapeWowStereoSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("tapeWowStereo")->load() * 0.01f);
+    tapeWowMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("tapeWowEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("tapeWowMix")->load() * 0.01f : 0.0f);
+    const auto tapeBufferSize = static_cast<size_t> (juce::jmax (16, juce::roundToInt (processingSampleRate * 0.008) + 8));
+    for (auto& channel : tapeWowDelayBuffer) channel.assign (tapeBufferSize, 0.0f);
+    tapeWowDelayPosition = 0; tapeWowPhase = 0.0; tapeFlutterPhase = 0.0;
     vibratoRateSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("vibratoRate")->load());
     vibratoDepthSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("vibratoDepth")->load());
     vibratoStereoSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("vibratoStereo")->load() * 0.01f);
@@ -729,6 +751,13 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     vibratoDepthSmoother.setTargetValue (vibratoDepth);
     vibratoStereoSmoother.setTargetValue (vibratoStereo);
     vibratoMixSmoother.setTargetValue (vibratoMix);
+    const bool tapeWowEnabled = parameters.getRawParameterValue ("tapeWowEnabled")->load() > 0.5f;
+    tapeWowRateSmoother.setTargetValue (parameters.getRawParameterValue ("tapeWowRate")->load());
+    tapeWowDepthSmoother.setTargetValue (tapeWowEnabled ? parameters.getRawParameterValue ("tapeWowDepth")->load() : 0.0f);
+    tapeFlutterRateSmoother.setTargetValue (parameters.getRawParameterValue ("tapeFlutterRate")->load());
+    tapeFlutterDepthSmoother.setTargetValue (tapeWowEnabled ? parameters.getRawParameterValue ("tapeFlutterDepth")->load() : 0.0f);
+    tapeWowStereoSmoother.setTargetValue (parameters.getRawParameterValue ("tapeWowStereo")->load() * 0.01f);
+    tapeWowMixSmoother.setTargetValue (tapeWowEnabled ? parameters.getRawParameterValue ("tapeWowMix")->load() * 0.01f : 0.0f);
     const bool ringModEnabled = parameters.getRawParameterValue ("ringModEnabled")->load() > 0.5f;
     const float ringModRate = parameters.getRawParameterValue ("ringModRate")->load();
     const float ringModStereo = parameters.getRawParameterValue ("ringModStereo")->load() * 0.01f;
@@ -1354,6 +1383,39 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         vibratoPhase += vibratoIncrement;
         if (vibratoPhase >= juce::MathConstants<double>::twoPi) vibratoPhase -= juce::MathConstants<double>::twoPi;
         if (++vibratoDelayPosition >= static_cast<int> (vibratoDelayBuffer[0].size())) vibratoDelayPosition = 0;
+
+        // Tape Wow & Flutter: independent slow/fast fractional-delay modulation.
+        const float tapeWowRate = tapeWowRateSmoother.getNextValue();
+        const float tapeWowDepth = tapeWowDepthSmoother.getNextValue();
+        const float tapeFlutterRate = tapeFlutterRateSmoother.getNextValue();
+        const float tapeFlutterDepth = tapeFlutterDepthSmoother.getNextValue();
+        const float tapeStereo = tapeWowStereoSmoother.getNextValue();
+        const float tapeMix = tapeWowMixSmoother.getNextValue();
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            auto& line = tapeWowDelayBuffer[static_cast<size_t> (ch)];
+            const int size = static_cast<int> (line.size());
+            const float dry = data[ch][i];
+            const float phaseOffset = ch == 1 ? tapeStereo * juce::MathConstants<float>::pi : 0.0f;
+            const float wow = std::sin (static_cast<float> (tapeWowPhase) + phaseOffset);
+            const float flutter = std::sin (static_cast<float> (tapeFlutterPhase) + phaseOffset * 1.37f);
+            const float delayMs = juce::jlimit (0.5f, 6.5f, 2.0f + tapeWowDepth * wow + tapeFlutterDepth * flutter);
+            const float delaySamples = juce::jlimit (1.0f, static_cast<float> (size - 3), delayMs * 0.001f * static_cast<float> (processingSampleRate));
+            const int whole = static_cast<int> (delaySamples);
+            const float fraction = delaySamples - static_cast<float> (whole);
+            int readA = tapeWowDelayPosition - whole;
+            while (readA < 0) readA += size;
+            const int readB = (readA - 1 + size) % size;
+            line[static_cast<size_t> (tapeWowDelayPosition)] = std::isfinite (dry) ? juce::jlimit (-64.0f, 64.0f, dry) : 0.0f;
+            const float wet = gbdv::dsp::linearInterpolate (line[static_cast<size_t> (readA)], line[static_cast<size_t> (readB)], fraction);
+            const float output = dry + tapeMix * (wet - dry);
+            data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
+        }
+        tapeWowPhase += juce::MathConstants<double>::twoPi * static_cast<double> (tapeWowRate) / processingSampleRate;
+        tapeFlutterPhase += juce::MathConstants<double>::twoPi * static_cast<double> (tapeFlutterRate) / processingSampleRate;
+        if (tapeWowPhase >= juce::MathConstants<double>::twoPi) tapeWowPhase -= juce::MathConstants<double>::twoPi;
+        if (tapeFlutterPhase >= juce::MathConstants<double>::twoPi) tapeFlutterPhase -= juce::MathConstants<double>::twoPi;
+        if (! tapeWowDelayBuffer[0].empty() && ++tapeWowDelayPosition >= static_cast<int> (tapeWowDelayBuffer[0].size())) tapeWowDelayPosition = 0;
 
         // Ring Modulator: continuous sine carrier, with an optional right-channel phase spread.
         const float ringRateValue = ringModRateSmoother.getNextValue();
