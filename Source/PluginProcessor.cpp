@@ -26,6 +26,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
         juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("stereoWidenerEnabled", "Stereo Widener", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("stereoWidth", "Stereo Width", juce::NormalisableRange<float> (0.0f, 200.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("transientShaperEnabled", "Transient Shaper", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("transientAttack", "Transient Attack", juce::NormalisableRange<float> (-100.0f, 100.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("transientSustain", "Transient Sustain", juce::NormalisableRange<float> (-100.0f, 100.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("gateEnabled", "Gate", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("gateThreshold", "Gate Threshold",
         juce::NormalisableRange<float> (-80.0f, 0.0f, 0.1f), -60.0f,
@@ -315,6 +318,13 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     stereoWidthSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("stereoWidth")->load());
     stereoWidenerMixSmoother.reset (processingSampleRate, 0.01);
     stereoWidenerMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("stereoWidenerEnabled")->load() > 0.5f ? 1.0f : 0.0f);
+    transientAttackSmoother.reset (processingSampleRate, 0.02);
+    transientSustainSmoother.reset (processingSampleRate, 0.02);
+    transientMixSmoother.reset (processingSampleRate, 0.01);
+    transientAttackSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("transientAttack")->load());
+    transientSustainSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("transientSustain")->load());
+    transientMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("transientShaperEnabled")->load() > 0.5f ? 1.0f : 0.0f);
+    transientFastEnvelope = transientSlowEnvelope = 0.0f;
     const auto flangerBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.020) + 4));
     for (auto& channel : flangerDelayBuffer) channel.assign (flangerBufferSize, 0.0f);
     flangerDelayPosition = 0;
@@ -423,6 +433,13 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     balanceRightSmoother.setTargetValue (balance < 0.0f ? 1.0f + balance / 100.0f : 1.0f);
     stereoWidthSmoother.setTargetValue (parameters.getRawParameterValue ("stereoWidth")->load());
     stereoWidenerMixSmoother.setTargetValue (parameters.getRawParameterValue ("stereoWidenerEnabled")->load() > 0.5f ? 1.0f : 0.0f);
+    transientAttackSmoother.setTargetValue (parameters.getRawParameterValue ("transientAttack")->load());
+    transientSustainSmoother.setTargetValue (parameters.getRawParameterValue ("transientSustain")->load());
+    transientMixSmoother.setTargetValue (parameters.getRawParameterValue ("transientShaperEnabled")->load() > 0.5f ? 1.0f : 0.0f);
+    const float transientFastAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.001));
+    const float transientFastReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.080));
+    const float transientSlowAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.050));
+    const float transientSlowReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.250));
 
     const bool gateEnabled = parameters.getRawParameterValue ("gateEnabled")->load() > 0.5f;
     const float gateOpen = juce::Decibels::decibelsToGain (parameters.getRawParameterValue ("gateThreshold")->load());
@@ -738,6 +755,28 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         expanderGain += expanderGainCoeff * (targetExpanderGain - expanderGain);
         for (int ch = 0; ch < channels; ++ch)
             data[ch][i] *= expanderGain;
+
+        // Linked fast/slow envelopes identify attacks and decays; one gain is shared
+        // by both channels to preserve the stereo image. No callback allocation.
+        float transientDetector = 0.0f;
+        for (int ch = 0; ch < channels; ++ch)
+            transientDetector = juce::jmax (transientDetector, std::abs (data[ch][i]));
+        const float fastCoeff = transientDetector > transientFastEnvelope ? transientFastAttackCoeff : transientFastReleaseCoeff;
+        const float slowCoeff = transientDetector > transientSlowEnvelope ? transientSlowAttackCoeff : transientSlowReleaseCoeff;
+        transientFastEnvelope += fastCoeff * (transientDetector - transientFastEnvelope);
+        transientSlowEnvelope += slowCoeff * (transientDetector - transientSlowEnvelope);
+        const float attackValue = transientAttackSmoother.getNextValue();
+        const float sustainValue = transientSustainSmoother.getNextValue();
+        const float transientMix = transientMixSmoother.getNextValue();
+        const float transientGain = juce::Decibels::decibelsToGain (
+            gbdv::dsp::transientShaperGainDb (transientFastEnvelope, transientSlowEnvelope, attackValue, sustainValue));
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            const float dry = data[ch][i];
+            const float shaped = dry * transientGain;
+            const float output = dry + transientMix * (shaped - dry);
+            data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
+        }
 
         float compDetector = 0.0f;
         for (int ch = 0; ch < channels; ++ch)

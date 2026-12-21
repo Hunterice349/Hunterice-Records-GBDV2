@@ -80,6 +80,8 @@ private:
     std::array<float, 2> tiltLowState { 0.0f, 0.0f };
     float tiltPivotCoefficient = 0.0f;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> stereoWidthSmoother, stereoWidenerMixSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> transientAttackSmoother, transientSustainSmoother, transientMixSmoother;
+    float transientFastEnvelope = 0.0f, transientSlowEnvelope = 0.0f;
     std::array<std::vector<float>, 2> delayBuffer;
     std::array<float, 2> delayToneState { 0.0f, 0.0f };
     int delayWritePosition = 0;

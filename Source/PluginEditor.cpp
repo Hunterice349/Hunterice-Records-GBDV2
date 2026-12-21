@@ -5,10 +5,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 2605, 1520, 6000);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 3000.0);
+    setResizeLimits (660, 2780, 1520, 6400);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 3200.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 3000.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 3200.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -208,6 +208,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupLinear (tiltAmountSlider, tiltAmountLabel, "TILT AMOUNT (DARK / BRIGHT)", " dB", -12.0, 12.0, 0.1);
     setupLinear (stereoWidthSlider, stereoWidthLabel, "STEREO WIDTH (0 MONO / 100 NORMAL / 200 WIDE)", " %", 0.0, 200.0, 0.1);
     stereoWidthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "stereoWidth", stereoWidthSlider);
+    setupLinear (transientAttackSlider, transientAttackLabel, "TRANSIENT ATTACK", " %", -100.0, 100.0, 0.1);
+    setupLinear (transientSustainSlider, transientSustainLabel, "TRANSIENT SUSTAIN", " %", -100.0, 100.0, 0.1);
+    transientAttackAttachment = std::make_unique<SliderAttachment> (processor.parameters, "transientAttack", transientAttackSlider);
+    transientSustainAttachment = std::make_unique<SliderAttachment> (processor.parameters, "transientSustain", transientSustainSlider);
     tiltAmountAttachment = std::make_unique<SliderAttachment> (processor.parameters, "tiltAmount", tiltAmountSlider);
     setupLinear (lowShelfFrequencySlider, lowShelfFrequencyLabel, "LOW SHELF FREQUENCY", " Hz", 30.0, 1000.0, 0.1);
     setupLinear (lowShelfGainSlider, lowShelfGainLabel, "LOW SHELF GAIN", " dB", -18.0, 18.0, 0.1);
@@ -254,6 +258,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (notchButton, "NOTCH FILTER ENABLE");
     setupButton (tiltButton, "TILT EQ ENABLE");
     setupButton (stereoWidenerButton, "STEREO WIDENER ENABLE");
+    setupButton (transientShaperButton, "TRANSIENT SHAPER ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
     gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
     expanderAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "expanderEnabled", expanderButton);
@@ -278,6 +283,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     notchAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "notchEnabled", notchButton);
     tiltAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "tiltEnabled", tiltButton);
     stereoWidenerAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "stereoWidenerEnabled", stereoWidenerButton);
+    transientShaperAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "transientShaperEnabled", transientShaperButton);
 }
 
 void HuntericeGPEditor::paint (juce::Graphics& g)
@@ -481,5 +487,10 @@ void HuntericeGPEditor::resized()
     stereoWidenerButton.setBounds (s (210), s (2780), s (380), s (28));
     stereoWidthLabel.setBounds (s (150), s (2825), s (460), s (17));
     stereoWidthSlider.setBounds (s (150), s (2843), s (460), s (55));
+    transientShaperButton.setBounds (s (210), s (2935), s (380), s (28));
+    transientAttackLabel.setBounds (s (70), s (2980), s (280), s (17));
+    transientAttackSlider.setBounds (s (45), s (2998), s (300), s (55));
+    transientSustainLabel.setBounds (s (410), s (2980), s (280), s (17));
+    transientSustainSlider.setBounds (s (385), s (2998), s (300), s (55));
     processor.setLastEditorSize (getWidth(), getHeight());
 }

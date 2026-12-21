@@ -129,6 +129,24 @@ inline StereoPair stereoWidenerSample (float left, float right, float widthPerce
              std::isfinite (outR) ? std::clamp (outR, -64.0f, 64.0f) : 0.0f };
 }
 
+// Attack and sustain use independent envelope slopes. Gain is bounded to +/-12 dB.
+inline float transientShaperGainDb (float fastEnvelope, float slowEnvelope,
+                                    float attackPercent, float sustainPercent) noexcept
+{
+    if (!std::isfinite (fastEnvelope) || !std::isfinite (slowEnvelope)
+        || !std::isfinite (attackPercent) || !std::isfinite (sustainPercent))
+        return 0.0f;
+    const float fast = std::clamp (fastEnvelope, 0.0f, 64.0f);
+    const float slow = std::clamp (slowEnvelope, 0.0f, 64.0f);
+    const float denominator = std::max ({ fast, slow, 0.001f });
+    const float attackComponent = std::clamp ((fast - slow) / denominator, 0.0f, 1.0f);
+    const float sustainComponent = std::clamp ((slow - fast) / denominator, 0.0f, 1.0f);
+    const float attack = std::clamp (attackPercent, -100.0f, 100.0f) * 0.01f;
+    const float sustain = std::clamp (sustainPercent, -100.0f, 100.0f) * 0.01f;
+    const float gainDb = 12.0f * (attack * attackComponent + sustain * sustainComponent);
+    return std::isfinite (gainDb) ? std::clamp (gainDb, -12.0f, 12.0f) : 0.0f;
+}
+
 inline float compressorGainReductionDb (float overThresholdDb, float ratio, float kneeWidthDb) noexcept
 {
     const float slope = 1.0f - 1.0f / std::max (1.0f, ratio);

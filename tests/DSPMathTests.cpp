@@ -209,6 +209,13 @@ int main()
     near (wideWidth.left - wideWidth.right, 2.0f, 1.0e-6f, "200% doubles side difference");
     const auto badWidth = stereoWidenerSample (std::numeric_limits<float>::infinity(), 0.0f, 100.0f);
     check (badWidth.left == 0.0f && badWidth.right == 0.0f, "stereo width rejects non-finite input");
+    // Transient shaper: attack and sustain respond to opposite envelope slopes.
+    near (transientShaperGainDb (0.0f, 0.0f, 100.0f, 100.0f), 0.0f, 1.0e-6f, "transient silence stays unity");
+    near (transientShaperGainDb (1.0f, 0.25f, 100.0f, 0.0f), 9.0f, 1.0e-5f, "transient attack boost");
+    near (transientShaperGainDb (0.25f, 1.0f, 0.0f, 100.0f), 9.0f, 1.0e-5f, "transient sustain boost");
+    near (transientShaperGainDb (1.0f, 0.25f, -100.0f, 0.0f), -9.0f, 1.0e-5f, "transient attack reduction");
+    near (transientShaperGainDb (1.0f, 0.0f, 1000.0f, 1000.0f), 12.0f, 1.0e-5f, "transient gain bounded");
+    check (std::isfinite (transientShaperGainDb (std::numeric_limits<float>::infinity(), 0.0f, 50.0f, 50.0f)), "transient rejects non-finite envelope");
     if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\\n";
     return failures == 0 ? 0 : 1;
 }
