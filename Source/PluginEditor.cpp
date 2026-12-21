@@ -241,6 +241,17 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     deEsserThresholdAttachment = std::make_unique<SliderAttachment> (processor.parameters, "deEsserThreshold", deEsserThresholdSlider);
     deEsserAmountAttachment = std::make_unique<SliderAttachment> (processor.parameters, "deEsserAmount", deEsserAmountSlider);
     deEsserAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "deEsserEnabled", deEsserButton);
+    setupLinear (autoWahBaseSlider, autoWahBaseLabel, "AUTO-WAH BASE", " Hz", 200.0, 2000.0, 1.0);
+    setupLinear (autoWahRangeSlider, autoWahRangeLabel, "AUTO-WAH RANGE", " oct", 0.5, 4.0, 0.01);
+    setupLinear (autoWahSensitivitySlider, autoWahSensitivityLabel, "AUTO-WAH SENSITIVITY", " %", 0.0, 100.0, 0.1);
+    setupLinear (autoWahResonanceSlider, autoWahResonanceLabel, "AUTO-WAH RESONANCE", "", 0.5, 8.0, 0.01);
+    setupLinear (autoWahMixSlider, autoWahMixLabel, "AUTO-WAH MIX", " %", 0.0, 100.0, 0.1);
+    autoWahBaseAttachment = std::make_unique<SliderAttachment> (processor.parameters, "autoWahBase", autoWahBaseSlider);
+    autoWahRangeAttachment = std::make_unique<SliderAttachment> (processor.parameters, "autoWahRange", autoWahRangeSlider);
+    autoWahSensitivityAttachment = std::make_unique<SliderAttachment> (processor.parameters, "autoWahSensitivity", autoWahSensitivitySlider);
+    autoWahResonanceAttachment = std::make_unique<SliderAttachment> (processor.parameters, "autoWahResonance", autoWahResonanceSlider);
+    autoWahMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "autoWahMix", autoWahMixSlider);
+    autoWahAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "autoWahEnabled", autoWahButton);
     bitcrusherAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "bitcrusherEnabled", bitcrusherButton);
     ringModAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "ringModEnabled", ringModButton);
     tiltAmountAttachment = std::make_unique<SliderAttachment> (processor.parameters, "tiltAmount", tiltAmountSlider);
