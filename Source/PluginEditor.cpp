@@ -5,10 +5,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 3145, 1520, 7000);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 3610.0);
+    setResizeLimits (660, 3260, 1520, 7400);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 3750.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 3610.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 3750.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -234,6 +234,13 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     ringModRateAttachment = std::make_unique<SliderAttachment> (processor.parameters, "ringModRate", ringModRateSlider);
     ringModStereoAttachment = std::make_unique<SliderAttachment> (processor.parameters, "ringModStereo", ringModStereoSlider);
     ringModMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "ringModMix", ringModMixSlider);
+    setupLinear (deEsserFrequencySlider, deEsserFrequencyLabel, "DE-ESSER FREQUENCY", " Hz", 3500.0, 12000.0, 1.0);
+    setupLinear (deEsserThresholdSlider, deEsserThresholdLabel, "DE-ESSER THRESHOLD", " dB", -60.0, 0.0, 0.1);
+    setupLinear (deEsserAmountSlider, deEsserAmountLabel, "DE-ESSER MAX REDUCTION", " dB", 0.0, 18.0, 0.1);
+    deEsserFrequencyAttachment = std::make_unique<SliderAttachment> (processor.parameters, "deEsserFrequency", deEsserFrequencySlider);
+    deEsserThresholdAttachment = std::make_unique<SliderAttachment> (processor.parameters, "deEsserThreshold", deEsserThresholdSlider);
+    deEsserAmountAttachment = std::make_unique<SliderAttachment> (processor.parameters, "deEsserAmount", deEsserAmountSlider);
+    deEsserAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "deEsserEnabled", deEsserButton);
     bitcrusherAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "bitcrusherEnabled", bitcrusherButton);
     ringModAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "ringModEnabled", ringModButton);
     tiltAmountAttachment = std::make_unique<SliderAttachment> (processor.parameters, "tiltAmount", tiltAmountSlider);
@@ -286,6 +293,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (autoFilterButton, "AUTO FILTER ENABLE");
     setupButton (bitcrusherButton, "BITCRUSHER ENABLE");
     setupButton (ringModButton, "RING MODULATOR ENABLE");
+    setupButton (deEsserButton, "DE-ESSER ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
     gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
     expanderAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "expanderEnabled", expanderButton);
@@ -532,5 +540,9 @@ void HuntericeGPEditor::resized()
     juce::Slider* ringSliders[] = { &ringModRateSlider, &ringModStereoSlider, &ringModMixSlider };
     juce::Label* ringLabels[] = { &ringModRateLabel, &ringModStereoLabel, &ringModMixLabel };
     for (int i = 0; i < 3; ++i) { const int x = 45 + i * 230; ringLabels[i]->setBounds (s (x), s (3390), s (210), s (17)); ringSliders[i]->setBounds (s (x), s (3408), s (210), s (45)); }
+    deEsserButton.setBounds (s (210), s (3500), s (380), s (28));
+    juce::Slider* deSliders[] = { &deEsserFrequencySlider, &deEsserThresholdSlider, &deEsserAmountSlider };
+    juce::Label* deLabels[] = { &deEsserFrequencyLabel, &deEsserThresholdLabel, &deEsserAmountLabel };
+    for (int i = 0; i < 3; ++i) { const int x = 45 + i * 230; deLabels[i]->setBounds (s (x), s (3540), s (210), s (17)); deSliders[i]->setBounds (s (x), s (3558), s (210), s (45)); }
     processor.setLastEditorSize (getWidth(), getHeight());
 }

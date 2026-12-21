@@ -129,6 +129,16 @@ inline StereoPair stereoWidenerSample (float left, float right, float widthPerce
              std::isfinite (outR) ? std::clamp (outR, -64.0f, 64.0f) : 0.0f };
 }
 
+// Linked split-band de-esser gain. Reduction is bounded to 18 dB.
+inline float deEsserGain (float detectorLevel, float thresholdDb, float amountDb) noexcept
+{
+    if (!std::isfinite (detectorLevel) || !std::isfinite (thresholdDb) || !std::isfinite (amountDb)) return 1.0f;
+    const float levelDb = detectorLevel > 1.0e-9f ? 20.0f * std::log10 (detectorLevel) : -180.0f;
+    const float reductionDb = std::clamp ((levelDb - std::clamp (thresholdDb, -60.0f, 0.0f)) * 0.75f,
+                                          0.0f, std::clamp (amountDb, 0.0f, 18.0f));
+    return std::pow (10.0f, -reductionDb / 20.0f);
+}
+
 // Sine-carrier ring modulation sample helper.
 inline float ringModulatorSample (float input, float carrier) noexcept
 {

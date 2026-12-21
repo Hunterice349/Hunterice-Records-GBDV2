@@ -43,6 +43,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("ringModRate", "Ring Modulator Frequency", juce::NormalisableRange<float> (20.0f, 2000.0f, 0.1f), 440.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("ringModStereo", "Ring Modulator Stereo Phase", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("ringModMix", "Ring Modulator Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("deEsserEnabled", "De-Esser", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("deEsserFrequency", "De-Esser Frequency", juce::NormalisableRange<float> (3500.0f, 12000.0f, 1.0f, 0.35f), 6500.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("deEsserThreshold", "De-Esser Threshold", juce::NormalisableRange<float> (-60.0f, 0.0f, 0.1f), -24.0f, juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("deEsserAmount", "De-Esser Maximum Reduction", juce::NormalisableRange<float> (0.0f, 18.0f, 0.1f), 8.0f, juce::AudioParameterFloatAttributes().withLabel ("dB")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("gateEnabled", "Gate", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("gateThreshold", "Gate Threshold",
         juce::NormalisableRange<float> (-80.0f, 0.0f, 0.1f), -60.0f,
@@ -359,6 +363,16 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     ringModStereoSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("ringModStereo")->load() * 0.01f);
     ringModMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("ringModEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("ringModMix")->load() * 0.01f : 0.0f);
     ringModPhase = 0.0;
+    deEsserFrequencySmoother.reset (processingSampleRate, 0.02);
+    deEsserThresholdSmoother.reset (processingSampleRate, 0.02);
+    deEsserAmountSmoother.reset (processingSampleRate, 0.02);
+    deEsserMixSmoother.reset (processingSampleRate, 0.01);
+    deEsserFrequencySmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("deEsserFrequency")->load());
+    deEsserThresholdSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("deEsserThreshold")->load());
+    deEsserAmountSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("deEsserAmount")->load());
+    deEsserMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("deEsserEnabled")->load() > 0.5f ? 1.0f : 0.0f);
+    deEsserLowState = { 0.0f, 0.0f };
+    deEsserEnvelope = 0.0f;
     const auto flangerBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.020) + 4));
     for (auto& channel : flangerDelayBuffer) channel.assign (flangerBufferSize, 0.0f);
     flangerDelayPosition = 0;
@@ -611,6 +625,10 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     ringModRateSmoother.setTargetValue (ringModRate);
     ringModStereoSmoother.setTargetValue (ringModStereo);
     ringModMixSmoother.setTargetValue (ringModMix);
+    deEsserFrequencySmoother.setTargetValue (parameters.getRawParameterValue ("deEsserFrequency")->load());
+    deEsserThresholdSmoother.setTargetValue (parameters.getRawParameterValue ("deEsserThreshold")->load());
+    deEsserAmountSmoother.setTargetValue (parameters.getRawParameterValue ("deEsserAmount")->load());
+    deEsserMixSmoother.setTargetValue (parameters.getRawParameterValue ("deEsserEnabled")->load() > 0.5f ? 1.0f : 0.0f);
     const bool delayEnabled = parameters.getRawParameterValue ("delayEnabled")->load() > 0.5f;
     const float delayTime = parameters.getRawParameterValue ("delayTime")->load();
     const float delayFeedback = delayEnabled ? parameters.getRawParameterValue ("delayFeedback")->load() * 0.01f : 0.0f;
@@ -680,6 +698,8 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     saturationLevelSmoother.setTargetValue (juce::Decibels::decibelsToGain (saturationLevelDb));
     const float compAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * compAttackMs * 0.001));
     const float compReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * compReleaseMs * 0.001));
+    const float deEsserAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.001));
+    const float deEsserReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.080));
 
     const int channels = juce::jmin (2, getTotalNumInputChannels(), getTotalNumOutputChannels(), buffer.getNumChannels());
     const int samples = buffer.getNumSamples();
@@ -864,6 +884,31 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             const float first = gbdv::dsp::onePoleLowpassSample (dry, coefficient, autoFilterState1[channel]);
             const float second = gbdv::dsp::onePoleLowpassSample (first, coefficient, autoFilterState2[channel]);
             const float output = dry + mix * (second - dry);
+            data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
+        }
+
+        // Split-band de-esser: linked high-frequency detection, attenuation only on the high band.
+        const float deFrequency = deEsserFrequencySmoother.getNextValue();
+        const float deThreshold = deEsserThresholdSmoother.getNextValue();
+        const float deAmount = deEsserAmountSmoother.getNextValue();
+        const float deMix = deEsserMixSmoother.getNextValue();
+        const float deCoefficient = gbdv::dsp::onePoleLowpassCoefficient (deFrequency, static_cast<float> (processingSampleRate));
+        float deDetector = 0.0f;
+        std::array<float, 2> deHighBand { 0.0f, 0.0f };
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            const auto channel = static_cast<size_t> (ch);
+            const float cleanInput = std::isfinite (data[ch][i]) ? data[ch][i] : 0.0f;
+            deEsserLowState[channel] += deCoefficient * (cleanInput - deEsserLowState[channel]);
+            deHighBand[channel] = cleanInput - deEsserLowState[channel];
+            deDetector = juce::jmax (deDetector, std::abs (deHighBand[channel]));
+        }
+        deEsserEnvelope += (deDetector > deEsserEnvelope ? deEsserAttackCoeff : deEsserReleaseCoeff) * (deDetector - deEsserEnvelope);
+        const float deGain = gbdv::dsp::deEsserGain (deEsserEnvelope, deThreshold, deAmount);
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            const float cleanInput = std::isfinite (data[ch][i]) ? data[ch][i] : 0.0f;
+            const float output = cleanInput - deMix * deHighBand[static_cast<size_t> (ch)] * (1.0f - deGain);
             data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
         }
 

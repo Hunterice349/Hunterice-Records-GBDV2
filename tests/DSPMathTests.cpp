@@ -209,6 +209,11 @@ int main()
     near (wideWidth.left - wideWidth.right, 2.0f, 1.0e-6f, "200% doubles side difference");
     const auto badWidth = stereoWidenerSample (std::numeric_limits<float>::infinity(), 0.0f, 100.0f);
     check (badWidth.left == 0.0f && badWidth.right == 0.0f, "stereo width rejects non-finite input");
+    near (deEsserGain (0.0f, -24.0f, 10.0f), 1.0f, 1.0e-6f, "de-esser silence remains unity");
+    check (deEsserGain (0.8f, -30.0f, 12.0f) < 1.0f, "de-esser reduces above-threshold sibilance");
+    near (deEsserGain (0.8f, 0.0f, 12.0f), 1.0f, 1.0e-6f, "de-esser stays unity below threshold");
+    check (deEsserGain (1.0f, -60.0f, 100.0f) >= 0.1258f, "de-esser reduction is bounded to 18 dB");
+    check (deEsserGain (std::numeric_limits<float>::infinity(), -24.0f, 8.0f) == 1.0f, "de-esser rejects non-finite detector");
     near (ringModulatorSample (0.75f, 1.0f), 0.75f, 1.0e-7f, "ring modulator positive carrier");
     near (ringModulatorSample (0.75f, -1.0f), -0.75f, 1.0e-7f, "ring modulator negative carrier");
     near (ringModulatorSample (0.75f, 0.0f), 0.0f, 1.0e-7f, "ring modulator zero crossing");

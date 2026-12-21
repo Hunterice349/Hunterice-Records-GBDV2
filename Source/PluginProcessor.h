@@ -89,6 +89,9 @@ private:
     std::array<float, 2> bitcrusherHeld { 0.0f, 0.0f };
     int bitcrusherCounter = 0;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> ringModRateSmoother, ringModStereoSmoother, ringModMixSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> deEsserFrequencySmoother, deEsserThresholdSmoother, deEsserAmountSmoother, deEsserMixSmoother;
+    std::array<float, 2> deEsserLowState { 0.0f, 0.0f };
+    float deEsserEnvelope = 0.0f;
     double ringModPhase = 0.0;
     float transientFastEnvelope = 0.0f, transientSlowEnvelope = 0.0f;
     std::array<std::vector<float>, 2> delayBuffer;
