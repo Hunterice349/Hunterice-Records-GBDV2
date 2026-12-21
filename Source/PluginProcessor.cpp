@@ -81,6 +81,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("expanderRelease", "Expander Release",
         juce::NormalisableRange<float> (10.0f, 1000.0f, 1.0f), 120.0f,
         juce::AudioParameterFloatAttributes().withLabel ("ms")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("multibandEnabled", "Three-Band Compressor", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("multibandLowCrossover", "Multiband Low Crossover", juce::NormalisableRange<float> (60.0f, 500.0f, 0.1f, 0.5f), 180.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("multibandHighCrossover", "Multiband High Crossover", juce::NormalisableRange<float> (500.0f, 12000.0f, 0.1f, 0.5f), 2500.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("multibandThreshold", "Multiband Threshold", juce::NormalisableRange<float> (-60.0f, 0.0f, 0.1f), -18.0f, juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("multibandRatio", "Multiband Ratio", juce::NormalisableRange<float> (1.0f, 20.0f, 0.1f), 3.0f, juce::AudioParameterFloatAttributes().withLabel (":1")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("multibandAttack", "Multiband Attack", juce::NormalisableRange<float> (0.1f, 100.0f, 0.1f), 15.0f, juce::AudioParameterFloatAttributes().withLabel ("ms")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("multibandRelease", "Multiband Release", juce::NormalisableRange<float> (10.0f, 1000.0f, 1.0f), 150.0f, juce::AudioParameterFloatAttributes().withLabel ("ms")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("multibandMix", "Multiband Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("compressorEnabled", "Compressor", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("compressorThreshold", "Compressor Threshold",
         juce::NormalisableRange<float> (-60.0f, 0.0f, 0.1f), -18.0f,
@@ -270,6 +278,22 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     balanceLeftSmoother.reset (processingSampleRate, 0.02);
     balanceRightSmoother.reset (processingSampleRate, 0.02);
     compressorMakeupSmoother.reset (processingSampleRate, 0.02);
+    multibandLowCoeffSmoother.reset (processingSampleRate, 0.05);
+    multibandHighCoeffSmoother.reset (processingSampleRate, 0.05);
+    multibandThresholdSmoother.reset (processingSampleRate, 0.02);
+    multibandRatioSmoother.reset (processingSampleRate, 0.02);
+    multibandAttackSmoother.reset (processingSampleRate, 0.02);
+    multibandReleaseSmoother.reset (processingSampleRate, 0.02);
+    multibandMixSmoother.reset (processingSampleRate, 0.01);
+    multibandLowState = {}; multibandMidState = {};
+    multibandEnvelope = { 0.0f, 0.0f, 0.0f }; multibandGain = { 1.0f, 1.0f, 1.0f };
+    multibandLowCoeffSmoother.setCurrentAndTargetValue (gbdv::dsp::onePoleLowpassCoefficient (180.0f, static_cast<float> (processingSampleRate)));
+    multibandHighCoeffSmoother.setCurrentAndTargetValue (gbdv::dsp::onePoleLowpassCoefficient (2500.0f, static_cast<float> (processingSampleRate)));
+    multibandThresholdSmoother.setCurrentAndTargetValue (-18.0f);
+    multibandRatioSmoother.setCurrentAndTargetValue (3.0f);
+    multibandAttackSmoother.setCurrentAndTargetValue (15.0f);
+    multibandReleaseSmoother.setCurrentAndTargetValue (150.0f);
+    multibandMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("multibandEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("multibandMix")->load() * 0.01f : 0.0f);
     compressorMixSmoother.reset (processingSampleRate, 0.005);
     limiterMixSmoother.reset (processingSampleRate, 0.005);
     limiterCeilingSmoother.reset (processingSampleRate, 0.02);
@@ -639,6 +663,14 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float expanderDetectorReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.010));
     const float expanderGainAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * expanderAttackMs * 0.001));
     const float expanderGainReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * expanderReleaseMs * 0.001));
+    const bool multibandEnabled = parameters.getRawParameterValue ("multibandEnabled")->load() > 0.5f;
+    multibandLowCoeffSmoother.setTargetValue (gbdv::dsp::onePoleLowpassCoefficient (parameters.getRawParameterValue ("multibandLowCrossover")->load(), static_cast<float> (processingSampleRate)));
+    multibandHighCoeffSmoother.setTargetValue (gbdv::dsp::onePoleLowpassCoefficient (parameters.getRawParameterValue ("multibandHighCrossover")->load(), static_cast<float> (processingSampleRate)));
+    multibandThresholdSmoother.setTargetValue (parameters.getRawParameterValue ("multibandThreshold")->load());
+    multibandRatioSmoother.setTargetValue (parameters.getRawParameterValue ("multibandRatio")->load());
+    multibandAttackSmoother.setTargetValue (parameters.getRawParameterValue ("multibandAttack")->load());
+    multibandReleaseSmoother.setTargetValue (parameters.getRawParameterValue ("multibandRelease")->load());
+    multibandMixSmoother.setTargetValue (multibandEnabled ? parameters.getRawParameterValue ("multibandMix")->load() * 0.01f : 0.0f);
     const bool compEnabled = parameters.getRawParameterValue ("compressorEnabled")->load() > 0.5f;
     const float compThreshold = parameters.getRawParameterValue ("compressorThreshold")->load();
     const float compRatio = juce::jmax (1.0f, parameters.getRawParameterValue ("compressorRatio")->load());
@@ -1150,6 +1182,52 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         // producing a temporary level bump when the compressor is toggled.
         const float wetCompressorGain = compressorGain * makeup;
         const float effectiveCompressorGain = 1.0f + compressorMix * (wetCompressorGain - 1.0f);
+        for (int ch = 0; ch < channels; ++ch) data[ch][i] *= effectiveCompressorGain;
+
+        // Three-band linked compressor. Complementary one-pole splits sum back to input;
+        // each band has an independent linked stereo envelope and gain reduction.
+        const float mbLowCoeff = multibandLowCoeffSmoother.getNextValue();
+        const float mbHighCoeff = multibandHighCoeffSmoother.getNextValue();
+        const float mbThreshold = multibandThresholdSmoother.getNextValue();
+        const float mbRatio = multibandRatioSmoother.getNextValue();
+        const float mbAttack = multibandAttackSmoother.getNextValue();
+        const float mbRelease = multibandReleaseSmoother.getNextValue();
+        const float mbMix = multibandMixSmoother.getNextValue();
+        const float mbAttackCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * mbAttack * 0.001f));
+        const float mbReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * mbRelease * 0.001f));
+        std::array<std::array<float, 3>, 2> mbBands {};
+        std::array<float, 3> mbDetector { 0.0f, 0.0f, 0.0f };
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            const auto c = static_cast<size_t> (ch);
+            const float x = std::isfinite (data[ch][i]) ? data[ch][i] : 0.0f;
+            const float low = gbdv::dsp::onePoleLowpassSample (x, mbLowCoeff, multibandLowState[c]);
+            const float remainder = x - low;
+            const float mid = gbdv::dsp::onePoleLowpassSample (remainder, mbHighCoeff, multibandMidState[c]);
+            const float high = remainder - mid;
+            mbBands[c] = { low, mid, high };
+            for (int band = 0; band < 3; ++band)
+                mbDetector[static_cast<size_t> (band)] = juce::jmax (mbDetector[static_cast<size_t> (band)], std::abs (mbBands[c][static_cast<size_t> (band)]));
+        }
+        for (int band = 0; band < 3; ++band)
+        {
+            const auto b = static_cast<size_t> (band);
+            const float coeff = mbDetector[b] > multibandEnvelope[b] ? mbAttackCoeff : mbReleaseCoeff;
+            multibandEnvelope[b] += coeff * (mbDetector[b] - multibandEnvelope[b]);
+            multibandGain[b] = gbdv::dsp::multibandCompressorGain (multibandEnvelope[b], mbThreshold, mbRatio);
+        }
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            float wet = 0.0f;
+            for (int band = 0; band < 3; ++band)
+            {
+                const auto b = static_cast<size_t> (band);
+                wet += mbBands[static_cast<size_t> (ch)][b] * multibandGain[b];
+            }
+            const float dry = data[ch][i];
+            const float output = dry + mbMix * (wet - dry);
+            data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
+        }
 
         // Musical soft-clipping overdrive. The wet path is level-normalised at full scale,
         // then shaped by a one-pole tone low-pass; all audible controls are smoothed.
@@ -1590,7 +1668,7 @@ void HuntericeGPProcessor::setLastEditorSize (int width, int height) noexcept
 {
     juce::ignoreUnused (height);
     const int safeWidth = juce::jlimit (660, 1520, width);
-    const int aspectHeight = juce::roundToInt (safeWidth * 4700.0 / 760.0);
+    const int aspectHeight = juce::roundToInt (safeWidth * 4800.0 / 760.0);
     lastEditorWidth.store (safeWidth, std::memory_order_relaxed);
     lastEditorHeight.store (aspectHeight, std::memory_order_relaxed);
 }
