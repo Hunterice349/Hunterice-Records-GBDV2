@@ -311,6 +311,13 @@ int main()
     check (tapeWowFlutterDelayMs (3.0f, 1.0f, 1.57079632679f, 1.57079632679f) <= 6.5f, "tape modulation positive bound");
     near (tapeWowFlutterDelayMs (3.0f, 1.0f, -1.57079632679f, -1.57079632679f), 0.5f, 1.0e-5f, "tape modulation negative bound");
     near (tapeWowFlutterDelayMs (std::numeric_limits<float>::infinity(), 0.2f, 0.0f, 0.0f), 2.0f, 1.0e-6f, "tape modulation non-finite fallback");
+    near (rotarySpeakerGain (0.7f, 0.0f, false), 1.0f, 1.0e-6f, "rotary speaker zero depth is transparent");
+    const float rotaryLeft = rotarySpeakerGain (1.2f, 1.0f, false);
+    const float rotaryRight = rotarySpeakerGain (1.2f, 1.0f, true);
+    check (std::isfinite (rotaryLeft) && std::isfinite (rotaryRight), "rotary speaker gains remain finite");
+    check (rotaryLeft >= 0.0f && rotaryLeft <= 1.5f && rotaryRight >= 0.0f && rotaryRight <= 1.5f, "rotary speaker gains are bounded");
+    check (std::abs (rotaryLeft - rotaryRight) > 0.01f, "rotary speaker creates stereo rotor movement");
+    near (rotarySpeakerGain (std::numeric_limits<float>::infinity(), 0.5f, false), 1.0f, 1.0e-6f, "rotary speaker non-finite phase fallback");
 
     if (failures == 0) std::cout << "All GBDV2 DSP math tests passed.\\n";
     return failures == 0 ? 0 : 1;
