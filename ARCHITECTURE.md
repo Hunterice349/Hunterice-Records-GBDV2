@@ -23,7 +23,7 @@ The three-band parametric peaking EQ provides independent low/mid/high frequency
 ## Bitcrusher (stage 90 — CI verified in build #92)
 Bitcrusher provides a symmetric 4–16 bit quantizer and sample-and-hold downsampling from 1x to 32x. Per-channel held samples, bounded integer counters, smoothed bit-depth/rate/mix parameters and a dry/wet blend avoid callback allocation and keep the effect bypassed by default. It is intentionally a digital lo-fi effect; no oversampling or anti-alias reconstruction is claimed. Windows x64 CI build #92 passed, including DSP tests and artifact packaging; DAW validation remains outstanding.
 
-## Auto-Pan (stage 94 — CI verification pending)
+## Auto-Pan (stage 94 — CI verified in build #109)
 A stereo LFO gain modulator moves the left and right channels independently. Rate (0.05–10 Hz), depth, stereo phase spread (0–180 degrees) and wet/dry mix are adjustable. At 180 degrees the channels alternate; at 0 degrees they move together. All controls are smoothed, the effect is bypassed by default, and mono layouts are left unchanged. It uses no delay buffers or callback allocations.
 
 ## Auto-Wah (stage 93 — CI verified in build #107)
@@ -107,8 +107,8 @@ Stage 91 adds a sine-carrier Ring Modulator with frequency, stereo phase spread 
 ### Stage 5 — Modulation, time and spatial effects
 Chorus, flanger, phaser, tremolo, vibrato, stereo delay, algorithmic room reverb and Stereo Widener are implemented in the fixed DSP path with successful Windows CI builds. These tests do not replace full callback stress tests or DAW validation.
 
-### Stage 6e — Auto-Pan
-Stage 94 adds stereo LFO panning with rate, depth, phase spread and wet/dry controls. It is bypassed by default, smoothed, mono-transparent and has no callback allocations. CI verification is pending.
+### Stage 6e — Auto-Pan (complete)
+Stage 94 adds stereo LFO panning with rate, depth, phase spread and wet/dry controls. It is bypassed by default, smoothed, mono-transparent and has no callback allocations. Windows x64 CI build #109 passed, including DSP tests and artifact packaging; DAW validation remains outstanding.
 
 ### Stage 6d — Auto-Wah
 Stage 93 adds an envelope-controlled TPT state-variable band-pass wah with adjustable base frequency, sweep range, sensitivity, resonance and mix. Windows x64 CI build #107 passed, including DSP tests and artifact packaging; DAW validation remains outstanding.
