@@ -90,6 +90,9 @@ private:
     int bitcrusherCounter = 0;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> ringModRateSmoother, ringModStereoSmoother, ringModMixSmoother;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> deEsserFrequencySmoother, deEsserThresholdSmoother, deEsserAmountSmoother, deEsserMixSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> autoWahBaseSmoother, autoWahRangeSmoother, autoWahSensitivitySmoother, autoWahResonanceSmoother, autoWahMixSmoother;
+    std::array<float, 2> autoWahIntegrator1 { 0.0f, 0.0f }, autoWahIntegrator2 { 0.0f, 0.0f };
+    float autoWahEnvelope = 0.0f;
     std::array<float, 2> deEsserLowState { 0.0f, 0.0f };
     float deEsserEnvelope = 0.0f;
     double ringModPhase = 0.0;

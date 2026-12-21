@@ -129,6 +129,23 @@ inline StereoPair stereoWidenerSample (float left, float right, float widthPerce
              std::isfinite (outR) ? std::clamp (outR, -64.0f, 64.0f) : 0.0f };
 }
 
+// TPT state-variable band-pass used by the envelope-controlled Auto-Wah.
+inline float autoWahBandpassSample (float input, float cutoffHz, float resonance, float sampleRate, float& integrator1, float& integrator2) noexcept
+{
+    if (!std::isfinite (input) || !std::isfinite (cutoffHz) || !std::isfinite (resonance) || !std::isfinite (sampleRate) || sampleRate < 1000.0f)
+    { integrator1 = integrator2 = 0.0f; return 0.0f; }
+    const float sr = std::clamp (sampleRate, 1000.0f, 768000.0f);
+    const float cutoff = std::clamp (cutoffHz, 20.0f, sr * 0.40f);
+    const float q = std::clamp (resonance, 0.5f, 8.0f);
+    const float g = std::tan (3.14159265359f * cutoff / sr), k = 1.0f / q;
+    const float a1 = 1.0f / (1.0f + g * (g + k));
+    const float v3 = std::clamp (input, -64.0f, 64.0f) - integrator2;
+    const float v1 = a1 * (integrator1 + g * v3), v2 = integrator2 + g * v1;
+    integrator1 = std::clamp (2.0f * v1 - integrator1, -64.0f, 64.0f);
+    integrator2 = std::clamp (2.0f * v2 - integrator2, -64.0f, 64.0f);
+    return std::isfinite (v1) ? std::clamp (v1, -64.0f, 64.0f) : 0.0f;
+}
+
 // Linked split-band de-esser gain. Reduction is bounded to 18 dB.
 inline float deEsserGain (float detectorLevel, float thresholdDb, float amountDb) noexcept
 {

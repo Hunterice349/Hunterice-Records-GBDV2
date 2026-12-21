@@ -47,6 +47,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("deEsserFrequency", "De-Esser Frequency", juce::NormalisableRange<float> (3500.0f, 12000.0f, 1.0f, 0.35f), 6500.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("deEsserThreshold", "De-Esser Threshold", juce::NormalisableRange<float> (-60.0f, 0.0f, 0.1f), -24.0f, juce::AudioParameterFloatAttributes().withLabel ("dB")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("deEsserAmount", "De-Esser Maximum Reduction", juce::NormalisableRange<float> (0.0f, 18.0f, 0.1f), 8.0f, juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("autoWahEnabled", "Auto-Wah", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("autoWahBase", "Auto-Wah Base Frequency", juce::NormalisableRange<float> (200.0f, 2000.0f, 1.0f, 0.35f), 500.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("autoWahRange", "Auto-Wah Sweep Range", juce::NormalisableRange<float> (0.5f, 4.0f, 0.01f), 2.5f, juce::AudioParameterFloatAttributes().withLabel ("oct")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("autoWahSensitivity", "Auto-Wah Sensitivity", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 55.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("autoWahResonance", "Auto-Wah Resonance", juce::NormalisableRange<float> (0.5f, 8.0f, 0.01f), 3.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("autoWahMix", "Auto-Wah Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("gateEnabled", "Gate", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("gateThreshold", "Gate Threshold",
         juce::NormalisableRange<float> (-80.0f, 0.0f, 0.1f), -60.0f,
@@ -373,6 +379,17 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     deEsserMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("deEsserEnabled")->load() > 0.5f ? 1.0f : 0.0f);
     deEsserLowState = { 0.0f, 0.0f };
     deEsserEnvelope = 0.0f;
+    autoWahBaseSmoother.reset (processingSampleRate, 0.02);
+    autoWahRangeSmoother.reset (processingSampleRate, 0.02);
+    autoWahSensitivitySmoother.reset (processingSampleRate, 0.02);
+    autoWahResonanceSmoother.reset (processingSampleRate, 0.02);
+    autoWahMixSmoother.reset (processingSampleRate, 0.01);
+    autoWahBaseSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("autoWahBase")->load());
+    autoWahRangeSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("autoWahRange")->load());
+    autoWahSensitivitySmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("autoWahSensitivity")->load());
+    autoWahResonanceSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("autoWahResonance")->load());
+    autoWahMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("autoWahEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("autoWahMix")->load() * 0.01f : 0.0f);
+    autoWahIntegrator1 = { 0.0f, 0.0f }; autoWahIntegrator2 = { 0.0f, 0.0f }; autoWahEnvelope = 0.0f;
     const auto flangerBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.020) + 4));
     for (auto& channel : flangerDelayBuffer) channel.assign (flangerBufferSize, 0.0f);
     flangerDelayPosition = 0;
@@ -629,6 +646,11 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     deEsserThresholdSmoother.setTargetValue (parameters.getRawParameterValue ("deEsserThreshold")->load());
     deEsserAmountSmoother.setTargetValue (parameters.getRawParameterValue ("deEsserAmount")->load());
     deEsserMixSmoother.setTargetValue (parameters.getRawParameterValue ("deEsserEnabled")->load() > 0.5f ? 1.0f : 0.0f);
+    autoWahBaseSmoother.setTargetValue (parameters.getRawParameterValue ("autoWahBase")->load());
+    autoWahRangeSmoother.setTargetValue (parameters.getRawParameterValue ("autoWahRange")->load());
+    autoWahSensitivitySmoother.setTargetValue (parameters.getRawParameterValue ("autoWahSensitivity")->load());
+    autoWahResonanceSmoother.setTargetValue (parameters.getRawParameterValue ("autoWahResonance")->load());
+    autoWahMixSmoother.setTargetValue (parameters.getRawParameterValue ("autoWahEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("autoWahMix")->load() * 0.01f : 0.0f);
     const bool delayEnabled = parameters.getRawParameterValue ("delayEnabled")->load() > 0.5f;
     const float delayTime = parameters.getRawParameterValue ("delayTime")->load();
     const float delayFeedback = delayEnabled ? parameters.getRawParameterValue ("delayFeedback")->load() * 0.01f : 0.0f;
@@ -884,6 +906,26 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             const float first = gbdv::dsp::onePoleLowpassSample (dry, coefficient, autoFilterState1[channel]);
             const float second = gbdv::dsp::onePoleLowpassSample (first, coefficient, autoFilterState2[channel]);
             const float output = dry + mix * (second - dry);
+            data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
+        }
+
+        // Envelope-controlled TPT state-variable Auto-Wah, with linked mono/stereo detection.
+        const float wahBase = autoWahBaseSmoother.getNextValue(), wahRange = autoWahRangeSmoother.getNextValue();
+        const float wahSensitivity = autoWahSensitivitySmoother.getNextValue() * 0.01f;
+        const float wahQ = autoWahResonanceSmoother.getNextValue(), wahMix = autoWahMixSmoother.getNextValue();
+        float wahDetector = 0.0f;
+        for (int ch = 0; ch < channels; ++ch) wahDetector = juce::jmax (wahDetector, std::abs (data[ch][i]));
+        const float wahAttack = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.005));
+        const float wahRelease = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * 0.120));
+        autoWahEnvelope += (wahDetector > autoWahEnvelope ? wahAttack : wahRelease) * (wahDetector - autoWahEnvelope);
+        const float wahControl = std::clamp (autoWahEnvelope * (1.0f + wahSensitivity * 7.0f), 0.0f, 1.0f);
+        const float wahCutoff = wahBase * std::pow (2.0f, wahControl * wahRange);
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            const auto channel = static_cast<size_t> (ch);
+            const float dry = data[ch][i];
+            const float wet = gbdv::dsp::autoWahBandpassSample (dry, wahCutoff, wahQ, static_cast<float> (processingSampleRate), autoWahIntegrator1[channel], autoWahIntegrator2[channel]);
+            const float output = dry + wahMix * (wet - dry);
             data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
         }
 
