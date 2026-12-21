@@ -396,6 +396,16 @@ inline float phaserAllpassSample (float input, float coefficient, float& previou
     return previousOutput;
 }
 
+inline float reverbFeedbackForRt60 (float delaySeconds, float decaySeconds, float maximumFeedback) noexcept
+{
+    if (! std::isfinite (delaySeconds) || ! std::isfinite (decaySeconds) || ! std::isfinite (maximumFeedback))
+        return 0.0f;
+    const float delay = std::clamp (delaySeconds, 0.0001f, 2.0f);
+    const float decay = std::clamp (decaySeconds, 0.1f, 30.0f);
+    const float maximum = std::clamp (maximumFeedback, 0.0f, 0.99f);
+    return std::clamp (std::pow (10.0f, -3.0f * delay / decay), 0.0f, maximum);
+}
+
 inline float delayFeedbackSample (float input, float delayed, float feedback) noexcept
 {
     if (! std::isfinite (input) || ! std::isfinite (delayed) || ! std::isfinite (feedback)) return 0.0f;
