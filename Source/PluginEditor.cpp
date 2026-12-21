@@ -5,10 +5,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 3040, 1520, 7000);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 3490.0);
+    setResizeLimits (660, 3145, 1520, 7000);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 3610.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 3490.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 3610.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -225,10 +225,17 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupLinear (bitcrusherBitsSlider, bitcrusherBitsLabel, "BIT DEPTH", " bit", 4.0, 16.0, 1.0);
     setupLinear (bitcrusherRateSlider, bitcrusherRateLabel, "DOWNSAMPLE", " x", 1.0, 32.0, 1.0);
     setupLinear (bitcrusherMixSlider, bitcrusherMixLabel, "BITCRUSHER MIX", " %", 0.0, 100.0, 0.1);
+    setupLinear (ringModRateSlider, ringModRateLabel, "RING MOD FREQUENCY", " Hz", 20.0, 2000.0, 0.1);
+    setupLinear (ringModStereoSlider, ringModStereoLabel, "RING MOD STEREO PHASE", " %", 0.0, 100.0, 0.1);
+    setupLinear (ringModMixSlider, ringModMixLabel, "RING MOD MIX", " %", 0.0, 100.0, 0.1);
     bitcrusherBitsAttachment = std::make_unique<SliderAttachment> (processor.parameters, "bitcrusherBits", bitcrusherBitsSlider);
     bitcrusherRateAttachment = std::make_unique<SliderAttachment> (processor.parameters, "bitcrusherRate", bitcrusherRateSlider);
     bitcrusherMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "bitcrusherMix", bitcrusherMixSlider);
+    ringModRateAttachment = std::make_unique<SliderAttachment> (processor.parameters, "ringModRate", ringModRateSlider);
+    ringModStereoAttachment = std::make_unique<SliderAttachment> (processor.parameters, "ringModStereo", ringModStereoSlider);
+    ringModMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "ringModMix", ringModMixSlider);
     bitcrusherAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "bitcrusherEnabled", bitcrusherButton);
+    ringModAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "ringModEnabled", ringModButton);
     tiltAmountAttachment = std::make_unique<SliderAttachment> (processor.parameters, "tiltAmount", tiltAmountSlider);
     setupLinear (lowShelfFrequencySlider, lowShelfFrequencyLabel, "LOW SHELF FREQUENCY", " Hz", 30.0, 1000.0, 0.1);
     setupLinear (lowShelfGainSlider, lowShelfGainLabel, "LOW SHELF GAIN", " dB", -18.0, 18.0, 0.1);
@@ -278,6 +285,7 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     setupButton (transientShaperButton, "TRANSIENT SHAPER ENABLE");
     setupButton (autoFilterButton, "AUTO FILTER ENABLE");
     setupButton (bitcrusherButton, "BITCRUSHER ENABLE");
+    setupButton (ringModButton, "RING MODULATOR ENABLE");
     polarityAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "polarityInvert", polarityButton);
     gateAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "gateEnabled", gateButton);
     expanderAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "expanderEnabled", expanderButton);
@@ -520,5 +528,9 @@ void HuntericeGPEditor::resized()
     juce::Slider* crushSliders[] = { &bitcrusherBitsSlider, &bitcrusherRateSlider, &bitcrusherMixSlider };
     juce::Label* crushLabels[] = { &bitcrusherBitsLabel, &bitcrusherRateLabel, &bitcrusherMixLabel };
     for (int i = 0; i < 3; ++i) { const int x = 45 + i * 230; crushLabels[i]->setBounds (s (x), s (3250), s (210), s (17)); crushSliders[i]->setBounds (s (x), s (3268), s (210), s (45)); }
+    ringModButton.setBounds (s (210), s (3350), s (380), s (28));
+    juce::Slider* ringSliders[] = { &ringModRateSlider, &ringModStereoSlider, &ringModMixSlider };
+    juce::Label* ringLabels[] = { &ringModRateLabel, &ringModStereoLabel, &ringModMixLabel };
+    for (int i = 0; i < 3; ++i) { const int x = 45 + i * 230; ringLabels[i]->setBounds (s (x), s (3390), s (210), s (17)); ringSliders[i]->setBounds (s (x), s (3408), s (210), s (45)); }
     processor.setLastEditorSize (getWidth(), getHeight());
 }

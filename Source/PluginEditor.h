@@ -31,6 +31,9 @@ private:
     juce::Slider highpassCutoffSlider, lowpassCutoffSlider, notchFrequencySlider, notchQSlider, tiltAmountSlider;
     juce::Slider transientAttackSlider, transientSustainSlider, autoFilterCutoffSlider, autoFilterRateSlider, autoFilterDepthSlider, autoFilterEnvelopeSlider, autoFilterMixSlider;
     juce::Slider bitcrusherBitsSlider, bitcrusherRateSlider, bitcrusherMixSlider;
+    juce::Slider ringModRateSlider, ringModStereoSlider, ringModMixSlider;
+    juce::ToggleButton ringModButton { "RING MODULATOR ENABLE" };
+    juce::Label ringModRateLabel, ringModStereoLabel, ringModMixLabel;
     juce::ToggleButton bitcrusherButton { "BITCRUSHER ENABLE" };
     juce::Label bitcrusherBitsLabel, bitcrusherRateLabel, bitcrusherMixLabel;
     juce::ToggleButton autoFilterButton { "AUTO FILTER ENABLE" };
@@ -80,7 +83,8 @@ private:
     std::unique_ptr<SliderAttachment> transientAttackAttachment, transientSustainAttachment;
     std::unique_ptr<SliderAttachment> autoFilterCutoffAttachment, autoFilterRateAttachment, autoFilterDepthAttachment, autoFilterEnvelopeAttachment, autoFilterMixAttachment;
     std::unique_ptr<SliderAttachment> bitcrusherBitsAttachment, bitcrusherRateAttachment, bitcrusherMixAttachment;
-    std::unique_ptr<ButtonAttachment> bitcrusherAttachment;
+    std::unique_ptr<SliderAttachment> ringModRateAttachment, ringModStereoAttachment, ringModMixAttachment;
+    std::unique_ptr<ButtonAttachment> bitcrusherAttachment, ringModAttachment;
     std::unique_ptr<ButtonAttachment> autoFilterAttachment;
     std::unique_ptr<ButtonAttachment> eqAttachment, shelfEqAttachment, highpassAttachment, lowpassAttachment, notchAttachment, tiltAttachment, stereoWidenerAttachment, transientShaperAttachment;
     std::unique_ptr<ButtonAttachment> polarityAttachment, gateAttachment, expanderAttachment, compAttachment, limiterAttachment, overdriveAttachment, distortionAttachment, fuzzAttachment, saturationAttachment, chorusAttachment, flangerAttachment, phaserAttachment, tremoloAttachment, vibratoAttachment, delayAttachment, pingPongAttachment, reverbAttachment;

@@ -39,6 +39,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
     layout.add (std::make_unique<juce::AudioParameterFloat> ("bitcrusherBits", "Bitcrusher Bit Depth", juce::NormalisableRange<float> (4.0f, 16.0f, 1.0f), 12.0f));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("bitcrusherRate", "Bitcrusher Downsample", juce::NormalisableRange<float> (1.0f, 32.0f, 1.0f), 1.0f, juce::AudioParameterFloatAttributes().withLabel ("x")));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("bitcrusherMix", "Bitcrusher Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("ringModEnabled", "Ring Modulator", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("ringModRate", "Ring Modulator Frequency", juce::NormalisableRange<float> (20.0f, 2000.0f, 0.1f), 440.0f, juce::AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("ringModStereo", "Ring Modulator Stereo Phase", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("ringModMix", "Ring Modulator Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, juce::AudioParameterFloatAttributes().withLabel ("%")));
     layout.add (std::make_unique<juce::AudioParameterBool> ("gateEnabled", "Gate", false));
     layout.add (std::make_unique<juce::AudioParameterFloat> ("gateThreshold", "Gate Threshold",
         juce::NormalisableRange<float> (-80.0f, 0.0f, 0.1f), -60.0f,
@@ -348,6 +352,13 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     bitcrusherBitsSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("bitcrusherBits")->load()); bitcrusherRateSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("bitcrusherRate")->load());
     bitcrusherMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("bitcrusherEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("bitcrusherMix")->load() * 0.01f : 0.0f);
     bitcrusherHeld = { 0.0f, 0.0f }; bitcrusherCounter = 0;
+    ringModRateSmoother.reset (processingSampleRate, 0.02);
+    ringModStereoSmoother.reset (processingSampleRate, 0.02);
+    ringModMixSmoother.reset (processingSampleRate, 0.005);
+    ringModRateSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("ringModRate")->load());
+    ringModStereoSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("ringModStereo")->load() * 0.01f);
+    ringModMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("ringModEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("ringModMix")->load() * 0.01f : 0.0f);
+    ringModPhase = 0.0;
     const auto flangerBufferSize = static_cast<size_t> (juce::jmax (8, juce::roundToInt (processingSampleRate * 0.020) + 4));
     for (auto& channel : flangerDelayBuffer) channel.assign (flangerBufferSize, 0.0f);
     flangerDelayPosition = 0;
@@ -593,6 +604,13 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     vibratoDepthSmoother.setTargetValue (vibratoDepth);
     vibratoStereoSmoother.setTargetValue (vibratoStereo);
     vibratoMixSmoother.setTargetValue (vibratoMix);
+    const bool ringModEnabled = parameters.getRawParameterValue ("ringModEnabled")->load() > 0.5f;
+    const float ringModRate = parameters.getRawParameterValue ("ringModRate")->load();
+    const float ringModStereo = parameters.getRawParameterValue ("ringModStereo")->load() * 0.01f;
+    const float ringModMix = ringModEnabled ? parameters.getRawParameterValue ("ringModMix")->load() * 0.01f : 0.0f;
+    ringModRateSmoother.setTargetValue (ringModRate);
+    ringModStereoSmoother.setTargetValue (ringModStereo);
+    ringModMixSmoother.setTargetValue (ringModMix);
     const bool delayEnabled = parameters.getRawParameterValue ("delayEnabled")->load() > 0.5f;
     const float delayTime = parameters.getRawParameterValue ("delayTime")->load();
     const float delayFeedback = delayEnabled ? parameters.getRawParameterValue ("delayFeedback")->load() * 0.01f : 0.0f;
@@ -1072,6 +1090,23 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         vibratoPhase += vibratoIncrement;
         if (vibratoPhase >= juce::MathConstants<double>::twoPi) vibratoPhase -= juce::MathConstants<double>::twoPi;
         if (++vibratoDelayPosition >= static_cast<int> (vibratoDelayBuffer[0].size())) vibratoDelayPosition = 0;
+
+        // Ring Modulator: continuous sine carrier, with an optional right-channel phase spread.
+        const float ringRateValue = ringModRateSmoother.getNextValue();
+        const float ringStereoValue = ringModStereoSmoother.getNextValue();
+        const float ringMixValue = ringModMixSmoother.getNextValue();
+        const double ringIncrement = juce::MathConstants<double>::twoPi * static_cast<double> (ringRateValue) / processingSampleRate;
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            const float dry = data[ch][i];
+            const double channelPhase = ringModPhase + (ch == 1 ? ringStereoValue * juce::MathConstants<double>::pi : 0.0);
+            const float carrier = static_cast<float> (std::sin (channelPhase));
+            const float wet = gbdv::dsp::ringModulatorSample (dry, carrier);
+            const float output = dry + ringMixValue * (wet - dry);
+            data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
+        }
+        ringModPhase += ringIncrement;
+        if (ringModPhase >= juce::MathConstants<double>::twoPi) ringModPhase -= juce::MathConstants<double>::twoPi;
 
         // Stereo delay: preallocated circular buffers, fractional reads and filtered feedback.
         const float delayTimeValue = delayTimeSmoother.getNextValue();
