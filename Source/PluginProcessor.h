@@ -226,6 +226,10 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> tremoloRateSmoother, tremoloDepthSmoother, tremoloShapeSmoother, tremoloStereoSmoother, tremoloMixSmoother;
     double tremoloPhase = 0.0;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> vibratoRateSmoother, vibratoDepthSmoother, vibratoStereoSmoother, vibratoMixSmoother;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> tapeWowRateSmoother, tapeWowDepthSmoother, tapeFlutterRateSmoother, tapeFlutterDepthSmoother, tapeWowMixSmoother, tapeWowStereoSmoother;
+    std::array<std::vector<float>, 2> tapeWowDelayBuffer;
+    int tapeWowDelayPosition = 0;
+    double tapeWowPhase = 0.0, tapeFlutterPhase = 0.0;
     std::array<std::vector<float>, 2> vibratoDelayBuffer;
     int vibratoDelayPosition = 0;
     double vibratoPhase = 0.0;
