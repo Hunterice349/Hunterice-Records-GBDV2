@@ -68,4 +68,4 @@ Adds a tape-style pitch-instability effect using separate slow wow and fast flut
 
 ### Stage 101 — Three-Band Compressor
 
-Adds linked low/mid/high compression using complementary one-pole crossover splits. Each band has its own linked stereo envelope and gain reduction; crossovers, threshold, ratio, attack, release and wet mix are exposed. The effect is bypassed by default, transitions are smoothed, and all state is fixed-size with no callback allocation. DSP tests cover silence, unity ratio, gain reduction bounds and non-finite detector fallback. CI verification is pending.
+Adds linked low/mid/high compression using complementary one-pole crossover splits. Each band has its own linked stereo envelope and gain reduction; crossovers, threshold, ratio, attack, release and wet mix are exposed. The effect is bypassed by default, transitions are smoothed, and all state is fixed-size with no callback allocation. DSP tests cover silence, unity ratio, gain reduction bounds and non-finite detector fallback. Windows x64 CI verification passed in build #172; real-host DAW validation remains outstanding.
