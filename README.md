@@ -27,7 +27,7 @@ Input trim → ordered, reorderable effect chain → output/master stage. The ch
 - Utility: trim, polarity, mono/stereo tools, pan/balance, gate.
 - Dynamics: compressor, limiter, expander.
 - Drive: overdrive, distortion, fuzz, saturation.
-- Filters/EQ: three-band peaking EQ plus 6 dB/oct high-pass and low-pass filters implemented; parametric bands and tone filters remain planned.
+- Filters/EQ: three-band peaking EQ plus 6 dB/oct high-pass and low-pass filters implemented; three-band peaking EQ, adjustable low/high shelving EQ, and gentle 6 dB/oct high-pass and low-pass filters are implemented.
 - Modulation: chorus, flanger, phaser, tremolo and vibrato.
 - Time/space: stereo delay with feedback filtering and ping-pong routing; algorithmic room reverb with decay, damping, width and wet mix.
 - Time/space: delay variants and reverb.
