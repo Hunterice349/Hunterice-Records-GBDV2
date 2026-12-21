@@ -5,10 +5,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 4080, 1520, 9400);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 4700.0);
+    setResizeLimits (660, 4170, 1520, 9600);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 4800.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 4700.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 4800.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -186,6 +186,22 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     tapeFlutterDepthAttachment = std::make_unique<SliderAttachment> (processor.parameters, "tapeFlutterDepth", tapeFlutterDepthSlider);
     tapeWowStereoAttachment = std::make_unique<SliderAttachment> (processor.parameters, "tapeWowStereo", tapeWowStereoSlider);
     tapeWowMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "tapeWowMix", tapeWowMixSlider);
+    setupLinear (multibandLowSlider, multibandLowLabel, "LOW CROSSOVER", " Hz", 60.0, 500.0, 0.1);
+    setupLinear (multibandHighSlider, multibandHighLabel, "HIGH CROSSOVER", " Hz", 500.0, 12000.0, 1.0);
+    setupLinear (multibandThresholdSlider, multibandThresholdLabel, "THRESHOLD", " dB", -60.0, 0.0, 0.1);
+    setupLinear (multibandRatioSlider, multibandRatioLabel, "RATIO", ":1", 1.0, 20.0, 0.1);
+    setupLinear (multibandAttackSlider, multibandAttackLabel, "ATTACK", " ms", 0.1, 100.0, 0.1);
+    setupLinear (multibandReleaseSlider, multibandReleaseLabel, "RELEASE", " ms", 10.0, 1000.0, 1.0);
+    setupLinear (multibandMixSlider, multibandMixLabel, "MIX", " %", 0.0, 100.0, 0.1);
+    multibandAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "multibandEnabled", multibandButton);
+    multibandLowAttachment = std::make_unique<SliderAttachment> (processor.parameters, "multibandLowCrossover", multibandLowSlider);
+    multibandHighAttachment = std::make_unique<SliderAttachment> (processor.parameters, "multibandHighCrossover", multibandHighSlider);
+    multibandThresholdAttachment = std::make_unique<SliderAttachment> (processor.parameters, "multibandThreshold", multibandThresholdSlider);
+    multibandRatioAttachment = std::make_unique<SliderAttachment> (processor.parameters, "multibandRatio", multibandRatioSlider);
+    multibandAttackAttachment = std::make_unique<SliderAttachment> (processor.parameters, "multibandAttack", multibandAttackSlider);
+    multibandReleaseAttachment = std::make_unique<SliderAttachment> (processor.parameters, "multibandRelease", multibandReleaseSlider);
+    multibandMixAttachment = std::make_unique<SliderAttachment> (processor.parameters, "multibandMix", multibandMixSlider);
+    addAndMakeVisible (multibandButton);
     addAndMakeVisible (tapeWowButton);
     addAndMakeVisible (tapeWowRateSlider); addAndMakeVisible (tapeWowRateLabel);
     addAndMakeVisible (tapeWowDepthSlider); addAndMakeVisible (tapeWowDepthLabel);
@@ -697,5 +713,9 @@ void HuntericeGPEditor::resized()
         hallLabels[i]->setBounds (s (x), s (4450), s (165), s (17));
         hallSliders[i]->setBounds (s (x), s (4468), s (165), s (45));
     }
+    multibandButton.setBounds (s (210), s (4660), s (380), s (24));
+    juce::Slider* mbSliders[] = { &multibandLowSlider, &multibandHighSlider, &multibandThresholdSlider, &multibandRatioSlider, &multibandAttackSlider, &multibandReleaseSlider, &multibandMixSlider };
+    juce::Label* mbLabels[] = { &multibandLowLabel, &multibandHighLabel, &multibandThresholdLabel, &multibandRatioLabel, &multibandAttackLabel, &multibandReleaseLabel, &multibandMixLabel };
+    for (int i = 0; i < 7; ++i) { const int x = 8 + i * 107; mbLabels[i]->setBounds (s (x), s (4690), s (102), s (17)); mbSliders[i]->setBounds (s (x), s (4708), s (102), s (45)); }
     processor.setLastEditorSize (getWidth(), getHeight());
 }
