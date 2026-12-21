@@ -58,3 +58,8 @@ cmake --build build --config Release --target HUNTERICE_GBDV_2_VST3
 ```
 
 JUCE is fetched at configure time from its pinned upstream tag.
+
+
+### Stage 100 — Tape Wow & Flutter
+
+Adds a tape-style pitch-instability effect using separate slow wow and fast flutter LFOs driving a preallocated fractional-delay line. Controls: Wow Rate (0.1–2 Hz), Wow Depth (0–3 ms), Flutter Rate (3–12 Hz), Flutter Depth (0–1 ms), Stereo Phase (0–100%) and Mix (0–100%). The effect is bypassed by default, parameter transitions are smoothed, delay reads are interpolated, and the modulation delay is bounded to prevent invalid buffer reads. Delay memory is allocated only in `prepareToPlay`; no callback allocations are introduced. DSP tests cover neutral delay, modulation bounds and non-finite fallback. Stage 100 CI verification is pending.
