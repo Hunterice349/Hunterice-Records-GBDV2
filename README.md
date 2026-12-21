@@ -59,3 +59,6 @@ cmake --build build --config Release --target HUNTERICE_GBDV_2_VST3
 ```
 
 JUCE is fetched at configure time from its pinned upstream tag.
+
+
+Delay feedback is bounded to 95%; stereo delay buffers are allocated during preparation, not in the real-time audio callback. The first Delay CI attempt exposed and fixed a local variable-name collision with the existing limiter delay line; the corrected revision is pending Windows CI verification.
