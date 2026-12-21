@@ -299,6 +299,15 @@ void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
     multibandAttackSmoother.setCurrentAndTargetValue (15.0f);
     multibandReleaseSmoother.setCurrentAndTargetValue (150.0f);
     multibandMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("multibandEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("multibandMix")->load() * 0.01f : 0.0f);
+    rotaryLowRateSmoother.reset (processingSampleRate, 0.35);
+    rotaryHighRateSmoother.reset (processingSampleRate, 0.35);
+    rotaryDepthSmoother.reset (processingSampleRate, 0.05);
+    rotaryMixSmoother.reset (processingSampleRate, 0.01);
+    rotaryLowRateSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("rotaryLowRate")->load());
+    rotaryHighRateSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("rotaryHighRate")->load());
+    rotaryDepthSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("rotaryDepth")->load() * 0.01f);
+    rotaryMixSmoother.setCurrentAndTargetValue (parameters.getRawParameterValue ("rotaryEnabled")->load() > 0.5f ? parameters.getRawParameterValue ("rotaryMix")->load() * 0.01f : 0.0f);
+    rotaryLowState = { 0.0f, 0.0f }; rotaryLowPhase = rotaryHighPhase = 0.0;
     compressorMixSmoother.reset (processingSampleRate, 0.005);
     limiterMixSmoother.reset (processingSampleRate, 0.005);
     limiterCeilingSmoother.reset (processingSampleRate, 0.02);
