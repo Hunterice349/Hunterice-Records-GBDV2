@@ -238,8 +238,8 @@ int main()
     near (bassMonoOff.left, 1.0f, 1.0e-6f, "bass mono zero amount preserves left");
     near (bassMonoOff.right, -1.0f, 1.0e-6f, "bass mono zero amount preserves right");
     const auto bassMonoMid = bassMonoSample (0.8f, 0.2f, 0.4f, 0.2f, 100.0f);
-    near (bassMonoMid.left, 0.5f, 1.0e-6f, "bass mono preserves low mid left");
-    near (bassMonoMid.right, 0.5f, 1.0e-6f, "bass mono preserves low mid right");
+    near (bassMonoMid.left, 0.7f, 1.0e-6f, "bass mono removes low-band side from left");
+    near (bassMonoMid.right, 0.3f, 1.0e-6f, "bass mono removes low-band side from right");
     const auto bassMonoClamp = bassMonoSample (1.0f, -1.0f, 0.5f, -0.5f, 200.0f);
     near (bassMonoClamp.left, 0.5f, 1.0e-6f, "bass mono amount clamps");
     const auto bassMonoBad = bassMonoSample (std::numeric_limits<float>::infinity(), 0.0f, 0.0f, 0.0f, 100.0f);
