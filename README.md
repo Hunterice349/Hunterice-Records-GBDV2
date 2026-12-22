@@ -50,6 +50,10 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design, DSP safety rules, ef
 7. Presets and library workflow — planned.
 8. Optimization and DAW validation — ongoing; real-host testing is still required.
 
+## Product interface direction
+
+GBDV 2 is being redesigned as a compact guitar stompbox interface: one screen, two context-sensitive rotary encoders and one footswitch. The screen will host effect browsing, full parameter editing, signal-path status and presets. See [PEDAL_UI_SPEC.md](PEDAL_UI_SPEC.md) for the design baseline. This is the target design; screen navigation and dynamic parameter editing are not yet implemented. Existing DSP and APVTS parameter IDs are being preserved during the UI transition.
+
 ## Build
 Use CMake 3.22+ and a supported Visual Studio C++ toolchain:
 

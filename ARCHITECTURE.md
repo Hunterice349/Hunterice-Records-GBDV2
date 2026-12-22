@@ -77,8 +77,32 @@ The intended chain is modular and reorderable, but this engine is not implemente
 7. Spatial: mid/side Stereo Widener and Bass Mono low-frequency side reduction.
 8. Planned: steeper filter variants, amp models, cabinet convolution/IR loader, bass shaping and vocal/creative transformations.
 
-## Six-knob mapping
-Each effect should expose a compact, curated set of up to six primary controls. Unused controls must be visibly inactive, not silently mapped to unrelated parameters. Fine parameter editing can also be available on the screen. Parameter names, units and values must update when the selected effect changes. This mapping is not yet implemented.
+## Pedal hardware UI direction (Stage 103 — design locked, implementation pending)
+
+GBDV 2 is moving from a tall collection of exposed controls to a compact guitar multi-effects pedal interface. The intended face is a single metal stompbox enclosure with one integrated screen, exactly two primary rotary encoders and one footswitch. The face must not expose a bank of extra knobs or toggle buttons.
+
+The screen is the control surface for the effect processor:
+- Browse the effect catalogue by category and select an effect.
+- Show the active signal path and each effect's enabled/bypassed state.
+- Edit all parameters for the selected effect on-screen, including secondary and advanced controls.
+- Provide preset browsing, save/rename and later chain editing without putting those controls on the physical face.
+- Show clear parameter names, units, current values, effect status and navigation focus.
+
+The two physical encoders are context-sensitive. Their labels and assignments must always be visible on-screen and change with the current page or selected effect. They must use a bounded rotary arc, not continuous 360-degree spinning. The footswitch is the performance control: it toggles the selected effect or, on the performance page, the active preset/chain state. It must provide clear visual feedback and avoid abrupt audio discontinuities.
+
+Implementation constraints:
+- Keep every existing APVTS parameter ID stable so sessions and automation are not broken.
+- Keep the current DSP path operational while the screen-driven UI is introduced.
+- Do not claim that effects can be reordered until a bounded, tested chain engine actually exists; current processing remains a fixed path.
+- Screen controls must edit the same APVTS parameters used by DSP and host automation.
+- No allocations, file access, locks or UI work in the audio callback.
+- The new interface must scale proportionally and restore its size safely.
+- Keep a compact diagnostics/about page for sample rate, block size, latency and build information.
+
+The first implementation milestone is the screen-driven pedal shell and parameter navigation. The later chain-engine milestone must implement real insertion, removal and reordering; a visual chain diagram alone is not sufficient.
+
+## Two-encoder mapping
+The hardware has two physical encoders, not six. Each effect can expose any number of supported parameters on the screen. The two encoders are assigned to the two currently focused parameters; the screen remains the full editor for all remaining parameters. Encoder names, units, values and focus must be explicit. Unavailable encoder assignments must be disabled rather than silently controlling unrelated parameters.
 
 ## Presets and state
 A preset should contain a versioned schema, effect identifiers, chain order, bypass states and parameter values. It does not contain rendered audio. Factory and user presets should be stored as compact files on disk and loaded on demand; the plugin must not preload a large library into RAM. State restore must validate IDs, versions, parameter ranges and missing effects.
