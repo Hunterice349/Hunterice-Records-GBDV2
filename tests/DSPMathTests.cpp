@@ -202,8 +202,13 @@ static void runDriveChainDSPTests()
     // stereo LFO/all-pass phase spread, not from different input samples.
     float modL = 0.4f, modR = 0.4f;
     for (int i = 0; i < 4096; ++i)
+    {
+        // Use the same mono source sample on both sides for every frame.
+        // This measures stereo modulation rather than feeding back prior test outputs.
+        modL = modR = 0.4f;
         modulationDsp.processSample (modL, modR, 2);
-    check (std::isfinite (modL) && std::isfinite (modR), "Tremolo and Phaser remain finite over sustained processing");
+        check (std::isfinite (modL) && std::isfinite (modR), "Tremolo and Phaser remain finite over sustained processing");
+    }
     check (std::abs (modL - modR) > 1.0e-4f, "stereo modulation keeps independent channel response");
 
     EffectChainModel tremoloDry;
