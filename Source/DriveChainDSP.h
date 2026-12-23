@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 
 namespace gbdv::chain
 {
@@ -27,7 +28,7 @@ public:
                 std::uint32_t bits = 0;
                 static_assert (sizeof (bits) == sizeof (float), "float must be 32-bit");
                 const float value = node.normalizedParameters[p];
-                __builtin_memcpy (&bits, &value, sizeof (bits));
+                std::memcpy (&bits, &value, sizeof (bits));
                 values[i][p].store (bits, std::memory_order_relaxed);
             }
         }

@@ -116,6 +116,7 @@ static void runDriveChainDSPTests()
 
 int main()
 {
+    runDriveChainDSPTests();
     runEffectChainModelTests();
     using namespace gbdv::dsp;
     // Compressor: unity below knee; exact endpoints and continuous transition.
