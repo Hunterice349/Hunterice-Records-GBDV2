@@ -193,10 +193,7 @@ public:
             }
             if (isDynamics (node.type))
             {
-                left = processDynamicsChannel (left, state, node.type, 0u);
-                if (channelCount > 1) right = processDynamicsChannel (right, state, node.type, 1u);
-                if (! std::isfinite (left)) left = 0.0f;
-                if (! std::isfinite (right)) right = 0.0f;
+                processDynamicsSample (left, right, channelCount, state, node.type);
                 continue;
             }
             if (isModulator (node.type))
@@ -245,7 +242,7 @@ private:
         float rate = 1.0f, depth = 0.0f, modMix = 1.0f, feedback = 0.0f;
         float targetRate = 1.0f, targetDepth = 0.0f, targetModMix = 1.0f, targetFeedback = 0.0f;
         float baseDelayMs = 12.0f, targetBaseDelayMs = 12.0f;
-        float detectorEnvelope[2] {}, attackCoefficient = 0.01f, releaseCoefficient = 0.001f;
+        float detectorEnvelope = 0.0f, attackCoefficient = 0.01f, releaseCoefficient = 0.001f;
         dsp::BiquadCoefficients eqCoefficients {};
         std::array<dsp::BiquadState, 2> eqStates {};
         float eqMix = 1.0f;
@@ -354,21 +351,29 @@ private:
             || type == EffectType::Vibrato;
     }
 
-    float processDynamicsChannel (float input, Runtime& state, EffectType type, std::size_t channel) noexcept
+    void processDynamicsSample (float& left, float& right, int channelCount,
+                                Runtime& state, EffectType type) noexcept
     {
-        const float dry = std::isfinite (input) ? std::clamp (input, -64.0f, 64.0f) : 0.0f;
-        const float peak = std::abs (dry);
-        const float coefficient = peak > state.detectorEnvelope[channel] ? state.attackCoefficient : state.releaseCoefficient;
-        state.detectorEnvelope[channel] += coefficient * (peak - state.detectorEnvelope[channel]);
-        state.detectorEnvelope[channel] = std::isfinite (state.detectorEnvelope[channel])
-            ? std::clamp (state.detectorEnvelope[channel], 0.0f, 64.0f) : 0.0f;
-        const float levelDb = state.detectorEnvelope[channel] > 1.0e-9f
-            ? 20.0f * std::log10 (state.detectorEnvelope[channel]) : -180.0f;
+        const float dryLeft = std::isfinite (left) ? std::clamp (left, -64.0f, 64.0f) : 0.0f;
+        const float dryRight = channelCount > 1 && std::isfinite (right)
+            ? std::clamp (right, -64.0f, 64.0f) : 0.0f;
+
+        // A single peak detector drives both channels. This keeps compressor,
+        // expander and limiter gain identical across stereo, preventing image shift.
+        const float linkedPeak = std::max (std::abs (dryLeft), std::abs (dryRight));
+        const float coefficient = linkedPeak > state.detectorEnvelope
+            ? state.attackCoefficient : state.releaseCoefficient;
+        state.detectorEnvelope += coefficient * (linkedPeak - state.detectorEnvelope);
+        state.detectorEnvelope = std::isfinite (state.detectorEnvelope)
+            ? std::clamp (state.detectorEnvelope, 0.0f, 64.0f) : 0.0f;
+
+        const float levelDb = state.detectorEnvelope > 1.0e-9f
+            ? 20.0f * std::log10 (state.detectorEnvelope) : -180.0f;
         float gain = state.makeupGain;
         if (type == EffectType::Limiter)
         {
-            if (state.detectorEnvelope[channel] > state.limiterCeiling)
-                gain *= state.limiterCeiling / state.detectorEnvelope[channel];
+            if (state.detectorEnvelope > state.limiterCeiling)
+                gain *= state.limiterCeiling / state.detectorEnvelope;
         }
         else if (type == EffectType::Expander)
         {
@@ -380,8 +385,14 @@ private:
             const float reductionDb = dsp::compressorGainReductionDb (levelDb - state.thresholdDb, state.ratio, 6.0f);
             gain *= std::pow (10.0f, -std::clamp (reductionDb, 0.0f, 60.0f) / 20.0f);
         }
-        const float output = dry * gain;
-        return std::isfinite (output) ? std::clamp (output, -64.0f, 64.0f) : 0.0f;
+
+        const float outputLeft = dryLeft * gain;
+        left = std::isfinite (outputLeft) ? std::clamp (outputLeft, -64.0f, 64.0f) : 0.0f;
+        if (channelCount > 1)
+        {
+            const float outputRight = dryRight * gain;
+            right = std::isfinite (outputRight) ? std::clamp (outputRight, -64.0f, 64.0f) : 0.0f;
+        }
     }
 
     float processModulatorChannel (float input, Runtime& state, EffectType type,

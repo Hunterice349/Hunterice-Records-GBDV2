@@ -316,6 +316,28 @@ static void runDriveChainDSPTests()
            "chain compressor reduces a sustained above-threshold signal");
     near (compressedL, compressedR, 1.0e-5f, "chain compressor links neither channel state nor output unexpectedly");
 
+    // Stereo-linked dynamics must apply one shared gain even when channel levels differ.
+    EffectChainModel linkedCompressorModel;
+    const auto linkedCompressor = linkedCompressorModel.add (EffectType::Compressor, 5);
+    linkedCompressorModel.setParameter (linkedCompressor, 0, 0.50f);
+    linkedCompressorModel.setParameter (linkedCompressor, 1, 0.50f);
+    linkedCompressorModel.setParameter (linkedCompressor, 2, 0.25f);
+    linkedCompressorModel.setParameter (linkedCompressor, 3, 0.20f);
+    linkedCompressorModel.setParameter (linkedCompressor, 4, 0.50f);
+    EffectChainDSP linkedCompressorDsp;
+    linkedCompressorDsp.prepare (48000.0);
+    linkedCompressorDsp.publish (linkedCompressorModel.snapshot());
+    linkedCompressorDsp.beginBlock();
+    float linkedLeft = 0.8f, linkedRight = 0.2f;
+    for (int i = 0; i < 24000; ++i)
+    {
+        linkedLeft = 0.8f;
+        linkedRight = 0.2f;
+        linkedCompressorDsp.processSample (linkedLeft, linkedRight, 2);
+    }
+    near (linkedLeft / linkedRight, 4.0f, 1.0e-4f,
+          "stereo-linked compressor preserves left/right balance under asymmetric input");
+
     EffectChainModel limiterModel;
     const auto limiter = limiterModel.add (EffectType::Limiter, 2);
     limiterModel.setParameter (limiter, 0, 0.50f); // -6 dBFS ceiling
