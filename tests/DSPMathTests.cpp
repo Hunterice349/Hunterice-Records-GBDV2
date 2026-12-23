@@ -198,7 +198,9 @@ static void runDriveChainDSPTests()
     modulationDsp.prepare (48000.0);
     modulationDsp.publish (modulation.snapshot());
     modulationDsp.beginBlock();
-    float modL = 0.4f, modR = -0.3f;
+    // Feed identical channel signals: any output difference must come from the
+    // stereo LFO/all-pass phase spread, not from different input samples.
+    float modL = 0.4f, modR = 0.4f;
     for (int i = 0; i < 4096; ++i)
         modulationDsp.processSample (modL, modR, 2);
     check (std::isfinite (modL) && std::isfinite (modR), "Tremolo and Phaser remain finite over sustained processing");
