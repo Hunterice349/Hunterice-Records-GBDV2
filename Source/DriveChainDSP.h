@@ -100,7 +100,13 @@ public:
             bool same = true;
             for (std::size_t i = 0; i < incoming.count; ++i)
                 same = same && incoming.nodes[i].instanceId == current.nodes[i].instanceId;
-            if (same) { current = incoming; return; }
+            if (same)
+            {
+                current = incoming;
+                for (std::size_t i = 0; i < current.count; ++i)
+                    updateTargets (current.nodes[i], runtime[i]);
+                return;
+            }
         }
 
         const auto previous = runtime;
@@ -131,6 +137,8 @@ public:
             }
         }
         current = incoming;
+        for (std::size_t i = 0; i < current.count; ++i)
+            updateTargets (current.nodes[i], runtime[i]);
     }
 
     void processSample (float& left, float& right, int channels) noexcept
@@ -144,39 +152,13 @@ public:
             if (required == 0 || node.parameterCount < required) continue;
 
             auto& state = runtime[i];
-            const float driveDb = parameter (node, 0, 0.0f, 30.0f);
-            const float targetDrive = std::pow (10.0f, driveDb / 20.0f);
-            const std::size_t toneIndex = node.type == EffectType::Overdrive ? 1u
-                : node.type == EffectType::Distortion ? 2u : node.type == EffectType::Fuzz ? 2u : 0u;
-            const std::size_t mixIndex = node.type == EffectType::Overdrive ? 2u
-                : node.type == EffectType::Distortion ? 3u : node.type == EffectType::Fuzz ? 3u : 2u;
-            const std::size_t levelIndex = node.type == EffectType::Overdrive ? 3u
-                : node.type == EffectType::Distortion ? 4u : node.type == EffectType::Fuzz ? 4u : 3u;
-            const float toneHz = node.type == EffectType::Saturation ? 12000.0f
-                : parameter (node, toneIndex, 500.0f, 12000.0f);
-            const float targetTone = std::exp (-6.28318530718f * toneHz / static_cast<float> (sampleRate));
-            const float targetMix = parameter (node, mixIndex, 0.0f, 1.0f);
-            const float targetLevel = std::pow (10.0f, parameter (node, levelIndex, -12.0f, 12.0f) / 20.0f);
-            state.driveGain += smoothing * (targetDrive - state.driveGain);
-            state.toneCoefficient += smoothing * (targetTone - state.toneCoefficient);
-            state.mix += smoothing * (targetMix - state.mix);
-            state.level += smoothing * (targetLevel - state.level);
-
-            if (node.type == EffectType::Distortion)
-            {
-                const float target = parameter (node, 1, 0.0f, 1.0f);
-                state.shape += smoothing * (target - state.shape);
-            }
-            if (node.type == EffectType::Fuzz)
-            {
-                const float target = parameter (node, 1, 0.0f, 1.0f);
-                state.bias += smoothing * (target - state.bias);
-            }
-            if (node.type == EffectType::Saturation)
-            {
-                const float target = parameter (node, 1, 0.0f, 1.0f);
-                state.warmth += smoothing * (target - state.warmth);
-            }
+            state.driveGain += smoothing * (state.targetDriveGain - state.driveGain);
+            state.toneCoefficient += smoothing * (state.targetToneCoefficient - state.toneCoefficient);
+            state.mix += smoothing * (state.targetMix - state.mix);
+            state.level += smoothing * (state.targetLevel - state.level);
+            state.shape += smoothing * (state.targetShape - state.shape);
+            state.bias += smoothing * (state.targetBias - state.bias);
+            state.warmth += smoothing * (state.targetWarmth - state.warmth);
 
             left = processChannel (left, state, node.type);
             if (channelCount > 1) right = processChannel (right, state, node.type, true);
@@ -191,8 +173,30 @@ private:
         std::uint32_t instanceId = 0;
         float driveGain = 1.0f, toneCoefficient = 0.5f, mix = 0.0f, level = 1.0f;
         float shape = 0.5f, bias = 0.5f, warmth = 0.5f;
+        float targetDriveGain = 1.0f, targetToneCoefficient = 0.5f, targetMix = 0.0f, targetLevel = 1.0f;
+        float targetShape = 0.5f, targetBias = 0.5f, targetWarmth = 0.5f;
         std::array<float, 2> toneState {};
     };
+
+    void updateTargets (const EffectNode& node, Runtime& state) const noexcept
+    {
+        const float driveDb = parameter (node, 0, 0.0f, 30.0f);
+        state.targetDriveGain = std::pow (10.0f, driveDb / 20.0f);
+        const std::size_t toneIndex = node.type == EffectType::Overdrive ? 1u
+            : node.type == EffectType::Distortion ? 2u : node.type == EffectType::Fuzz ? 2u : 0u;
+        const std::size_t mixIndex = node.type == EffectType::Overdrive ? 2u
+            : node.type == EffectType::Distortion ? 3u : node.type == EffectType::Fuzz ? 3u : 2u;
+        const std::size_t levelIndex = node.type == EffectType::Overdrive ? 3u
+            : node.type == EffectType::Distortion ? 4u : node.type == EffectType::Fuzz ? 4u : 3u;
+        const float toneHz = node.type == EffectType::Saturation ? 12000.0f
+            : parameter (node, toneIndex, 500.0f, 12000.0f);
+        state.targetToneCoefficient = std::exp (-6.28318530718f * toneHz / static_cast<float> (sampleRate));
+        state.targetMix = parameter (node, mixIndex, 0.0f, 1.0f);
+        state.targetLevel = std::pow (10.0f, parameter (node, levelIndex, -12.0f, 12.0f) / 20.0f);
+        state.targetShape = node.type == EffectType::Distortion ? parameter (node, 1, 0.0f, 1.0f) : 0.5f;
+        state.targetBias = node.type == EffectType::Fuzz ? parameter (node, 1, 0.0f, 1.0f) : 0.5f;
+        state.targetWarmth = node.type == EffectType::Saturation ? parameter (node, 1, 0.0f, 1.0f) : 0.5f;
+    }
 
     static std::uint8_t requiredParameters (EffectType type) noexcept
     {

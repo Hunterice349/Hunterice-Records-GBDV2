@@ -113,6 +113,18 @@ static void runDriveChainDSPTests()
     left = 0.3f; right = -0.3f;
     for (int i = 0; i < 32; ++i) dsp.processSample (left, right, 2);
     check (std::isfinite (left) && std::isfinite (right), "drive chain ignores incomplete parameter layouts safely");
+
+    EffectChainModel dryModel;
+    const auto saturation = dryModel.add (EffectType::Saturation, 4);
+    dryModel.setParameter (saturation, 2, 0.0f);
+    DriveChainDSP dryDsp;
+    dryDsp.prepare (48000.0);
+    dryDsp.publish (dryModel.snapshot());
+    dryDsp.beginBlock();
+    left = 0.375f; right = -0.25f;
+    for (int i = 0; i < 256; ++i) dryDsp.processSample (left, right, 2);
+    near (left, 0.375f, 1.0e-6f, "drive chain zero wet mix preserves left dry signal");
+    near (right, -0.25f, 1.0e-6f, "drive chain zero wet mix preserves right dry signal");
 }
 
 int main()
