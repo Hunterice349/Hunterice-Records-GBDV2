@@ -1,6 +1,7 @@
 #pragma once
 #include "EffectChainModel.h"
 #include "DSPMath.h"
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -96,6 +97,7 @@ public:
         runtime = {};
         current = {};
         modulationWritePositions = {};
+        modulationValidSamples = {};
         if (modulationDelayBuffers)
             std::fill_n (modulationDelayBuffers.get(), maxChainNodes * 2 * maxModulationDelaySamples, 0.0f);
     }
