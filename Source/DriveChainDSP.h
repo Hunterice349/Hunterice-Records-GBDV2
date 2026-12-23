@@ -177,6 +177,14 @@ public:
             if (required == 0 || node.parameterCount < required) continue;
 
             auto& state = runtime[i];
+            if (isDynamics (node.type))
+            {
+                left = processDynamicsChannel (left, state, node.type, 0u);
+                if (channelCount > 1) right = processDynamicsChannel (right, state, node.type, 1u);
+                if (! std::isfinite (left)) left = 0.0f;
+                if (! std::isfinite (right)) right = 0.0f;
+                continue;
+            }
             if (isModulator (node.type))
             {
                 state.rate += smoothing * (state.targetRate - state.rate);
@@ -223,12 +231,26 @@ private:
         float rate = 1.0f, depth = 0.0f, modMix = 1.0f, feedback = 0.0f;
         float targetRate = 1.0f, targetDepth = 0.0f, targetModMix = 1.0f, targetFeedback = 0.0f;
         float baseDelayMs = 12.0f, targetBaseDelayMs = 12.0f;
+        float detectorEnvelope[2] {}, attackCoefficient = 0.01f, releaseCoefficient = 0.001f;
+        float thresholdDb = -18.0f, ratio = 3.0f, makeupGain = 1.0f, limiterCeiling = 0.8912509f;
         double phase = 0.0;
         std::array<std::array<float, 4>, 2> allpassInput {}, allpassOutput {};
     };
 
     void updateTargets (const EffectNode& node, Runtime& state) const noexcept
     {
+        if (isDynamics (node.type))
+        {
+            state.thresholdDb = node.type == EffectType::Limiter ? -12.0f + parameter (node, 0, 0.0f, 12.0f) : parameter (node, 0, -60.0f, 0.0f);
+            state.ratio = node.type == EffectType::Limiter ? 20.0f : parameter (node, 1, 1.0f, 20.0f);
+            const float attackMs = node.type == EffectType::Limiter ? 0.1f : parameter (node, 2, 0.1f, 100.0f);
+            const float releaseMs = node.type == EffectType::Limiter ? parameter (node, 1, 10.0f, 500.0f) : parameter (node, 3, 10.0f, 1000.0f);
+            state.attackCoefficient = 1.0f - std::exp (-1.0f / static_cast<float> (sampleRate * attackMs * 0.001f));
+            state.releaseCoefficient = 1.0f - std::exp (-1.0f / static_cast<float> (sampleRate * releaseMs * 0.001f));
+            state.makeupGain = node.type == EffectType::Limiter ? 1.0f : std::pow (10.0f, parameter (node, 4, -12.0f, 24.0f) / 20.0f);
+            state.limiterCeiling = std::pow (10.0f, state.thresholdDb / 20.0f);
+            return;
+        }
         if (isModulator (node.type))
         {
             state.targetRate = node.type == EffectType::Phaser ? parameter (node, 0, 0.05f, 8.0f)
@@ -277,6 +299,8 @@ private:
             case EffectType::Chorus: return 5;
             case EffectType::Flanger: return 5;
             case EffectType::Vibrato: return 5;
+            case EffectType::Compressor: return 5;
+            case EffectType::Limiter: return 2;
             default: return 0;
         }
     }
@@ -288,11 +312,41 @@ private:
         return minimum + normalized * (maximum - minimum);
     }
 
+    static bool isDynamics (EffectType type) noexcept
+    {
+        return type == EffectType::Compressor || type == EffectType::Limiter;
+    }
+
     static bool isModulator (EffectType type) noexcept
     {
         return type == EffectType::Tremolo || type == EffectType::Phaser
             || type == EffectType::Chorus || type == EffectType::Flanger
             || type == EffectType::Vibrato;
+    }
+
+    float processDynamicsChannel (float input, Runtime& state, EffectType type, std::size_t channel) noexcept
+    {
+        const float dry = std::isfinite (input) ? std::clamp (input, -64.0f, 64.0f) : 0.0f;
+        const float peak = std::abs (dry);
+        const float coefficient = peak > state.detectorEnvelope[channel] ? state.attackCoefficient : state.releaseCoefficient;
+        state.detectorEnvelope[channel] += coefficient * (peak - state.detectorEnvelope[channel]);
+        state.detectorEnvelope[channel] = std::isfinite (state.detectorEnvelope[channel])
+            ? std::clamp (state.detectorEnvelope[channel], 0.0f, 64.0f) : 0.0f;
+        const float levelDb = state.detectorEnvelope[channel] > 1.0e-9f
+            ? 20.0f * std::log10 (state.detectorEnvelope[channel]) : -180.0f;
+        float gain = state.makeupGain;
+        if (type == EffectType::Limiter)
+        {
+            if (state.detectorEnvelope[channel] > state.limiterCeiling)
+                gain *= state.limiterCeiling / state.detectorEnvelope[channel];
+        }
+        else
+        {
+            const float reductionDb = dsp::compressorGainReductionDb (levelDb, state.ratio, state.thresholdDb);
+            gain *= std::pow (10.0f, -std::clamp (reductionDb, 0.0f, 60.0f) / 20.0f);
+        }
+        const float output = dry * gain;
+        return std::isfinite (output) ? std::clamp (output, -64.0f, 64.0f) : 0.0f;
     }
 
     float processModulatorChannel (float input, Runtime& state, EffectType type,
