@@ -210,6 +210,34 @@ static void runDriveChainDSPTests()
         check (std::isfinite (modL) && std::isfinite (modR), "Tremolo and Phaser remain finite over sustained processing");
     }
     check (std::abs (modL - modR) > 1.0e-4f, "stereo modulation keeps independent channel response");
+    // Delay-based Chorus, Flanger and Vibrato use independent per-instance
+    // buffers, fractional reads and bounded feedback at the maximum rate.
+    for (const auto type : { EffectType::Chorus, EffectType::Flanger, EffectType::Vibrato })
+    {
+        EffectChainModel delayMod;
+        const auto id = delayMod.add (type, 5);
+        check (id != 0, "delay modulator node is accepted");
+        delayMod.setParameter (id, 0, 0.65f);
+        delayMod.setParameter (id, 1, 0.8f);
+        delayMod.setParameter (id, 2, 0.65f);
+        delayMod.setParameter (id, 3, 1.0f);
+        delayMod.setParameter (id, 4, 0.5f);
+        EffectChainDSP delayModDsp;
+        delayModDsp.prepare (192000.0);
+        delayModDsp.publish (delayMod.snapshot());
+        delayModDsp.beginBlock();
+        float l = 0.3f, r = 0.3f, maxDiff = 0.0f;
+        for (int n = 0; n < 8192; ++n)
+        {
+            const float source = 0.3f * std::sin (6.28318530718f * 440.0f * static_cast<float> (n) / 192000.0f);
+            l = r = source;
+            delayModDsp.processSample (l, r, 2);
+            check (std::isfinite (l) && std::isfinite (r), "delay modulator remains finite at 192 kHz");
+            maxDiff = std::max (maxDiff, std::abs (l - r));
+        }
+        check (maxDiff > 1.0e-5f, "delay modulator provides stereo phase spread");
+    }
+
 
     EffectChainModel tremoloDry;
     const auto dryTremolo = tremoloDry.add (EffectType::Tremolo, 4);

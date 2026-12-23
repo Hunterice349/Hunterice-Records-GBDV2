@@ -77,6 +77,7 @@ private:
 
 class EffectChainDSP
 {
+    static constexpr std::size_t maxModulationDelaySamples = 4096;
 public:
     void prepare (double rate) noexcept
     {
@@ -90,6 +91,9 @@ public:
         active = {};
         runtime = {};
         current = {};
+        modulationWritePositions = {};
+        for (auto& node : modulationDelayBuffers)
+            for (auto& channel : node) channel.fill (0.0f);
     }
 
     void publish (const EffectChainSnapshot& snapshot) noexcept { mailbox.publish (snapshot); }
@@ -114,8 +118,13 @@ public:
 
         const auto previous = runtime;
         const auto previousActive = active;
+        // Topology/order changes reset modulation buffers so delay history can
+        // never be attached to a different effect instance after reordering.
         runtime = {};
         active = {};
+        modulationWritePositions = {};
+        for (auto& node : modulationDelayBuffers)
+            for (auto& channel : node) channel.fill (0.0f);
         for (std::size_t i = 0; i < incoming.count; ++i)
         {
             const auto id = incoming.nodes[i].instanceId;
@@ -155,16 +164,18 @@ public:
             if (required == 0 || node.parameterCount < required) continue;
 
             auto& state = runtime[i];
-            if (node.type == EffectType::Tremolo || node.type == EffectType::Phaser)
+            if (isModulator (node.type))
             {
                 state.rate += smoothing * (state.targetRate - state.rate);
                 state.depth += smoothing * (state.targetDepth - state.depth);
                 state.modMix += smoothing * (state.targetModMix - state.modMix);
                 state.feedback += smoothing * (state.targetFeedback - state.feedback);
-                const float phaseOffset = 1.57079632679f;
-                left = processModulatorChannel (left, state, node.type, 0u, 0.0f);
+                state.baseDelayMs += smoothing * (state.targetBaseDelayMs - state.baseDelayMs);
+                left = processModulatorChannel (left, state, node.type, i, 0u, 0.0f);
                 if (channelCount > 1)
-                    right = processModulatorChannel (right, state, node.type, 1u, phaseOffset);
+                    right = processModulatorChannel (right, state, node.type, i, 1u, 1.57079632679f);
+                if (++modulationWritePositions[i] >= maxModulationDelaySamples)
+                    modulationWritePositions[i] = 0;
                 state.phase += 6.28318530718 * static_cast<double> (state.rate) / sampleRate;
                 if (state.phase >= 6.28318530718) state.phase -= 6.28318530718;
                 if (! std::isfinite (left)) left = 0.0f;
@@ -197,26 +208,27 @@ private:
         std::array<float, 2> toneState {};
         float rate = 1.0f, depth = 0.0f, modMix = 1.0f, feedback = 0.0f;
         float targetRate = 1.0f, targetDepth = 0.0f, targetModMix = 1.0f, targetFeedback = 0.0f;
+        float baseDelayMs = 12.0f, targetBaseDelayMs = 12.0f;
         double phase = 0.0;
         std::array<std::array<float, 4>, 2> allpassInput {}, allpassOutput {};
     };
 
     void updateTargets (const EffectNode& node, Runtime& state) const noexcept
     {
-        if (node.type == EffectType::Tremolo)
+        if (isModulator (node.type))
         {
-            state.targetRate = parameter (node, 0, 0.1f, 12.0f);
+            state.targetRate = node.type == EffectType::Phaser ? parameter (node, 0, 0.05f, 8.0f)
+                : node.type == EffectType::Tremolo ? parameter (node, 0, 0.1f, 12.0f)
+                : node.type == EffectType::Flanger ? parameter (node, 0, 0.05f, 5.0f)
+                : node.type == EffectType::Vibrato ? parameter (node, 0, 0.1f, 8.0f)
+                : parameter (node, 0, 0.1f, 5.0f);
             state.targetDepth = parameter (node, 1, 0.0f, 1.0f);
+            state.targetFeedback = (node.type == EffectType::Flanger || node.type == EffectType::Phaser)
+                ? parameter (node, 2, -0.85f, 0.85f) : 0.0f;
             state.targetModMix = parameter (node, 3, 0.0f, 1.0f);
-            state.targetFeedback = 0.0f;
-            return;
-        }
-        if (node.type == EffectType::Phaser)
-        {
-            state.targetRate = parameter (node, 0, 0.05f, 8.0f);
-            state.targetDepth = parameter (node, 1, 0.0f, 1.0f);
-            state.targetFeedback = parameter (node, 2, -0.85f, 0.85f);
-            state.targetModMix = parameter (node, 3, 0.0f, 1.0f);
+            state.targetBaseDelayMs = node.type == EffectType::Flanger ? parameter (node, 4, 0.5f, 5.0f)
+                : node.type == EffectType::Vibrato ? parameter (node, 4, 3.0f, 12.0f)
+                : parameter (node, 4, 8.0f, 24.0f);
             return;
         }
         const float maximumDriveDb = (node.type == EffectType::Distortion || node.type == EffectType::Fuzz) ? 36.0f : 30.0f;
@@ -247,7 +259,10 @@ private:
             case EffectType::Fuzz: return 5;
             case EffectType::Saturation: return 4;
             case EffectType::Tremolo: return 4;
-            case EffectType::Phaser: return 5;
+            case EffectType::Phaser: return 4;
+            case EffectType::Chorus: return 5;
+            case EffectType::Flanger: return 5;
+            case EffectType::Vibrato: return 5;
             default: return 0;
         }
     }
@@ -259,8 +274,15 @@ private:
         return minimum + normalized * (maximum - minimum);
     }
 
+    static bool isModulator (EffectType type) noexcept
+    {
+        return type == EffectType::Tremolo || type == EffectType::Phaser
+            || type == EffectType::Chorus || type == EffectType::Flanger
+            || type == EffectType::Vibrato;
+    }
+
     float processModulatorChannel (float input, Runtime& state, EffectType type,
-                                   std::size_t channel, float phaseOffset) noexcept
+                                   std::size_t nodeIndex, std::size_t channel, float phaseOffset) noexcept
     {
         const float dry = std::isfinite (input) ? std::clamp (input, -64.0f, 64.0f) : 0.0f;
         const float phase = static_cast<float> (state.phase) + phaseOffset;
@@ -269,6 +291,33 @@ private:
             const float lfo = 0.5f + 0.5f * std::sin (phase);
             const float gain = 1.0f - state.depth * lfo;
             const float wet = dry * gain;
+            const float output = dry + state.modMix * (wet - dry);
+            return std::isfinite (output) ? std::clamp (output, -64.0f, 64.0f) : 0.0f;
+        }
+
+        if (type == EffectType::Chorus || type == EffectType::Flanger || type == EffectType::Vibrato)
+        {
+            const float lfo = std::sin (phase);
+            const float maxDepthMs = type == EffectType::Flanger ? 3.0f : type == EffectType::Vibrato ? 5.0f : 6.0f;
+            const float delayMs = std::clamp (state.baseDelayMs + lfo * state.depth * maxDepthMs,
+                                              type == EffectType::Flanger ? 0.5f : 1.0f,
+                                              type == EffectType::Flanger ? 8.0f : 20.0f);
+            const float delaySamples = std::clamp (delayMs * 0.001f * static_cast<float> (sampleRate),
+                                                    1.0f, static_cast<float> (maxModulationDelaySamples - 3));
+            const int whole = static_cast<int> (delaySamples);
+            const float fraction = delaySamples - static_cast<float> (whole);
+            const int size = static_cast<int> (maxModulationDelaySamples);
+            int readA = static_cast<int> (modulationWritePositions[nodeIndex]) - whole;
+            while (readA < 0) readA += size;
+            const int readB = (readA - 1 + size) % size;
+            auto& line = modulationDelayBuffers[nodeIndex][channel];
+            const float delayed = dsp::linearInterpolate (line[static_cast<std::size_t> (readA)],
+                                                            line[static_cast<std::size_t> (readB)], fraction);
+            const float feedbackInput = type == EffectType::Flanger
+                ? dry + delayed * state.feedback : dry;
+            line[modulationWritePositions[nodeIndex]] = std::clamp (
+                std::isfinite (feedbackInput) ? feedbackInput : 0.0f, -64.0f, 64.0f);
+            const float wet = type == EffectType::Vibrato ? delayed : delayed;
             const float output = dry + state.modMix * (wet - dry);
             return std::isfinite (output) ? std::clamp (output, -64.0f, 64.0f) : 0.0f;
         }
@@ -308,6 +357,8 @@ private:
     EffectChainSnapshot current {};
     std::array<Runtime, maxChainNodes> runtime {};
     std::array<bool, maxChainNodes> active {};
+    std::array<std::array<std::array<float, maxModulationDelaySamples>, 2>, maxChainNodes> modulationDelayBuffers {};
+    std::array<std::size_t, maxChainNodes> modulationWritePositions {};
     double sampleRate = 44100.0;
     float smoothing = 0.01f;
 };
