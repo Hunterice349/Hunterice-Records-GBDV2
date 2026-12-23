@@ -253,8 +253,12 @@ public:
                 state.bassMonoAmount += smoothing * (state.targetBassMonoAmount - state.bassMonoAmount);
                 if (channelCount > 1)
                 {
-                    const float lowLeft = dsp::onePoleLowpassSample (left, state.bassMonoCoefficient, state.bassMonoLowState[0]);
-                    const float lowRight = dsp::onePoleLowpassSample (right, state.bassMonoCoefficient, state.bassMonoLowState[1]);
+                    // Two cascaded one-pole stages give a steeper, predictable low-band
+                    // fold while keeping all filter state fixed-size and audio-thread safe.
+                    const float lowLeftStage1 = dsp::onePoleLowpassSample (left, state.bassMonoCoefficient, state.bassMonoLowState[0][0]);
+                    const float lowRightStage1 = dsp::onePoleLowpassSample (right, state.bassMonoCoefficient, state.bassMonoLowState[1][0]);
+                    const float lowLeft = dsp::onePoleLowpassSample (lowLeftStage1, state.bassMonoCoefficient, state.bassMonoLowState[0][1]);
+                    const float lowRight = dsp::onePoleLowpassSample (lowRightStage1, state.bassMonoCoefficient, state.bassMonoLowState[1][1]);
                     const auto centred = dsp::bassMonoSample (left, right, lowLeft, lowRight, state.bassMonoAmount);
                     left = centred.left;
                     right = centred.right;
@@ -340,7 +344,7 @@ private:
         float stereoWidth = 100.0f, targetStereoWidth = 100.0f;
         float bassMonoCoefficient = 0.0f, targetBassMonoCoefficient = 0.0f;
         float bassMonoAmount = 0.0f, targetBassMonoAmount = 0.0f;
-        std::array<float, 2> bassMonoLowState {};
+        std::array<std::array<float, 2>, 2> bassMonoLowState {}; // [channel][cascade stage]
         double phase = 0.0;
         std::array<std::array<float, 4>, 2> allpassInput {}, allpassOutput {};
     };

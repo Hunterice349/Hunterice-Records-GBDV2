@@ -381,7 +381,10 @@ static void runDriveChainDSPTests()
         check (std::isfinite (bassL) && std::isfinite (bassR), "chain bass mono remains finite");
         if (i > 24000) bassSideAfter = std::max (bassSideAfter, std::abs (bassL - bassR));
     }
-    check (bassSideAfter < bassSideBefore * 0.25f, "bass mono folds low-frequency side toward mono");
+    const float bassSideRatio = bassSideBefore > 0.0f ? bassSideAfter / bassSideBefore : 1.0f;
+    if (! (bassSideRatio < 0.25f))
+        std::cerr << "Bass Mono measured low-band side ratio: " << bassSideRatio << '\n';
+    check (bassSideRatio < 0.25f, "bass mono folds low-frequency side toward mono");
 
     // Dynamics modules now run as real nodes in the same ordered chain.
     EffectChainModel compressorModel;
