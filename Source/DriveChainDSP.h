@@ -6,6 +6,8 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <memory>
+#include <new>
 
 namespace gbdv::chain
 {
@@ -83,6 +85,8 @@ public:
     {
         sampleRate = std::isfinite (rate) ? std::clamp (rate, 8000.0, 192000.0) : 44100.0;
         smoothing = static_cast<float> (1.0 - std::exp (-1.0 / (sampleRate * 0.02)));
+        // Allocate the fixed delay pool during preparation, never in processSample().
+        modulationDelayBuffers.reset (new (std::nothrow) float[maxChainNodes * 2 * maxModulationDelaySamples] {});
         reset();
     }
 
@@ -92,8 +96,8 @@ public:
         runtime = {};
         current = {};
         modulationWritePositions = {};
-        for (auto& node : modulationDelayBuffers)
-            for (auto& channel : node) channel.fill (0.0f);
+        if (modulationDelayBuffers)
+            std::fill_n (modulationDelayBuffers.get(), maxChainNodes * 2 * maxModulationDelaySamples, 0.0f);
     }
 
     void publish (const EffectChainSnapshot& snapshot) noexcept { mailbox.publish (snapshot); }
@@ -310,7 +314,9 @@ private:
             int readA = static_cast<int> (modulationWritePositions[nodeIndex]) - whole;
             while (readA < 0) readA += size;
             const int readB = (readA - 1 + size) % size;
-            auto& line = modulationDelayBuffers[nodeIndex][channel];
+            if (! modulationDelayBuffers) return dry;
+            const auto bufferOffset = (nodeIndex * 2u + channel) * maxModulationDelaySamples;
+            float* const line = modulationDelayBuffers.get() + bufferOffset;
             const float delayed = whole <= static_cast<int> (modulationValidSamples[nodeIndex])
                 ? dsp::linearInterpolate (line[static_cast<std::size_t> (readA)],
                                           line[static_cast<std::size_t> (readB)], fraction)
@@ -359,7 +365,7 @@ private:
     EffectChainSnapshot current {};
     std::array<Runtime, maxChainNodes> runtime {};
     std::array<bool, maxChainNodes> active {};
-    std::array<std::array<std::array<float, maxModulationDelaySamples>, 2>, maxChainNodes> modulationDelayBuffers {};
+    std::unique_ptr<float[]> modulationDelayBuffers;
     std::array<std::size_t, maxChainNodes> modulationWritePositions {};
     std::array<std::size_t, maxChainNodes> modulationValidSamples {};
     double sampleRate = 44100.0;
