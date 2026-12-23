@@ -294,6 +294,46 @@ static void runDriveChainDSPTests()
     check (std::abs (driveModAL - driveModBL) > 1.0e-4f,
            "DRIVE and MODULATOR nodes obey their shared serial chain order");
 
+    // Dynamics modules now run as real nodes in the same ordered chain.
+    EffectChainModel compressorModel;
+    const auto compressor = compressorModel.add (EffectType::Compressor, 5);
+    compressorModel.setParameter (compressor, 0, 0.50f); // -30 dB threshold
+    compressorModel.setParameter (compressor, 1, 0.50f); // 10.5:1 ratio
+    compressorModel.setParameter (compressor, 2, 0.25f); // attack
+    compressorModel.setParameter (compressor, 3, 0.20f); // release
+    compressorModel.setParameter (compressor, 4, 0.50f); // +6 dB makeup
+    EffectChainDSP compressorDsp;
+    compressorDsp.prepare (48000.0);
+    compressorDsp.publish (compressorModel.snapshot());
+    compressorDsp.beginBlock();
+    float compressedL = 0.9f, compressedR = 0.9f;
+    for (int i = 0; i < 24000; ++i)
+    {
+        compressedL = compressedR = 0.9f;
+        compressorDsp.processSample (compressedL, compressedR, 2);
+    }
+    check (std::isfinite (compressedL) && compressedL < 0.9f,
+           "chain compressor reduces a sustained above-threshold signal");
+    near (compressedL, compressedR, 1.0e-5f, "chain compressor links neither channel state nor output unexpectedly");
+
+    EffectChainModel limiterModel;
+    const auto limiter = limiterModel.add (EffectType::Limiter, 2);
+    limiterModel.setParameter (limiter, 0, 0.50f); // -6 dBFS ceiling
+    limiterModel.setParameter (limiter, 1, 0.25f); // release
+    EffectChainDSP limiterDsp;
+    limiterDsp.prepare (48000.0);
+    limiterDsp.publish (limiterModel.snapshot());
+    limiterDsp.beginBlock();
+    float limitedPeak = 0.0f;
+    for (int i = 0; i < 24000; ++i)
+    {
+        float l = 0.95f, r = -0.95f;
+        limiterDsp.processSample (l, r, 2);
+        if (i > 12000) limitedPeak = std::max (limitedPeak, std::max (std::abs (l), std::abs (r)));
+        check (std::isfinite (l) && std::isfinite (r), "chain limiter remains finite on sustained stereo input");
+    }
+    check (limitedPeak <= 0.505f, "chain limiter holds sustained signal below its -6 dBFS ceiling");
+
 }
 
 int main()
