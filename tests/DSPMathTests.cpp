@@ -106,16 +106,27 @@ static void runDriveChainDSPTests()
     const auto maskedOverdrive = maskedModel.add (EffectType::Overdrive, 4);
     maskedModel.setParameter (maskedOverdrive, 0, 0.75f);
     maskedModel.setParameter (maskedOverdrive, 2, 1.0f);
+    const auto maskedRing = maskedModel.add (EffectType::RingModulator, 3);
+    maskedModel.setParameter (maskedRing, 2, 1.0f);
+    const auto maskedCrusher = maskedModel.add (EffectType::Bitcrusher, 4);
+    maskedModel.setParameter (maskedCrusher, 0, 0.0f);
+    maskedModel.setParameter (maskedCrusher, 2, 1.0f);
+    const auto maskedWidener = maskedModel.add (EffectType::StereoWidener, 1);
+    maskedModel.setParameter (maskedWidener, 0, 1.0f);
+    const auto maskedBass = maskedModel.add (EffectType::BassMono, 2);
+    maskedModel.setParameter (maskedBass, 1, 1.0f);
     EffectChainDSP maskedDsp;
     maskedDsp.prepare (48000.0);
     maskedDsp.publish (maskedModel.snapshot());
     maskedDsp.beginBlock();
     float maskedL = 0.25f, maskedR = -0.2f;
-    const auto overdriveMask = std::uint32_t { 1 } << static_cast<unsigned> (EffectType::Overdrive);
+    const auto effectBit = [] (EffectType type) { return std::uint32_t { 1 } << static_cast<unsigned> (type); };
+    const auto legacyMask = effectBit (EffectType::Overdrive) | effectBit (EffectType::RingModulator)
+        | effectBit (EffectType::Bitcrusher) | effectBit (EffectType::StereoWidener) | effectBit (EffectType::BassMono);
     for (int i = 0; i < 128; ++i)
-        maskedDsp.processSample (maskedL, maskedR, 2, overdriveMask);
-    near (maskedL, 0.25f, 1.0e-6f, "legacy-enabled overdrive suppresses duplicate chain processing");
-    near (maskedR, -0.2f, 1.0e-6f, "legacy-enabled overdrive preserves right channel without duplicate chain processing");
+        maskedDsp.processSample (maskedL, maskedR, 2, legacyMask);
+    near (maskedL, 0.25f, 1.0e-6f, "legacy-enabled effects suppress duplicate chain processing");
+    near (maskedR, -0.2f, 1.0e-6f, "legacy-enabled effects preserve stereo signal without duplicate chain processing");
     model.setEnabled (od, false);
     dsp.publish (model.snapshot());
     dsp.beginBlock();

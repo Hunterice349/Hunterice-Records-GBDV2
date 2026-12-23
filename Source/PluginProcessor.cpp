@@ -984,6 +984,10 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     maskLegacy (ChainEffect::Limiter, limiterEnabled);
     maskLegacy (ChainEffect::Expander, expanderEnabled);
     maskLegacy (ChainEffect::ParametricEQ, eqEnabled);
+    maskLegacy (ChainEffect::RingModulator, ringModEnabled);
+    maskLegacy (ChainEffect::Bitcrusher, parameters.getRawParameterValue ("bitcrusherEnabled")->load() > 0.5f);
+    maskLegacy (ChainEffect::StereoWidener, parameters.getRawParameterValue ("stereoWidenerEnabled")->load() > 0.5f);
+    maskLegacy (ChainEffect::BassMono, parameters.getRawParameterValue ("bassMonoEnabled")->load() > 0.5f);
 
     driveChainDSP.beginBlock();
     // Input trim -> polarity -> 3-band EQ -> gate -> expander -> compressor -> drive -> modulation -> delay -> reverb -> master -> limiter -> balance.
