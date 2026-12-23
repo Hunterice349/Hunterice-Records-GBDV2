@@ -253,15 +253,19 @@ public:
                 state.bassMonoAmount += smoothing * (state.targetBassMonoAmount - state.bassMonoAmount);
                 if (channelCount > 1)
                 {
-                    // Two cascaded one-pole stages give a steeper, predictable low-band
-                    // fold while keeping all filter state fixed-size and audio-thread safe.
-                    const float lowLeftStage1 = dsp::onePoleLowpassSample (left, state.bassMonoCoefficient, state.bassMonoLowState[0][0]);
-                    const float lowRightStage1 = dsp::onePoleLowpassSample (right, state.bassMonoCoefficient, state.bassMonoLowState[1][0]);
-                    const float lowLeft = dsp::onePoleLowpassSample (lowLeftStage1, state.bassMonoCoefficient, state.bassMonoLowState[0][1]);
-                    const float lowRight = dsp::onePoleLowpassSample (lowRightStage1, state.bassMonoCoefficient, state.bassMonoLowState[1][1]);
-                    const auto centred = dsp::bassMonoSample (left, right, lowLeft, lowRight, state.bassMonoAmount);
-                    left = centred.left;
-                    right = centred.right;
+                    // Process the M/S side signal directly. Cascaded complementary
+                    // one-pole high-pass stages avoid phase cancellation from subtracting
+                    // a two-pole low-pass signal from the dry channels.
+                    const float mid = 0.5f * (left + right);
+                    const float side = 0.5f * (left - right);
+                    const float lowStage1 = dsp::onePoleLowpassSample (side, state.bassMonoCoefficient, state.bassMonoSideLowState[0]);
+                    const float highStage1 = side - lowStage1;
+                    const float lowStage2 = dsp::onePoleLowpassSample (highStage1, state.bassMonoCoefficient, state.bassMonoSideLowState[1]);
+                    const float highSide = highStage1 - lowStage2;
+                    const float amount = std::clamp (state.bassMonoAmount * 0.01f, 0.0f, 1.0f);
+                    const float outputSide = side + amount * (highSide - side);
+                    left = mid + outputSide;
+                    right = mid - outputSide;
                 }
                 continue;
             }
@@ -344,7 +348,7 @@ private:
         float stereoWidth = 100.0f, targetStereoWidth = 100.0f;
         float bassMonoCoefficient = 0.0f, targetBassMonoCoefficient = 0.0f;
         float bassMonoAmount = 0.0f, targetBassMonoAmount = 0.0f;
-        std::array<std::array<float, 2>, 2> bassMonoLowState {}; // [channel][cascade stage]
+        std::array<float, 2> bassMonoSideLowState {}; // cascaded M/S side low-pass states
         double phase = 0.0;
         std::array<std::array<float, 4>, 2> allpassInput {}, allpassOutput {};
     };
