@@ -138,6 +138,7 @@ public:
         active = {};
         modulationWritePositions = {};
         modulationValidSamples = {};
+        std::array<bool, maxChainNodes> newlyCreated {};
         for (std::size_t i = 0; i < incoming.count; ++i)
         {
             const auto id = incoming.nodes[i].instanceId;
@@ -159,11 +160,28 @@ public:
                 runtime[i].bias = 0.5f;
                 runtime[i].warmth = 0.5f;
                 active[i] = true;
+                newlyCreated[i] = true;
             }
         }
         current = incoming;
         for (std::size_t i = 0; i < current.count; ++i)
+        {
             updateTargets (current.nodes[i], runtime[i]);
+            // New nodes start at their saved parameter values. Smoothing is
+            // reserved for subsequent automation, not an unintended startup ramp.
+            if (newlyCreated[i] && current.nodes[i].type == EffectType::RingModulator)
+            {
+                runtime[i].rate = runtime[i].targetRate;
+                runtime[i].ringStereo = runtime[i].targetRingStereo;
+                runtime[i].modMix = runtime[i].targetModMix;
+            }
+            if (newlyCreated[i] && current.nodes[i].type == EffectType::Bitcrusher)
+            {
+                runtime[i].crushMix = runtime[i].targetCrushMix;
+                runtime[i].crushLevel = runtime[i].targetCrushLevel;
+                runtime[i].crushCounter = 0;
+            }
+        }
     }
 
     void processSample (float& left, float& right, int channels) noexcept
