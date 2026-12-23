@@ -82,6 +82,14 @@ class EffectChainDSP
 {
     static constexpr std::size_t maxModulationDelaySamples = 8192;
 public:
+    // Maximum excursion of the delay line, including modulation depth.
+    static constexpr float maximumModulationDelayMs (EffectType type) noexcept
+    {
+        return type == EffectType::Chorus ? 30.0f
+            : type == EffectType::Flanger ? 8.0f
+            : type == EffectType::Vibrato ? 17.0f : 0.0f;
+    }
+
     void prepare (double rate) noexcept
     {
         sampleRate = std::isfinite (rate) ? std::clamp (rate, 8000.0, 192000.0) : 44100.0;
@@ -234,7 +242,7 @@ private:
             state.targetModMix = parameter (node, 3, 0.0f, 1.0f);
             state.targetBaseDelayMs = node.type == EffectType::Flanger ? parameter (node, 4, 0.5f, 5.0f)
                 : node.type == EffectType::Vibrato ? parameter (node, 4, 3.0f, 12.0f)
-                : parameter (node, 4, 8.0f, 24.0f);
+                : node.type == EffectType::Chorus ? parameter (node, 4, 8.0f, 24.0f) : 12.0f;
             return;
         }
         const float maximumDriveDb = (node.type == EffectType::Distortion || node.type == EffectType::Fuzz) ? 36.0f : 30.0f;
@@ -307,7 +315,7 @@ private:
             const float maxDepthMs = type == EffectType::Flanger ? 3.0f : type == EffectType::Vibrato ? 5.0f : 6.0f;
             const float delayMs = std::clamp (state.baseDelayMs + lfo * state.depth * maxDepthMs,
                                               type == EffectType::Flanger ? 0.5f : 1.0f,
-                                              type == EffectType::Flanger ? 8.0f : 20.0f);
+                                              maximumModulationDelayMs (type));
             const float delaySamples = std::clamp (delayMs * 0.001f * static_cast<float> (sampleRate),
                                                     1.0f, static_cast<float> (maxModulationDelaySamples - 3));
             const int whole = static_cast<int> (delaySamples);

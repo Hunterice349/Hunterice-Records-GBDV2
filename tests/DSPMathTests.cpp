@@ -210,6 +210,16 @@ static void runDriveChainDSPTests()
         check (std::isfinite (modL) && std::isfinite (modR), "Tremolo and Phaser remain finite over sustained processing");
     }
     check (std::abs (modL - modR) > 1.0e-4f, "stereo modulation keeps independent channel response");
+    near (EffectChainDSP::maximumModulationDelayMs (EffectType::Chorus), 30.0f, 1.0e-6f,
+          "Chorus retains its full 24 ms base plus 6 ms modulation range");
+    near (EffectChainDSP::maximumModulationDelayMs (EffectType::Flanger), 8.0f, 1.0e-6f,
+          "Flanger delay range remains bounded");
+    near (EffectChainDSP::maximumModulationDelayMs (EffectType::Vibrato), 17.0f, 1.0e-6f,
+          "Vibrato retains its full 12 ms base plus 5 ms modulation range");
+    check (EffectChainDSP::maximumModulationDelayMs (EffectType::Chorus) * 0.001f * 192000.0f
+               < 8192.0f - 3.0f,
+           "Chorus maximum delay fits the 192 kHz delay pool");
+
     // Delay-based Chorus, Flanger and Vibrato use independent per-instance
     // buffers, fractional reads and bounded feedback at the maximum rate.
     for (const auto type : { EffectType::Chorus, EffectType::Flanger, EffectType::Vibrato })
