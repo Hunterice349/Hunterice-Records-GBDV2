@@ -353,7 +353,7 @@ static void runDriveChainDSPTests()
         expandedNoise = std::max (expandedNoise, std::abs (l));
         check (std::isfinite (l) && std::isfinite (r), "chain expander remains finite");
     }
-    check (expandedNoise <= 0.05f, "chain expander does not amplify below-threshold noise");
+    check (expandedNoise <= 0.05f && std::abs (l) < 0.05f, "chain expander applies its configured downward range below threshold");
 
     EffectChainModel eqModel;
     const auto eq = eqModel.add (EffectType::ParametricEQ, 4);

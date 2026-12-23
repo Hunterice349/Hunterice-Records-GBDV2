@@ -250,6 +250,7 @@ private:
         std::array<dsp::BiquadState, 2> eqStates {};
         float eqMix = 1.0f;
         float thresholdDb = -18.0f, ratio = 3.0f, makeupGain = 1.0f, limiterCeiling = 0.8912509f;
+        float expanderRangeDb = 24.0f;
         double phase = 0.0;
         std::array<std::array<float, 4>, 2> allpassInput {}, allpassOutput {};
     };
@@ -269,6 +270,7 @@ private:
         {
             state.thresholdDb = node.type == EffectType::Limiter ? -12.0f + parameter (node, 0, 0.0f, 12.0f) : parameter (node, 0, -60.0f, 0.0f);
             state.ratio = node.type == EffectType::Limiter ? 20.0f : parameter (node, 1, 1.0f, 20.0f);
+            state.expanderRangeDb = node.type == EffectType::Expander ? parameter (node, 2, 0.0f, 48.0f) : 24.0f;
             const float attackMs = node.type == EffectType::Limiter ? 0.1f : parameter (node, node.type == EffectType::Expander ? 3u : 2u, 0.1f, 100.0f);
             const float releaseMs = node.type == EffectType::Limiter ? parameter (node, 1, 10.0f, 500.0f) : parameter (node, node.type == EffectType::Expander ? 4u : 3u, 10.0f, 1000.0f);
             state.attackCoefficient = 1.0f - std::exp (-1.0f / static_cast<float> (sampleRate * attackMs * 0.001f));
@@ -370,7 +372,7 @@ private:
         }
         else if (type == EffectType::Expander)
         {
-            const float gainDb = dsp::expanderGainDb (levelDb, state.thresholdDb, state.ratio, 60.0f);
+            const float gainDb = dsp::expanderGainDb (levelDb, state.thresholdDb, state.ratio, state.expanderRangeDb);
             gain *= std::pow (10.0f, std::clamp (gainDb, -60.0f, 0.0f) / 20.0f);
         }
         else
