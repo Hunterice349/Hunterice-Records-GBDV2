@@ -1,5 +1,6 @@
 #include "DSPMath.h"
-#include "EffectChainModel.h"\n#include "DriveChainDSP.h"
+#include "EffectChainModel.h"
+#include "DriveChainDSP.h"
 #include <cmath>
 #include <iostream>
 #include <limits>

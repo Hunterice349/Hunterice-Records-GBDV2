@@ -54,7 +54,7 @@ public:
             {
                 const auto bits = values[i][p].load (std::memory_order_relaxed);
                 float value = 0.0f;
-                __builtin_memcpy (&value, &bits, sizeof (value));
+                std::memcpy (&value, &bits, sizeof (value));
                 node.normalizedParameters[p] = value;
             }
         }
