@@ -19,7 +19,7 @@ if end < 0:
     raise SystemExit(2)
 layout = text[start:end]
 ids = re.findall(
-    r'layout\\.add\\s*\\(\\s*std::make_unique<juce::AudioParameter(?:Float|Bool|Int)>\\s*\\(\\s*"([^"]+)"',
+    r'layout\.add\s*\(\s*std::make_unique<juce::AudioParameter(?:Float|Bool|Int)>\s*\(\s*"([^"]+)"',
     layout,
 )
 expected = [line.strip() for line in BASELINE.read_text(encoding="utf-8").splitlines()
