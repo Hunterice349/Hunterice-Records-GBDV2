@@ -13,7 +13,7 @@ enum class EffectType : std::uint8_t
     Vibrato, TapeWowFlutter, Delay, RoomReverb, PlateReverb, HallReverb,
     Compressor, ThreeBandCompressor, Limiter, AutoFilter, AutoWah, AutoPan,
     RingModulator, Bitcrusher, DeEsser, BassMono, RotarySpeaker, HarmonicExciter,
-    StereoWidener
+    StereoWidener, ParametricEQ, Expander
 };
 
 constexpr std::size_t maxChainNodes = 24;
@@ -166,7 +166,7 @@ private:
     {
         const auto value = static_cast<std::uint8_t> (type);
         return value >= static_cast<std::uint8_t> (EffectType::Overdrive)
-            && value <= static_cast<std::uint8_t> (EffectType::StereoWidener);
+            && value <= static_cast<std::uint8_t> (EffectType::Expander);
     }
     std::size_t indexOf (std::uint32_t id) const noexcept
     {

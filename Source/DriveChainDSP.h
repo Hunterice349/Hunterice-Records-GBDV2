@@ -177,6 +177,20 @@ public:
             if (required == 0 || node.parameterCount < required) continue;
 
             auto& state = runtime[i];
+            if (node.type == EffectType::ParametricEQ)
+            {
+                const float dryL = left, dryR = right;
+                const float wetL = dsp::processBiquad (left, state.eqCoefficients, state.eqStates[0]);
+                left = dryL + state.eqMix * (wetL - dryL);
+                if (channelCount > 1)
+                {
+                    const float wetR = dsp::processBiquad (right, state.eqCoefficients, state.eqStates[1]);
+                    right = dryR + state.eqMix * (wetR - dryR);
+                }
+                if (! std::isfinite (left)) left = 0.0f;
+                if (! std::isfinite (right)) right = 0.0f;
+                continue;
+            }
             if (isDynamics (node.type))
             {
                 left = processDynamicsChannel (left, state, node.type, 0u);
@@ -232,6 +246,9 @@ private:
         float targetRate = 1.0f, targetDepth = 0.0f, targetModMix = 1.0f, targetFeedback = 0.0f;
         float baseDelayMs = 12.0f, targetBaseDelayMs = 12.0f;
         float detectorEnvelope[2] {}, attackCoefficient = 0.01f, releaseCoefficient = 0.001f;
+        dsp::BiquadCoefficients eqCoefficients {};
+        std::array<dsp::BiquadState, 2> eqStates {};
+        float eqMix = 1.0f;
         float thresholdDb = -18.0f, ratio = 3.0f, makeupGain = 1.0f, limiterCeiling = 0.8912509f;
         double phase = 0.0;
         std::array<std::array<float, 4>, 2> allpassInput {}, allpassOutput {};
@@ -239,15 +256,24 @@ private:
 
     void updateTargets (const EffectNode& node, Runtime& state) const noexcept
     {
+        if (node.type == EffectType::ParametricEQ)
+        {
+            const float frequency = 20.0f * std::pow (900.0f, parameter (node, 0, 0.0f, 1.0f));
+            const float q = parameter (node, 1, 0.2f, 10.0f);
+            const float gainDb = parameter (node, 2, -18.0f, 18.0f);
+            state.eqCoefficients = dsp::makePeakingEq (static_cast<float> (sampleRate), frequency, q, gainDb);
+            state.eqMix = parameter (node, 3, 0.0f, 1.0f);
+            return;
+        }
         if (isDynamics (node.type))
         {
             state.thresholdDb = node.type == EffectType::Limiter ? -12.0f + parameter (node, 0, 0.0f, 12.0f) : parameter (node, 0, -60.0f, 0.0f);
             state.ratio = node.type == EffectType::Limiter ? 20.0f : parameter (node, 1, 1.0f, 20.0f);
-            const float attackMs = node.type == EffectType::Limiter ? 0.1f : parameter (node, 2, 0.1f, 100.0f);
-            const float releaseMs = node.type == EffectType::Limiter ? parameter (node, 1, 10.0f, 500.0f) : parameter (node, 3, 10.0f, 1000.0f);
+            const float attackMs = node.type == EffectType::Limiter ? 0.1f : parameter (node, node.type == EffectType::Expander ? 3u : 2u, 0.1f, 100.0f);
+            const float releaseMs = node.type == EffectType::Limiter ? parameter (node, 1, 10.0f, 500.0f) : parameter (node, node.type == EffectType::Expander ? 4u : 3u, 10.0f, 1000.0f);
             state.attackCoefficient = 1.0f - std::exp (-1.0f / static_cast<float> (sampleRate * attackMs * 0.001f));
             state.releaseCoefficient = 1.0f - std::exp (-1.0f / static_cast<float> (sampleRate * releaseMs * 0.001f));
-            state.makeupGain = node.type == EffectType::Limiter ? 1.0f : std::pow (10.0f, parameter (node, 4, -12.0f, 24.0f) / 20.0f);
+            state.makeupGain = node.type == EffectType::Limiter || node.type == EffectType::Expander ? 1.0f : std::pow (10.0f, parameter (node, 4, -12.0f, 24.0f) / 20.0f);
             state.limiterCeiling = std::pow (10.0f, state.thresholdDb / 20.0f);
             return;
         }
@@ -301,6 +327,8 @@ private:
             case EffectType::Vibrato: return 5;
             case EffectType::Compressor: return 5;
             case EffectType::Limiter: return 2;
+            case EffectType::Expander: return 5;
+            case EffectType::ParametricEQ: return 4;
             default: return 0;
         }
     }
@@ -314,7 +342,7 @@ private:
 
     static bool isDynamics (EffectType type) noexcept
     {
-        return type == EffectType::Compressor || type == EffectType::Limiter;
+        return type == EffectType::Compressor || type == EffectType::Limiter || type == EffectType::Expander;
     }
 
     static bool isModulator (EffectType type) noexcept
@@ -339,6 +367,11 @@ private:
         {
             if (state.detectorEnvelope[channel] > state.limiterCeiling)
                 gain *= state.limiterCeiling / state.detectorEnvelope[channel];
+        }
+        else if (type == EffectType::Expander)
+        {
+            const float gainDb = dsp::expanderGainDb (levelDb, state.thresholdDb, state.ratio, 60.0f);
+            gain *= std::pow (10.0f, std::clamp (gainDb, -60.0f, 0.0f) / 20.0f);
         }
         else
         {

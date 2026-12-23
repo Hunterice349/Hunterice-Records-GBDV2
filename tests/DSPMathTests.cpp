@@ -334,6 +334,48 @@ static void runDriveChainDSPTests()
     }
     check (limitedPeak <= 0.505f, "chain limiter holds sustained signal below its -6 dBFS ceiling");
 
+    EffectChainModel expanderModel;
+    const auto expander = expanderModel.add (EffectType::Expander, 5);
+    expanderModel.setParameter (expander, 0, 0.65f);
+    expanderModel.setParameter (expander, 1, 0.45f);
+    expanderModel.setParameter (expander, 2, 0.5f);
+    expanderModel.setParameter (expander, 3, 0.2f);
+    expanderModel.setParameter (expander, 4, 0.35f);
+    EffectChainDSP expanderDsp;
+    expanderDsp.prepare (48000.0);
+    expanderDsp.publish (expanderModel.snapshot());
+    expanderDsp.beginBlock();
+    float expandedNoise = 0.05f;
+    for (int i = 0; i < 24000; ++i)
+    {
+        float l = 0.05f, r = -0.05f;
+        expanderDsp.processSample (l, r, 2);
+        expandedNoise = std::max (expandedNoise, std::abs (l));
+        check (std::isfinite (l) && std::isfinite (r), "chain expander remains finite");
+    }
+    check (expandedNoise <= 0.05f, "chain expander does not amplify below-threshold noise");
+
+    EffectChainModel eqModel;
+    const auto eq = eqModel.add (EffectType::ParametricEQ, 4);
+    eqModel.setParameter (eq, 0, 0.5f);
+    eqModel.setParameter (eq, 1, 0.35f);
+    eqModel.setParameter (eq, 2, 0.9f);
+    eqModel.setParameter (eq, 3, 1.0f);
+    EffectChainDSP eqDsp;
+    eqDsp.prepare (48000.0);
+    eqDsp.publish (eqModel.snapshot());
+    eqDsp.beginBlock();
+    float eqPeak = 0.0f;
+    for (int i = 0; i < 12000; ++i)
+    {
+        float l = std::sin (6.28318530718f * 950.0f * static_cast<float> (i) / 48000.0f);
+        float r = l;
+        eqDsp.processSample (l, r, 2);
+        if (i > 6000) eqPeak = std::max (eqPeak, std::abs (l));
+        check (std::isfinite (l) && std::isfinite (r), "chain parametric EQ remains finite");
+    }
+    check (eqPeak > 1.05f, "chain parametric EQ applies its boost in the selected band");
+
 }
 
 int main()
