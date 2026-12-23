@@ -342,7 +342,7 @@ private:
         }
         else
         {
-            const float reductionDb = dsp::compressorGainReductionDb (levelDb, state.ratio, state.thresholdDb);
+            const float reductionDb = dsp::compressorGainReductionDb (levelDb - state.thresholdDb, state.ratio, 6.0f);
             gain *= std::pow (10.0f, -std::clamp (reductionDb, 0.0f, 60.0f) / 20.0f);
         }
         const float output = dry * gain;
