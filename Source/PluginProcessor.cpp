@@ -959,6 +959,32 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float multibandReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * multibandReleaseSmoother.getCurrentValue() * 0.001f));
     const float rotarySplitCoeff = gbdv::dsp::onePoleLowpassCoefficient (700.0f, static_cast<float> (processingSampleRate));
 
+    // Legacy APVTS effects remain authoritative while enabled. Mask their matching
+    // chain nodes so a transitional project cannot process the same effect twice.
+    std::uint32_t legacyEnabledMask = 0u;
+    const auto maskLegacy = [&legacyEnabledMask] (gbdv::chain::EffectType type, bool enabled)
+    {
+        if (enabled)
+        {
+            const auto bit = static_cast<unsigned> (type);
+            if (bit < 32u) legacyEnabledMask |= (std::uint32_t { 1 } << bit);
+        }
+    };
+    using ChainEffect = gbdv::chain::EffectType;
+    maskLegacy (ChainEffect::Overdrive, overdriveEnabled);
+    maskLegacy (ChainEffect::Distortion, distortionEnabled);
+    maskLegacy (ChainEffect::Fuzz, fuzzEnabled);
+    maskLegacy (ChainEffect::Saturation, saturationEnabled);
+    maskLegacy (ChainEffect::Chorus, chorusEnabled);
+    maskLegacy (ChainEffect::Flanger, flangerEnabled);
+    maskLegacy (ChainEffect::Phaser, phaserEnabled);
+    maskLegacy (ChainEffect::Tremolo, tremoloEnabled);
+    maskLegacy (ChainEffect::Vibrato, vibratoEnabled);
+    maskLegacy (ChainEffect::Compressor, compEnabled);
+    maskLegacy (ChainEffect::Limiter, limiterEnabled);
+    maskLegacy (ChainEffect::Expander, expanderEnabled);
+    maskLegacy (ChainEffect::ParametricEQ, eqEnabled);
+
     driveChainDSP.beginBlock();
     // Input trim -> polarity -> 3-band EQ -> gate -> expander -> compressor -> drive -> modulation -> delay -> reverb -> master -> limiter -> balance.
     for (int i = 0; i < samples; ++i)
@@ -1318,11 +1344,11 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         }
 
         if (channels > 1)
-            driveChainDSP.processSample (data[0][i], data[1][i], channels);
+            driveChainDSP.processSample (data[0][i], data[1][i], channels, legacyEnabledMask);
         else
         {
             float monoRight = 0.0f;
-            driveChainDSP.processSample (data[0][i], monoRight, channels);
+            driveChainDSP.processSample (data[0][i], monoRight, channels, legacyEnabledMask);
         }
 
         // Parallel high-frequency harmonic exciter. One-pole crossover state is per channel;

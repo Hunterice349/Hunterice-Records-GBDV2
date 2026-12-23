@@ -191,13 +191,16 @@ public:
         }
     }
 
-    void processSample (float& left, float& right, int channels) noexcept
+    void processSample (float& left, float& right, int channels, std::uint32_t legacyEnabledMask = 0u) noexcept
     {
         const int channelCount = channels > 1 ? 2 : 1;
         for (std::size_t i = 0; i < current.count; ++i)
         {
             const auto& node = current.nodes[i];
             if (! node.enabled || node.instanceId == 0) continue;
+            const auto typeBit = static_cast<unsigned> (node.type);
+            if (typeBit < 32u && (legacyEnabledMask & (std::uint32_t { 1 } << typeBit)) != 0u)
+                continue; // The matching legacy APVTS effect already processed this sample.
             const auto required = requiredParameters (node.type);
             if (required == 0 || node.parameterCount < required) continue;
 

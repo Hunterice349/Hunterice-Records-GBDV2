@@ -100,6 +100,18 @@ static void runDriveChainDSPTests()
     for (int i = 0; i < 2048; ++i) dsp.processSample (left, right, 2);
     check (std::isfinite (left) && std::isfinite (right), "drive chain outputs remain finite");
     check (std::abs (left - 0.25f) > 1.0e-4f, "drive chain applies enabled processing");
+    // When the legacy APVTS effect is active, its matching chain node must not
+    // process the same signal a second time.
+    EffectChainDSP maskedDsp;
+    maskedDsp.prepare (48000.0);
+    maskedDsp.publish (model.snapshot());
+    maskedDsp.beginBlock();
+    float maskedL = 0.25f, maskedR = -0.2f;
+    const auto overdriveMask = std::uint32_t { 1 } << static_cast<unsigned> (EffectType::Overdrive);
+    for (int i = 0; i < 128; ++i)
+        maskedDsp.processSample (maskedL, maskedR, 2, overdriveMask);
+    near (maskedL, 0.25f, 1.0e-6f, "legacy-enabled overdrive suppresses duplicate chain processing");
+    near (maskedR, -0.2f, 1.0e-6f, "legacy-enabled overdrive preserves right channel without duplicate chain processing");
     model.setEnabled (od, false);
     dsp.publish (model.snapshot());
     dsp.beginBlock();
