@@ -1,6 +1,6 @@
 # GBDV 2 — Product and Interface Architecture
 
-Status: consolidated design baseline for the next implementation milestones. This document records the target architecture; it does not claim that the new UI, dynamic chain engine, preset system, or new DSP modules are already implemented.
+Status: consolidated design baseline for the next implementation milestones. The compact screen-driven UI, dynamic chain engine, independent chain instances and preset browser are not yet implemented. The current editor remains the legacy parameter-heavy interface. The UI migration must be staged and retain a tested legacy fallback.
 
 ## Product direction
 

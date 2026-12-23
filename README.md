@@ -14,10 +14,10 @@ A compact, Windows-first VST3 universal audio multi-processor for guitar, bass, 
 - Stage 97 (Bass Mono) is CI-verified in build #124. It narrows only the low-frequency side component after stereo widening and before limiter detection. Stage 98 (Plate Reverb) passed Windows x64 CI build #134, including DSP tests and artifact packaging. The subsequent bypass-tail correction passed build #135.
 - Important limitation: the current processor is still a fixed sequential signal path. The full reorderable chain, library insertion workflow, six-knob context mapping and preset browser are not yet implemented.
 
-## Product control layout
-PRESET encoder, LIBRARY encoder (press to insert effect), CHAIN SELECT encoder, MASTER encoder, six context-sensitive SMART KNOBS, POSITION slider, FS1 selected-effect bypass, FS2 global bypass and one screen for library, chain, selected effect, parameter values and preset status.
+## Target compact control layout
+A compact screen-led enclosure with three large encoders — PRESET, EFFECT and CHAIN — twelve context-sensitive parameter encoders, and one footswitch. PRESET browses firmware-style state presets; EFFECT browses the module library and its press action requests insertion; CHAIN selects a specific effect instance and its press action requests removal with undo/confirmation protection. The twelve small controls map to the selected module's parameters, with additional screen pages for larger parameter sets. Unused controls are visibly inactive. All encoder travel is bounded from minimum to maximum, not endless 360-degree rotation.
 
-The six smart knobs display their current parameter labels and values. Their travel is bounded (minimum to maximum), not endless 360-degree rotation. The screen order and actual DSP order must always agree.
+This is the target layout, not a claim that the new screen-driven editor is already implemented. The current editor remains the legacy parameter-heavy interface while the replacement is developed and tested. Existing APVTS IDs and host automation must remain intact.
 
 ## Processing concept
 The intended design is input trim → ordered, reorderable effect chain → output/master stage. The chain will have a bounded capacity and CPU/resource guard. Presets store effect IDs, order, bypass states and parameter values—not audio. Presets and optional assets are loaded on demand. This is the target architecture, not the current implementation.
