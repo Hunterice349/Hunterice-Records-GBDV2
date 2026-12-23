@@ -75,7 +75,7 @@ private:
     std::array<std::array<std::atomic<std::uint32_t>, maxParametersPerNode>, maxChainNodes> values {};
 };
 
-class DriveChainDSP
+class EffectChainDSP
 {
 public:
     void prepare (double rate) noexcept
@@ -155,6 +155,22 @@ public:
             if (required == 0 || node.parameterCount < required) continue;
 
             auto& state = runtime[i];
+            if (node.type == EffectType::Tremolo || node.type == EffectType::Phaser)
+            {
+                state.rate += smoothing * (state.targetRate - state.rate);
+                state.depth += smoothing * (state.targetDepth - state.depth);
+                state.modMix += smoothing * (state.targetModMix - state.modMix);
+                state.feedback += smoothing * (state.targetFeedback - state.feedback);
+                const float phaseOffset = 1.57079632679f;
+                left = processModulatorChannel (left, state, node.type, 0u, 0.0f);
+                if (channelCount > 1)
+                    right = processModulatorChannel (right, state, node.type, 1u, phaseOffset);
+                state.phase += 6.28318530718 * static_cast<double> (state.rate) / sampleRate;
+                if (state.phase >= 6.28318530718) state.phase -= 6.28318530718;
+                if (! std::isfinite (left)) left = 0.0f;
+                if (! std::isfinite (right)) right = 0.0f;
+                continue;
+            }
             state.driveGain += smoothing * (state.targetDriveGain - state.driveGain);
             state.toneCoefficient += smoothing * (state.targetToneCoefficient - state.toneCoefficient);
             state.mix += smoothing * (state.targetMix - state.mix);
@@ -179,10 +195,30 @@ private:
         float targetDriveGain = 1.0f, targetToneCoefficient = 0.5f, targetMix = 0.0f, targetLevel = 1.0f;
         float targetShape = 0.5f, targetBias = 0.5f, targetWarmth = 0.5f;
         std::array<float, 2> toneState {};
+        float rate = 1.0f, depth = 0.0f, modMix = 1.0f, feedback = 0.0f;
+        float targetRate = 1.0f, targetDepth = 0.0f, targetModMix = 1.0f, targetFeedback = 0.0f;
+        double phase = 0.0;
+        std::array<std::array<float, 4>, 2> allpassInput {}, allpassOutput {};
     };
 
     void updateTargets (const EffectNode& node, Runtime& state) const noexcept
     {
+        if (node.type == EffectType::Tremolo)
+        {
+            state.targetRate = parameter (node, 0, 0.1f, 12.0f);
+            state.targetDepth = parameter (node, 1, 0.0f, 1.0f);
+            state.targetModMix = parameter (node, 3, 0.0f, 1.0f);
+            state.targetFeedback = 0.0f;
+            return;
+        }
+        if (node.type == EffectType::Phaser)
+        {
+            state.targetRate = parameter (node, 0, 0.05f, 8.0f);
+            state.targetDepth = parameter (node, 1, 0.0f, 1.0f);
+            state.targetFeedback = parameter (node, 2, -0.85f, 0.85f);
+            state.targetModMix = parameter (node, 3, 0.0f, 1.0f);
+            return;
+        }
         const float maximumDriveDb = (node.type == EffectType::Distortion || node.type == EffectType::Fuzz) ? 36.0f : 30.0f;
         const float driveDb = parameter (node, 0, 0.0f, maximumDriveDb);
         state.targetDriveGain = std::pow (10.0f, driveDb / 20.0f);
@@ -210,6 +246,8 @@ private:
             case EffectType::Distortion: return 5;
             case EffectType::Fuzz: return 5;
             case EffectType::Saturation: return 4;
+            case EffectType::Tremolo: return 4;
+            case EffectType::Phaser: return 5;
             default: return 0;
         }
     }
@@ -219,6 +257,33 @@ private:
         const float value = node.normalizedParameters[index];
         const float normalized = std::isfinite (value) ? std::clamp (value, 0.0f, 1.0f) : 0.5f;
         return minimum + normalized * (maximum - minimum);
+    }
+
+    float processModulatorChannel (float input, Runtime& state, EffectType type,
+                                   std::size_t channel, float phaseOffset) noexcept
+    {
+        const float dry = std::isfinite (input) ? std::clamp (input, -64.0f, 64.0f) : 0.0f;
+        const float phase = static_cast<float> (state.phase) + phaseOffset;
+        if (type == EffectType::Tremolo)
+        {
+            const float lfo = 0.5f + 0.5f * std::sin (phase);
+            const float gain = 1.0f - state.depth * lfo;
+            const float wet = dry * gain;
+            const float output = dry + state.modMix * (wet - dry);
+            return std::isfinite (output) ? std::clamp (output, -64.0f, 64.0f) : 0.0f;
+        }
+
+        const float sweep = 350.0f + 2650.0f * (0.5f + 0.5f * std::sin (phase)) * state.depth;
+        const float tangent = std::tan (3.14159265359f * std::clamp (sweep, 80.0f, 5000.0f)
+                                        / static_cast<float> (sampleRate));
+        const float coefficient = std::clamp ((tangent - 1.0f) / (tangent + 1.0f), -0.95f, 0.95f);
+        float stage = dry + state.feedback * state.allpassOutput[channel][3];
+        for (std::size_t s = 0; s < 4; ++s)
+            stage = dsp::phaserAllpassSample (stage, coefficient,
+                state.allpassInput[channel][s], state.allpassOutput[channel][s]);
+        const float wet = stage;
+        const float output = dry + state.modMix * (wet - dry);
+        return std::isfinite (output) ? std::clamp (output, -64.0f, 64.0f) : 0.0f;
     }
 
     float processChannel (float input, Runtime& state, EffectType type, bool right = false) noexcept
@@ -246,4 +311,6 @@ private:
     double sampleRate = 44100.0;
     float smoothing = 0.01f;
 };
+
+using DriveChainDSP = EffectChainDSP;
 } // namespace gbdv::chain

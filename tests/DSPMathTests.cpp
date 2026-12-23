@@ -182,6 +182,73 @@ static void runDriveChainDSPTests()
     }
     check (std::isfinite (orderAL) && std::isfinite (orderBL), "DRIVE chain ordering outputs remain finite");
     check (std::abs (orderAL - orderBL) > 1.0e-4f, "DRIVE chain order changes serial signal path");
+    // MODULATOR nodes share the same ordered dispatcher as DRIVE nodes.
+    EffectChainModel modulation;
+    const auto tremolo = modulation.add (EffectType::Tremolo, 4);
+    const auto phaser = modulation.add (EffectType::Phaser, 5);
+    check (tremolo != 0 && phaser != 0, "unified chain accepts Tremolo and Phaser nodes");
+    modulation.setParameter (tremolo, 0, 0.45f);
+    modulation.setParameter (tremolo, 1, 0.85f);
+    modulation.setParameter (tremolo, 3, 1.0f);
+    modulation.setParameter (phaser, 0, 0.55f);
+    modulation.setParameter (phaser, 1, 0.8f);
+    modulation.setParameter (phaser, 2, 0.6f);
+    modulation.setParameter (phaser, 3, 0.75f);
+    EffectChainDSP modulationDsp;
+    modulationDsp.prepare (48000.0);
+    modulationDsp.publish (modulation.snapshot());
+    modulationDsp.beginBlock();
+    float modL = 0.4f, modR = -0.3f;
+    for (int i = 0; i < 4096; ++i)
+        modulationDsp.processSample (modL, modR, 2);
+    check (std::isfinite (modL) && std::isfinite (modR), "Tremolo and Phaser remain finite over sustained processing");
+    check (std::abs (modL - modR) > 1.0e-4f, "stereo modulation keeps independent channel response");
+
+    EffectChainModel tremoloDry;
+    const auto dryTremolo = tremoloDry.add (EffectType::Tremolo, 4);
+    tremoloDry.setParameter (dryTremolo, 1, 0.0f);
+    tremoloDry.setParameter (dryTremolo, 3, 1.0f);
+    EffectChainDSP tremoloDryDsp;
+    tremoloDryDsp.prepare (48000.0);
+    tremoloDryDsp.publish (tremoloDry.snapshot());
+    tremoloDryDsp.beginBlock();
+    float dryModL = 0.375f, dryModR = -0.25f;
+    for (int i = 0; i < 128; ++i)
+        tremoloDryDsp.processSample (dryModL, dryModR, 2);
+    near (dryModL, 0.375f, 1.0e-6f, "Tremolo zero depth is transparent on left");
+    near (dryModR, -0.25f, 1.0e-6f, "Tremolo zero depth is transparent on right");
+
+    EffectChainModel driveThenTremolo;
+    const auto driveFirst = driveThenTremolo.add (EffectType::Overdrive, 4);
+    const auto tremoloSecond = driveThenTremolo.add (EffectType::Tremolo, 4);
+    driveThenTremolo.setParameter (driveFirst, 0, 0.8f);
+    driveThenTremolo.setParameter (driveFirst, 2, 1.0f);
+    driveThenTremolo.setParameter (tremoloSecond, 0, 0.65f);
+    driveThenTremolo.setParameter (tremoloSecond, 1, 0.9f);
+    driveThenTremolo.setParameter (tremoloSecond, 3, 1.0f);
+    EffectChainModel tremoloThenDrive;
+    const auto tremoloFirst = tremoloThenDrive.add (EffectType::Tremolo, 4);
+    const auto driveSecond = tremoloThenDrive.add (EffectType::Overdrive, 4);
+    tremoloThenDrive.setParameter (tremoloFirst, 0, 0.65f);
+    tremoloThenDrive.setParameter (tremoloFirst, 1, 0.9f);
+    tremoloThenDrive.setParameter (tremoloFirst, 3, 1.0f);
+    tremoloThenDrive.setParameter (driveSecond, 0, 0.8f);
+    tremoloThenDrive.setParameter (driveSecond, 2, 1.0f);
+    EffectChainDSP driveModA, driveModB;
+    driveModA.prepare (48000.0); driveModB.prepare (48000.0);
+    driveModA.publish (driveThenTremolo.snapshot());
+    driveModB.publish (tremoloThenDrive.snapshot());
+    driveModA.beginBlock(); driveModB.beginBlock();
+    float driveModAL = 0.29f, driveModAR = 0.29f, driveModBL = 0.29f, driveModBR = 0.29f;
+    for (int i = 0; i < 4096; ++i)
+    {
+        driveModA.processSample (driveModAL, driveModAR, 2);
+        driveModB.processSample (driveModBL, driveModBR, 2);
+    }
+    check (std::isfinite (driveModAL) && std::isfinite (driveModBL), "mixed DRIVE/MODULATOR ordering remains finite");
+    check (std::abs (driveModAL - driveModBL) > 1.0e-4f,
+           "DRIVE and MODULATOR nodes obey their shared serial chain order");
+
 }
 
 int main()
