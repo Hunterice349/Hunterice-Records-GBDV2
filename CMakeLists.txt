@@ -38,6 +38,8 @@ target_sources(HUNTERICE_GBDV_2 PRIVATE
     Source/PluginProcessor.h
     Source/PluginEditor.cpp
     Source/PluginEditor.h
+    Source/CompactPedalScreen.cpp
+    Source/CompactPedalScreen.h
 )
 
 target_compile_definitions(HUNTERICE_GBDV_2 PUBLIC

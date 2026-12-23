@@ -5,10 +5,10 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
 {
     const auto savedSize = processor.getLastEditorSize();
     setResizable (true, true);
-    setResizeLimits (660, 4256, 1520, 9800);
-    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 4900.0);
+    setResizeLimits (660, 900, 1520, 2200);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (760.0 / 1100.0);
     const int initialWidth = juce::jlimit (660, 1520, savedSize.x);
-    setSize (initialWidth, juce::roundToInt (initialWidth * 4900.0 / 760.0));
+    setSize (initialWidth, juce::roundToInt (initialWidth * 1100.0 / 760.0));
 
     titleLabel.setText ("HUNTERICE RECORDS - GBDV 2", juce::dontSendNotification);
     titleLabel.setJustificationType (juce::Justification::centred);
@@ -438,6 +438,31 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
     bassMonoAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "bassMonoEnabled", bassMonoButton);
     transientShaperAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "transientShaperEnabled", transientShaperButton);
     autoFilterAttachment = std::make_unique<ButtonAttachment> (processor.parameters, "autoFilterEnabled", autoFilterButton);
+    compactScreen = std::make_unique<CompactPedalScreen> (processor.parameters);
+    addAndMakeVisible (*compactScreen);
+    uiModeButton.setClickingTogglesState (false);
+    uiModeButton.onClick = [this]
+    {
+        compactMode = ! compactMode;
+        if (auto* constrainer = getConstrainer())
+            constrainer->setFixedAspectRatio (compactMode ? 760.0 / 1100.0 : 760.0 / 4900.0);
+        setResizeLimits (660, compactMode ? 900 : 4256, 1520, compactMode ? 2200 : 9800);
+        for (auto* child : getChildren())
+            if (child != &uiModeButton && child != compactScreen.get())
+                child->setVisible (! compactMode);
+        compactScreen->setVisible (compactMode);
+        uiModeButton.setButtonText (compactMode ? "LEGACY UI" : "COMPACT UI");
+        setSize (getWidth(), juce::roundToInt (getWidth() * (compactMode ? 1100.0 : 4900.0) / 760.0));
+        resized();
+        repaint();
+    };
+    addAndMakeVisible (uiModeButton);
+    compactMode = true;
+    for (auto* child : getChildren())
+        if (child != &uiModeButton && child != compactScreen.get())
+            child->setVisible (false);
+    compactScreen->setVisible (true);
+    uiModeButton.setButtonText ("LEGACY UI");
 }
 
 void HuntericeGPEditor::paint (juce::Graphics& g)
@@ -740,5 +765,7 @@ void HuntericeGPEditor::resized()
         rotaryLabels[i]->setBounds (s (x), s (4810), s (165), s (17));
         rotarySliders[i]->setBounds (s (x), s (4828), s (165), s (45));
     }
+    uiModeButton.setBounds (s (570), s (18), s (160), s (32));
+    compactScreen->setBounds (s (24), s (68), s (712), s (1008));
     processor.setLastEditorSize (getWidth(), getHeight());
 }

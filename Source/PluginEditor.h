@@ -1,6 +1,7 @@
 #pragma once
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
+#include "CompactPedalScreen.h"
 
 class HuntericeGPEditor final : public juce::AudioProcessorEditor
 {
@@ -10,6 +11,9 @@ public:
     void resized() override;
 private:
     HuntericeGPProcessor& processor;
+    std::unique_ptr<CompactPedalScreen> compactScreen;
+    juce::TextButton uiModeButton { "LEGACY UI" };
+    bool compactMode = true;
     juce::Slider inputSlider, outputSlider, balanceSlider, gateThresholdSlider, stereoWidthSlider;
     juce::Slider expanderThresholdSlider, expanderRatioSlider, expanderRangeSlider, expanderAttackSlider, expanderReleaseSlider;
     juce::Slider compThresholdSlider, compRatioSlider, compAttackSlider, compReleaseSlider, compMakeupSlider;
