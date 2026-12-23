@@ -7,6 +7,7 @@
 #include <vector>
 #include "DSPMath.h"
 #include "EffectChainModel.h"
+#include "DriveChainDSP.h"
 
 class PlateReverbEngine
 {
@@ -318,6 +319,7 @@ private:
     float compressorEnvelope = 0.0f, compressorGain = 1.0f;
     mutable juce::CriticalSection effectChainLock;
     gbdv::chain::EffectChainModel effectChain;
+    gbdv::chain::DriveChainDSP driveChainDSP;
     std::atomic<int> lastEditorWidth { 760 }, lastEditorHeight { 560 };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HuntericeGPProcessor)
 };

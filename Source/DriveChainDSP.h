@@ -1,0 +1,240 @@
+#pragma once
+#include "EffectChainModel.h"
+#include "DSPMath.h"
+#include <array>
+#include <atomic>
+#include <cmath>
+#include <cstdint>
+
+namespace gbdv::chain
+{
+class AtomicEffectChainSnapshot
+{
+public:
+    void publish (const EffectChainSnapshot& snapshot) noexcept
+    {
+        sequence.fetch_add (1u, std::memory_order_acq_rel);
+        count.store (snapshot.count, std::memory_order_relaxed);
+        for (std::size_t i = 0; i < maxChainNodes; ++i)
+        {
+            const auto& node = snapshot.nodes[i];
+            ids[i].store (node.instanceId, std::memory_order_relaxed);
+            types[i].store (static_cast<std::uint8_t> (node.type), std::memory_order_relaxed);
+            enabled[i].store (node.enabled ? 1u : 0u, std::memory_order_relaxed);
+            parameterCounts[i].store (node.parameterCount, std::memory_order_relaxed);
+            for (std::size_t p = 0; p < maxParametersPerNode; ++p)
+            {
+                std::uint32_t bits = 0;
+                static_assert (sizeof (bits) == sizeof (float), "float must be 32-bit");
+                const float value = node.normalizedParameters[p];
+                __builtin_memcpy (&bits, &value, sizeof (bits));
+                values[i][p].store (bits, std::memory_order_relaxed);
+            }
+        }
+        sequence.fetch_add (1u, std::memory_order_release);
+    }
+
+    bool tryLoad (EffectChainSnapshot& destination) const noexcept
+    {
+        const auto before = sequence.load (std::memory_order_acquire);
+        if ((before & 1u) != 0u) return false;
+        EffectChainSnapshot candidate;
+        candidate.count = count.load (std::memory_order_relaxed);
+        if (candidate.count > maxChainNodes) return false;
+        for (std::size_t i = 0; i < candidate.count; ++i)
+        {
+            auto& node = candidate.nodes[i];
+            node.instanceId = ids[i].load (std::memory_order_relaxed);
+            node.type = static_cast<EffectType> (types[i].load (std::memory_order_relaxed));
+            node.enabled = enabled[i].load (std::memory_order_relaxed) != 0;
+            node.parameterCount = parameterCounts[i].load (std::memory_order_relaxed);
+            if (node.parameterCount > maxParametersPerNode) return false;
+            for (std::size_t p = 0; p < maxParametersPerNode; ++p)
+            {
+                const auto bits = values[i][p].load (std::memory_order_relaxed);
+                float value = 0.0f;
+                __builtin_memcpy (&value, &bits, sizeof (value));
+                node.normalizedParameters[p] = value;
+            }
+        }
+        const auto after = sequence.load (std::memory_order_acquire);
+        if (before != after || (after & 1u) != 0u) return false;
+        destination = candidate;
+        return true;
+    }
+
+private:
+    std::atomic<std::uint32_t> sequence { 0 };
+    std::atomic<std::uint8_t> count { 0 };
+    std::array<std::atomic<std::uint32_t>, maxChainNodes> ids {};
+    std::array<std::atomic<std::uint8_t>, maxChainNodes> types {}, enabled {}, parameterCounts {};
+    std::array<std::array<std::atomic<std::uint32_t>, maxParametersPerNode>, maxChainNodes> values {};
+};
+
+class DriveChainDSP
+{
+public:
+    void prepare (double rate) noexcept
+    {
+        sampleRate = std::isfinite (rate) ? std::clamp (rate, 8000.0, 192000.0) : 44100.0;
+        smoothing = static_cast<float> (1.0 - std::exp (-1.0 / (sampleRate * 0.02)));
+        reset();
+    }
+
+    void reset() noexcept
+    {
+        active = {};
+        runtime = {};
+        current = {};
+    }
+
+    void publish (const EffectChainSnapshot& snapshot) noexcept { mailbox.publish (snapshot); }
+
+    void beginBlock() noexcept
+    {
+        EffectChainSnapshot incoming;
+        if (! mailbox.tryLoad (incoming)) return;
+        if (incoming.count == current.count)
+        {
+            bool same = true;
+            for (std::size_t i = 0; i < incoming.count; ++i)
+                same = same && incoming.nodes[i].instanceId == current.nodes[i].instanceId;
+            if (same) { current = incoming; return; }
+        }
+
+        const auto previous = runtime;
+        const auto previousActive = active;
+        runtime = {};
+        active = {};
+        for (std::size_t i = 0; i < incoming.count; ++i)
+        {
+            const auto id = incoming.nodes[i].instanceId;
+            for (std::size_t old = 0; old < maxChainNodes; ++old)
+                if (previousActive[old] && previous[old].instanceId == id)
+                {
+                    runtime[i] = previous[old];
+                    active[i] = true;
+                    break;
+                }
+            if (! active[i])
+            {
+                runtime[i].instanceId = id;
+                runtime[i].driveGain = 1.0f;
+                runtime[i].toneCoefficient = 0.5f;
+                runtime[i].mix = 0.0f;
+                runtime[i].level = 1.0f;
+                runtime[i].shape = 0.5f;
+                runtime[i].bias = 0.5f;
+                runtime[i].warmth = 0.5f;
+                active[i] = true;
+            }
+        }
+        current = incoming;
+    }
+
+    void processSample (float& left, float& right, int channels) noexcept
+    {
+        const int channelCount = channels > 1 ? 2 : 1;
+        for (std::size_t i = 0; i < current.count; ++i)
+        {
+            const auto& node = current.nodes[i];
+            if (! node.enabled || node.instanceId == 0) continue;
+            const auto required = requiredParameters (node.type);
+            if (required == 0 || node.parameterCount < required) continue;
+
+            auto& state = runtime[i];
+            const float driveDb = parameter (node, 0, 0.0f, 30.0f);
+            const float targetDrive = std::pow (10.0f, driveDb / 20.0f);
+            const std::size_t toneIndex = node.type == EffectType::Overdrive ? 1u
+                : node.type == EffectType::Distortion ? 2u : node.type == EffectType::Fuzz ? 2u : 0u;
+            const std::size_t mixIndex = node.type == EffectType::Overdrive ? 2u
+                : node.type == EffectType::Distortion ? 3u : node.type == EffectType::Fuzz ? 3u : 2u;
+            const std::size_t levelIndex = node.type == EffectType::Overdrive ? 3u
+                : node.type == EffectType::Distortion ? 4u : node.type == EffectType::Fuzz ? 4u : 3u;
+            const float toneHz = node.type == EffectType::Saturation ? 12000.0f
+                : parameter (node, toneIndex, 500.0f, 12000.0f);
+            const float targetTone = std::exp (-6.28318530718f * toneHz / static_cast<float> (sampleRate));
+            const float targetMix = parameter (node, mixIndex, 0.0f, 1.0f);
+            const float targetLevel = std::pow (10.0f, parameter (node, levelIndex, -12.0f, 12.0f) / 20.0f);
+            state.driveGain += smoothing * (targetDrive - state.driveGain);
+            state.toneCoefficient += smoothing * (targetTone - state.toneCoefficient);
+            state.mix += smoothing * (targetMix - state.mix);
+            state.level += smoothing * (targetLevel - state.level);
+
+            if (node.type == EffectType::Distortion)
+            {
+                const float target = parameter (node, 1, 0.0f, 1.0f);
+                state.shape += smoothing * (target - state.shape);
+            }
+            if (node.type == EffectType::Fuzz)
+            {
+                const float target = parameter (node, 1, 0.0f, 1.0f);
+                state.bias += smoothing * (target - state.bias);
+            }
+            if (node.type == EffectType::Saturation)
+            {
+                const float target = parameter (node, 1, 0.0f, 1.0f);
+                state.warmth += smoothing * (target - state.warmth);
+            }
+
+            left = processChannel (left, state, node.type);
+            if (channelCount > 1) right = processChannel (right, state, node.type, true);
+            if (! std::isfinite (left)) left = 0.0f;
+            if (! std::isfinite (right)) right = 0.0f;
+        }
+    }
+
+private:
+    struct Runtime
+    {
+        std::uint32_t instanceId = 0;
+        float driveGain = 1.0f, toneCoefficient = 0.5f, mix = 0.0f, level = 1.0f;
+        float shape = 0.5f, bias = 0.5f, warmth = 0.5f;
+        std::array<float, 2> toneState {};
+    };
+
+    static std::uint8_t requiredParameters (EffectType type) noexcept
+    {
+        switch (type)
+        {
+            case EffectType::Overdrive: return 4;
+            case EffectType::Distortion: return 5;
+            case EffectType::Fuzz: return 5;
+            case EffectType::Saturation: return 4;
+            default: return 0;
+        }
+    }
+
+    static float parameter (const EffectNode& node, std::size_t index, float minimum, float maximum) noexcept
+    {
+        const float value = node.normalizedParameters[index];
+        const float normalized = std::isfinite (value) ? std::clamp (value, 0.0f, 1.0f) : 0.5f;
+        return minimum + normalized * (maximum - minimum);
+    }
+
+    float processChannel (float input, Runtime& state, EffectType type, bool right = false) noexcept
+    {
+        const auto channel = right ? 1u : 0u;
+        const float dry = std::isfinite (input) ? std::clamp (input, -64.0f, 64.0f) : 0.0f;
+        float shaped = dry;
+        switch (type)
+        {
+            case EffectType::Overdrive: shaped = dsp::overdriveSample (dry, state.driveGain); break;
+            case EffectType::Distortion: shaped = dsp::distortionSample (dry, state.driveGain, state.shape); break;
+            case EffectType::Fuzz: shaped = dsp::fuzzSample (dry, state.driveGain, state.bias); break;
+            case EffectType::Saturation: shaped = dsp::saturationSample (dry, state.driveGain, state.warmth); break;
+            default: return dry;
+        }
+        state.toneState[channel] += state.toneCoefficient * (shaped - state.toneState[channel]);
+        const float output = dry + state.mix * (state.toneState[channel] * state.level - dry);
+        return std::isfinite (output) ? std::clamp (output, -64.0f, 64.0f) : 0.0f;
+    }
+
+    AtomicEffectChainSnapshot mailbox;
+    EffectChainSnapshot current {};
+    std::array<Runtime, maxChainNodes> runtime {};
+    std::array<bool, maxChainNodes> active {};
+    double sampleRate = 44100.0;
+    float smoothing = 0.01f;
+};
+} // namespace gbdv::chain

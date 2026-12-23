@@ -273,6 +273,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout HuntericeGPProcessor::create
 
 void HuntericeGPProcessor::prepareToPlay (double sampleRate, int)
 {
+    driveChainDSP.prepare (sampleRate);
     // Preserve valid host rates so envelope timing and the 5 ms lookahead stay time-correct.
     // Fall back only for invalid or implausible values; the maximum bounds delay-buffer allocation.
     processingSampleRate = (std::isfinite (sampleRate) && sampleRate >= 1000.0 && sampleRate <= 768000.0)
@@ -958,6 +959,7 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float multibandReleaseCoeff = 1.0f - std::exp (-1.0f / static_cast<float> (processingSampleRate * multibandReleaseSmoother.getCurrentValue() * 0.001f));
     const float rotarySplitCoeff = gbdv::dsp::onePoleLowpassCoefficient (700.0f, static_cast<float> (processingSampleRate));
 
+    driveChainDSP.beginBlock();
     // Input trim -> polarity -> 3-band EQ -> gate -> expander -> compressor -> drive -> modulation -> delay -> reverb -> master -> limiter -> balance.
     for (int i = 0; i < samples; ++i)
     {
@@ -1313,6 +1315,14 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             const float wet = gbdv::dsp::saturationSample (dry, saturationDrive, saturationWarmthValue) * saturationLevel;
             const float output = dry + saturationMixValue * (wet - dry);
             data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
+        }
+
+        if (channels > 1)
+            driveChainDSP.processSample (data[0][i], data[1][i], channels);
+        else
+        {
+            float monoRight = 0.0f;
+            driveChainDSP.processSample (data[0][i], monoRight, channels);
         }
 
         // Parallel high-frequency harmonic exciter. One-pole crossover state is per channel;
@@ -1823,6 +1833,7 @@ void HuntericeGPProcessor::setStateInformation (const void* data, int sizeInByte
             const juce::ScopedLock lock (effectChainLock);
             if (! validChainSnapshot || ! effectChain.restore (chainSnapshot))
                 effectChain.clear();
+            driveChainDSP.publish (effectChain.snapshot());
         }
         parameters.replaceState (juce::ValueTree::fromXml (*xml));
     }
@@ -1831,27 +1842,37 @@ void HuntericeGPProcessor::setStateInformation (const void* data, int sizeInByte
 std::uint32_t HuntericeGPProcessor::addEffectToChain (gbdv::chain::EffectType type, std::uint8_t parameterCount, bool enabled)
 {
     const juce::ScopedLock lock (effectChainLock);
-    return effectChain.add (type, parameterCount, enabled);
+    const auto id = effectChain.add (type, parameterCount, enabled);
+    if (id != 0) driveChainDSP.publish (effectChain.snapshot());
+    return id;
 }
 bool HuntericeGPProcessor::removeEffectFromChain (std::uint32_t instanceId)
 {
     const juce::ScopedLock lock (effectChainLock);
-    return effectChain.remove (instanceId);
+    const bool changed = effectChain.remove (instanceId);
+    if (changed) driveChainDSP.publish (effectChain.snapshot());
+    return changed;
 }
 bool HuntericeGPProcessor::moveEffectInChain (std::uint32_t instanceId, int direction)
 {
     const juce::ScopedLock lock (effectChainLock);
-    return effectChain.move (instanceId, direction);
+    const bool changed = effectChain.move (instanceId, direction);
+    if (changed) driveChainDSP.publish (effectChain.snapshot());
+    return changed;
 }
 bool HuntericeGPProcessor::setEffectChainParameter (std::uint32_t instanceId, std::size_t parameterIndex, float normalizedValue)
 {
     const juce::ScopedLock lock (effectChainLock);
-    return effectChain.setParameter (instanceId, parameterIndex, normalizedValue);
+    const bool changed = effectChain.setParameter (instanceId, parameterIndex, normalizedValue);
+    if (changed) driveChainDSP.publish (effectChain.snapshot());
+    return changed;
 }
 bool HuntericeGPProcessor::setEffectChainEnabled (std::uint32_t instanceId, bool enabled)
 {
     const juce::ScopedLock lock (effectChainLock);
-    return effectChain.setEnabled (instanceId, enabled);
+    const bool changed = effectChain.setEnabled (instanceId, enabled);
+    if (changed) driveChainDSP.publish (effectChain.snapshot());
+    return changed;
 }
 gbdv::chain::EffectChainSnapshot HuntericeGPProcessor::getEffectChainSnapshot() const
 {

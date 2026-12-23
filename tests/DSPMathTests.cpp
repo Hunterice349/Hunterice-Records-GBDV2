@@ -1,5 +1,5 @@
 #include "DSPMath.h"
-#include "EffectChainModel.h"
+#include "EffectChainModel.h"\n#include "DriveChainDSP.h"
 #include <cmath>
 #include <iostream>
 #include <limits>
@@ -72,6 +72,46 @@ void runEffectChainModelTests()
     check (bounded.add (static_cast<EffectType> (250), 1) == 0, "unknown effect type is rejected");
     check (bounded.add (EffectType::Chorus, 13) == 0, "parameter schema beyond 12 is rejected");
 }
+}
+
+
+static void runDriveChainDSPTests()
+{
+    using namespace gbdv::chain;
+    EffectChainModel model;
+    const auto od = model.add (EffectType::Overdrive, 4);
+    const auto fuzz = model.add (EffectType::Fuzz, 5);
+    check (od != 0 && fuzz != 0, "drive chain accepts overdrive and fuzz instances");
+    model.setParameter (od, 0, 0.75f);
+    model.setParameter (od, 1, 0.55f);
+    model.setParameter (od, 2, 1.0f);
+    model.setParameter (od, 3, 0.5f);
+    model.setParameter (fuzz, 0, 0.8f);
+    model.setParameter (fuzz, 1, 0.65f);
+    model.setParameter (fuzz, 2, 0.5f);
+    model.setParameter (fuzz, 3, 0.5f);
+    model.setParameter (fuzz, 4, 0.5f);
+    DriveChainDSP dsp;
+    dsp.prepare (48000.0);
+    dsp.publish (model.snapshot());
+    dsp.beginBlock();
+    float left = 0.25f, right = -0.2f;
+    for (int i = 0; i < 2048; ++i) dsp.processSample (left, right, 2);
+    check (std::isfinite (left) && std::isfinite (right), "drive chain outputs remain finite");
+    check (std::abs (left - 0.25f) > 1.0e-4f, "drive chain applies enabled processing");
+    model.setEnabled (od, false);
+    dsp.publish (model.snapshot());
+    dsp.beginBlock();
+    left = 0.1f; right = 0.1f;
+    for (int i = 0; i < 128; ++i) dsp.processSample (left, right, 2);
+    check (std::isfinite (left) && std::isfinite (right), "drive chain bypass remains finite");
+    EffectChainModel invalid;
+    invalid.add (EffectType::Distortion, 2);
+    dsp.publish (invalid.snapshot());
+    dsp.beginBlock();
+    left = 0.3f; right = -0.3f;
+    for (int i = 0; i < 32; ++i) dsp.processSample (left, right, 2);
+    check (std::isfinite (left) && std::isfinite (right), "drive chain ignores incomplete parameter layouts safely");
 }
 
 int main()
