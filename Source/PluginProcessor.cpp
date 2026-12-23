@@ -1123,20 +1123,20 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         autoFilterEnvelope += autoEnvCoeff * (autoFilterDetector - autoFilterEnvelope);
         const float baseCutoff = autoFilterCutoffSmoother.getNextValue(), rate = autoFilterRateSmoother.getNextValue();
         const float depth = autoFilterDepthSmoother.getNextValue(), envAmount = autoFilterEnvelopeAmountSmoother.getNextValue();
-        const float mix = autoFilterMixSmoother.getNextValue();
-        const float lfo = std::sin (static_cast<float> (autoFilterPhase));
+        const float autoFilterMixValue = autoFilterMixSmoother.getNextValue();
+        const float autoFilterLfoValue = std::sin (static_cast<float> (autoFilterPhase));
         const float env = std::clamp (autoFilterEnvelope * 2.0f, 0.0f, 1.0f);
-        const float cutoff = gbdv::dsp::autoFilterCutoffHz (baseCutoff, lfo, env, depth, envAmount, static_cast<float> (processingSampleRate));
-        const float coefficient = gbdv::dsp::onePoleLowpassCoefficient (cutoff, static_cast<float> (processingSampleRate));
+        const float cutoff = gbdv::dsp::autoFilterCutoffHz (baseCutoff, autoFilterLfoValue, env, depth, envAmount, static_cast<float> (processingSampleRate));
+        const float autoFilterCoefficient = gbdv::dsp::onePoleLowpassCoefficient (cutoff, static_cast<float> (processingSampleRate));
         autoFilterPhase += juce::MathConstants<double>::twoPi * static_cast<double> (rate) / processingSampleRate;
         if (autoFilterPhase >= juce::MathConstants<double>::twoPi) autoFilterPhase -= juce::MathConstants<double>::twoPi;
         for (int ch = 0; ch < channels; ++ch)
         {
             const auto channel = static_cast<size_t> (ch);
             const float dry = data[ch][i];
-            const float first = gbdv::dsp::onePoleLowpassSample (dry, coefficient, autoFilterState1[channel]);
-            const float second = gbdv::dsp::onePoleLowpassSample (first, coefficient, autoFilterState2[channel]);
-            const float output = dry + mix * (second - dry);
+            const float first = gbdv::dsp::onePoleLowpassSample (dry, autoFilterCoefficient, autoFilterState1[channel]);
+            const float second = gbdv::dsp::onePoleLowpassSample (first, autoFilterCoefficient, autoFilterState2[channel]);
+            const float output = dry + autoFilterMixValue * (second - dry);
             data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
         }
 
@@ -1416,10 +1416,10 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             const float sweepOctaves = phaserDepthValue * 2.0f * static_cast<float> (std::sin (channelPhase));
             const float frequency = juce::jlimit (80.0f, static_cast<float> (processingSampleRate * 0.20), phaserCentreValue * std::pow (2.0f, sweepOctaves));
             const float tangent = std::tan (juce::MathConstants<float>::pi * frequency / static_cast<float> (processingSampleRate));
-            const float coefficient = juce::jlimit (-0.98f, 0.98f, (tangent - 1.0f) / (tangent + 1.0f));
+            const float phaserAllpassCoefficient = juce::jlimit (-0.98f, 0.98f, (tangent - 1.0f) / (tangent + 1.0f));
             float stageSample = dry + phaserFeedbackValue * phaserFeedbackState[static_cast<size_t> (ch)];
             for (size_t stage = 0; stage < 4; ++stage)
-                stageSample = gbdv::dsp::phaserAllpassSample (stageSample, coefficient, phaserXState[static_cast<size_t> (ch)][stage], phaserYState[static_cast<size_t> (ch)][stage]);
+                stageSample = gbdv::dsp::phaserAllpassSample (stageSample, phaserAllpassCoefficient, phaserXState[static_cast<size_t> (ch)][stage], phaserYState[static_cast<size_t> (ch)][stage]);
             phaserFeedbackState[static_cast<size_t> (ch)] = juce::jlimit (-8.0f, 8.0f, stageSample);
             const float output = dry + phaserMixValue * (stageSample - dry);
             data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
@@ -1438,8 +1438,8 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         {
             const float dry = data[ch][i];
             const double channelPhase = tremoloPhase + (ch == 1 ? tremoloStereoValue * juce::MathConstants<double>::pi : 0.0);
-            const float lfo = gbdv::dsp::tremoloLfo (static_cast<float> (channelPhase / juce::MathConstants<double>::twoPi), tremoloShapeValue);
-            const float amplitude = 1.0f - tremoloDepthValue * (1.0f - lfo);
+            const float tremoloLfoValue = gbdv::dsp::tremoloLfo (static_cast<float> (channelPhase / juce::MathConstants<double>::twoPi), tremoloShapeValue);
+            const float amplitude = 1.0f - tremoloDepthValue * (1.0f - tremoloLfoValue);
             const float wet = dry * amplitude;
             const float output = dry + tremoloMixValue * (wet - dry);
             data[ch][i] = std::isfinite (output) ? juce::jlimit (-64.0f, 64.0f, output) : 0.0f;
@@ -1662,22 +1662,22 @@ void HuntericeGPProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         if (channels == 2)
         {
             const float width = stereoWidthSmoother.getNextValue();
-            const float mix = stereoWidenerMixSmoother.getNextValue();
+            const float stereoWidenerMixValue = stereoWidenerMixSmoother.getNextValue();
             const auto widened = gbdv::dsp::stereoWidenerSample (preLimiterLeft, preLimiterRight, width);
-            preLimiterLeft += mix * (widened.left - preLimiterLeft);
-            preLimiterRight += mix * (widened.right - preLimiterRight);
+            preLimiterLeft += stereoWidenerMixValue * (widened.left - preLimiterLeft);
+            preLimiterRight += stereoWidenerMixValue * (widened.right - preLimiterRight);
         }
         // Centre low frequencies after widening and before limiter peak detection.
         if (channels == 2)
         {
-            const float coefficient = bassMonoCoefficientSmoother.getNextValue();
+            const float bassMonoCoefficientValue = bassMonoCoefficientSmoother.getNextValue();
             const float amount = bassMonoAmountSmoother.getNextValue();
-            const float mix = bassMonoMixSmoother.getNextValue();
-            const float lowLeft = gbdv::dsp::onePoleLowpassSample (preLimiterLeft, coefficient, bassMonoLowState[0]);
-            const float lowRight = gbdv::dsp::onePoleLowpassSample (preLimiterRight, coefficient, bassMonoLowState[1]);
+            const float bassMonoMixValue = bassMonoMixSmoother.getNextValue();
+            const float lowLeft = gbdv::dsp::onePoleLowpassSample (preLimiterLeft, bassMonoCoefficientValue, bassMonoLowState[0]);
+            const float lowRight = gbdv::dsp::onePoleLowpassSample (preLimiterRight, bassMonoCoefficientValue, bassMonoLowState[1]);
             const auto centred = gbdv::dsp::bassMonoSample (preLimiterLeft, preLimiterRight, lowLeft, lowRight, amount);
-            preLimiterLeft += mix * (centred.left - preLimiterLeft);
-            preLimiterRight += mix * (centred.right - preLimiterRight);
+            preLimiterLeft += bassMonoMixValue * (centred.left - preLimiterLeft);
+            preLimiterRight += bassMonoMixValue * (centred.right - preLimiterRight);
         }
         const float limiterDetector = juce::jmax (std::abs (preLimiterLeft), std::abs (preLimiterRight));
 

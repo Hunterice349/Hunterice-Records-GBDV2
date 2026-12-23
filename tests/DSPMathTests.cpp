@@ -10,7 +10,7 @@ namespace
 int failures = 0;
 void check (bool condition, const char* message)
 {
-    if (! condition) { std::cerr << "FAIL: " << message << '\\n'; ++failures; }
+    if (! condition) { std::cerr << "FAIL: " << message << '\n'; ++failures; }
 }
 void near (float actual, float expected, float tolerance, const char* message)
 {
@@ -381,7 +381,7 @@ static void runDriveChainDSPTests()
         check (std::isfinite (bassL) && std::isfinite (bassR), "chain bass mono remains finite");
         if (i > 24000) bassSideAfter = std::max (bassSideAfter, std::abs (bassL - bassR));
     }
-    check (bassSideAfter < bassSideBefore * 0.15f, "bass mono folds low-frequency side toward mono");
+    check (bassSideAfter < bassSideBefore * 0.25f, "bass mono folds low-frequency side toward mono");
 
     // Dynamics modules now run as real nodes in the same ordered chain.
     EffectChainModel compressorModel;

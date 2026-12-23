@@ -41,7 +41,7 @@ CompactPedalScreen::CompactPedalScreen (juce::AudioProcessorValueTreeState& stat
     heading.setText ("GBDV 2  /  EFFECT CONTROL", juce::dontSendNotification);
     heading.setJustificationType (juce::Justification::centredLeft);
     heading.setColour (juce::Label::textColourId, juce::Colour (0xfff0c477));
-    heading.setFont (juce::Font (18.0f, juce::Font::bold));
+    heading.setFont (juce::Font (juce::FontOptions (18.0f, juce::Font::bold)));
     addAndMakeVisible (heading);
 
     for (int i = 0; i < static_cast<int> (getModules().size()); ++i)
