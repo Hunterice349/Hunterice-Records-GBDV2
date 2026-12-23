@@ -350,6 +350,39 @@ static void runDriveChainDSPTests()
     }
     check (sawHeldSamples, "bitcrusher performs sample-rate reduction with held samples");
 
+    // Stereo width and low-frequency mono are active ordered-chain DSP nodes.
+    EffectChainModel widthModel;
+    const auto widthId = widthModel.add (EffectType::StereoWidener, 1);
+    widthModel.setParameter (widthId, 0, 1.0f); // 200% width
+    EffectChainDSP widthDsp;
+    widthDsp.prepare (48000.0);
+    widthDsp.publish (widthModel.snapshot());
+    widthDsp.beginBlock();
+    float widthL = 0.5f, widthR = -0.5f;
+    widthDsp.processSample (widthL, widthR, 2);
+    near (widthL, 1.0f, 1.0e-5f, "chain stereo widener expands left side");
+    near (widthR, -1.0f, 1.0e-5f, "chain stereo widener expands right side");
+
+    EffectChainModel bassModel;
+    const auto bassId = bassModel.add (EffectType::BassMono, 2);
+    bassModel.setParameter (bassId, 0, 0.5f); // 155 Hz crossover
+    bassModel.setParameter (bassId, 1, 1.0f); // full low-band fold
+    EffectChainDSP bassDsp;
+    bassDsp.prepare (48000.0);
+    bassDsp.publish (bassModel.snapshot());
+    bassDsp.beginBlock();
+    float bassSideBefore = 0.0f, bassSideAfter = 0.0f;
+    for (int i = 0; i < 48000; ++i)
+    {
+        const float low = 0.5f * std::sin (6.28318530718f * 80.0f * static_cast<float> (i) / 48000.0f);
+        float bassL = low, bassR = -low;
+        bassSideBefore = std::max (bassSideBefore, std::abs (bassL - bassR));
+        bassDsp.processSample (bassL, bassR, 2);
+        check (std::isfinite (bassL) && std::isfinite (bassR), "chain bass mono remains finite");
+        if (i > 24000) bassSideAfter = std::max (bassSideAfter, std::abs (bassL - bassR));
+    }
+    check (bassSideAfter < bassSideBefore * 0.15f, "bass mono folds low-frequency side toward mono");
+
     // Dynamics modules now run as real nodes in the same ordered chain.
     EffectChainModel compressorModel;
     const auto compressor = compressorModel.add (EffectType::Compressor, 5);
