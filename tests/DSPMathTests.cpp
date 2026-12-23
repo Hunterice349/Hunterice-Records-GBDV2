@@ -102,9 +102,13 @@ static void runDriveChainDSPTests()
     check (std::abs (left - 0.25f) > 1.0e-4f, "drive chain applies enabled processing");
     // When the legacy APVTS effect is active, its matching chain node must not
     // process the same signal a second time.
+    EffectChainModel maskedModel;
+    const auto maskedOverdrive = maskedModel.add (EffectType::Overdrive, 4);
+    maskedModel.setParameter (maskedOverdrive, 0, 0.75f);
+    maskedModel.setParameter (maskedOverdrive, 2, 1.0f);
     EffectChainDSP maskedDsp;
     maskedDsp.prepare (48000.0);
-    maskedDsp.publish (model.snapshot());
+    maskedDsp.publish (maskedModel.snapshot());
     maskedDsp.beginBlock();
     float maskedL = 0.25f, maskedR = -0.2f;
     const auto overdriveMask = std::uint32_t { 1 } << static_cast<unsigned> (EffectType::Overdrive);
