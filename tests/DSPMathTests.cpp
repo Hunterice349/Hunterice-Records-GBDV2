@@ -76,6 +76,7 @@ void runEffectChainModelTests()
 
 int main()
 {
+    runEffectChainModelTests();
     using namespace gbdv::dsp;
     // Compressor: unity below knee; exact endpoints and continuous transition.
     near (compressorGainReductionDb (-3.01f, 4.0f, 6.0f), 0.0f, 1.0e-6f, "compressor below knee");
