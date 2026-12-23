@@ -9,6 +9,9 @@
 
 namespace gbdv::chain
 {
+static_assert (std::atomic<std::uint32_t>::is_always_lock_free, "32-bit atomics must be lock-free for the audio thread");
+static_assert (std::atomic<std::uint8_t>::is_always_lock_free, "8-bit atomics must be lock-free for the audio thread");
+
 class AtomicEffectChainSnapshot
 {
 public:

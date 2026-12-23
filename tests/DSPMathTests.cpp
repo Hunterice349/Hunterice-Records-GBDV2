@@ -125,6 +125,63 @@ static void runDriveChainDSPTests()
     for (int i = 0; i < 256; ++i) dryDsp.processSample (left, right, 2);
     near (left, 0.375f, 1.0e-6f, "drive chain zero wet mix preserves left dry signal");
     near (right, -0.25f, 1.0e-6f, "drive chain zero wet mix preserves right dry signal");
+
+    // Repeated instances retain independent settings and contribute in chain order.
+    EffectChainModel single;
+    const auto oneDrive = single.add (EffectType::Overdrive, 4);
+    single.setParameter (oneDrive, 0, 0.2f);
+    single.setParameter (oneDrive, 2, 1.0f);
+    single.setParameter (oneDrive, 3, 0.5f);
+    DriveChainDSP singleDsp;
+    singleDsp.prepare (48000.0);
+    singleDsp.publish (single.snapshot());
+    singleDsp.beginBlock();
+    float singleL = 0.42f, singleR = 0.42f;
+    for (int i = 0; i < 2048; ++i) singleDsp.processSample (singleL, singleR, 2);
+
+    EffectChainModel repeated;
+    const auto firstDrive = repeated.add (EffectType::Overdrive, 4);
+    const auto secondDrive = repeated.add (EffectType::Overdrive, 4);
+    repeated.setParameter (firstDrive, 0, 0.2f);
+    repeated.setParameter (firstDrive, 2, 1.0f);
+    repeated.setParameter (firstDrive, 3, 0.5f);
+    repeated.setParameter (secondDrive, 0, 0.9f);
+    repeated.setParameter (secondDrive, 2, 1.0f);
+    repeated.setParameter (secondDrive, 3, 0.5f);
+    check (firstDrive != secondDrive, "duplicate DRIVE modules receive unique instance IDs");
+    DriveChainDSP repeatedDsp;
+    repeatedDsp.prepare (48000.0);
+    repeatedDsp.publish (repeated.snapshot());
+    repeatedDsp.beginBlock();
+    float repeatedL = 0.42f, repeatedR = 0.42f;
+    for (int i = 0; i < 2048; ++i) repeatedDsp.processSample (repeatedL, repeatedR, 2);
+    check (std::isfinite (repeatedL) && std::abs (repeatedL - singleL) > 1.0e-3f,
+           "duplicate DRIVE instances process independently");
+
+    EffectChainModel orderA;
+    const auto orderAOverdrive = orderA.add (EffectType::Overdrive, 4);
+    const auto orderADistortion = orderA.add (EffectType::Distortion, 5);
+    orderA.setParameter (orderAOverdrive, 0, 0.55f); orderA.setParameter (orderAOverdrive, 2, 1.0f);
+    orderA.setParameter (orderADistortion, 0, 0.8f); orderA.setParameter (orderADistortion, 1, 0.9f);
+    orderA.setParameter (orderADistortion, 3, 1.0f);
+    EffectChainModel orderB;
+    const auto orderBDistortion = orderB.add (EffectType::Distortion, 5);
+    const auto orderBOverdrive = orderB.add (EffectType::Overdrive, 4);
+    orderB.setParameter (orderBDistortion, 0, 0.8f); orderB.setParameter (orderBDistortion, 1, 0.9f);
+    orderB.setParameter (orderBDistortion, 3, 1.0f);
+    orderB.setParameter (orderBOverdrive, 0, 0.55f); orderB.setParameter (orderBOverdrive, 2, 1.0f);
+    DriveChainDSP orderADsp, orderBDsp;
+    orderADsp.prepare (48000.0); orderBDsp.prepare (48000.0);
+    orderADsp.publish (orderA.snapshot()); orderBDsp.publish (orderB.snapshot());
+    orderADsp.beginBlock(); orderBDsp.beginBlock();
+    float orderAL = 0.31f, orderAR = 0.31f, orderBL = 0.31f, orderBR = 0.31f;
+    for (int i = 0; i < 2048; ++i)
+    {
+        orderADsp.processSample (orderAL, orderAR, 2);
+        orderBDsp.processSample (orderBL, orderBR, 2);
+    }
+    check (std::isfinite (orderAL) && std::isfinite (orderBL), "DRIVE chain ordering outputs remain finite");
+    check (std::abs (orderAL - orderBL) > 1.0e-4f, "DRIVE chain order changes serial signal path");
 }
 
 int main()
