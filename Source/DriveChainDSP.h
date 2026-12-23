@@ -272,28 +272,6 @@ public:
                 }
                 continue;
             }
-            if (node.type == EffectType::AutoPan)
-            {
-                state.rate += smoothing * (state.targetRate - state.rate);
-                state.depth += smoothing * (state.targetDepth - state.depth);
-                state.modMix += smoothing * (state.targetModMix - state.modMix);
-                state.autoPanStereo += smoothing * (state.targetAutoPanStereo - state.autoPanStereo);
-                if (channelCount > 1)
-                {
-                    const float pan = std::clamp (std::sin (static_cast<float> (state.phase)) * state.depth * state.autoPanStereo, -1.0f, 1.0f);
-                    const float gainL = std::sqrt (0.5f * (1.0f - pan));
-                    const float gainR = std::sqrt (0.5f * (1.0f + pan));
-                    const float wetL = left * gainL * 1.41421356f;
-                    const float wetR = right * gainR * 1.41421356f;
-                    left += state.modMix * (wetL - left);
-                    right += state.modMix * (wetR - right);
-                }
-                state.phase += 6.28318530718 * static_cast<double> (state.rate) / sampleRate;
-                if (state.phase >= 6.28318530718) state.phase -= 6.28318530718;
-                if (! std::isfinite (left)) left = 0.0f;
-                if (! std::isfinite (right)) right = 0.0f;
-                continue;
-            }
             if (node.type == EffectType::ParametricEQ)
             {
                 const float dryL = left, dryR = right;
@@ -371,7 +349,6 @@ private:
         float thresholdDb = -18.0f, ratio = 3.0f, makeupGain = 1.0f, limiterCeiling = 0.8912509f;
         float expanderRangeDb = 24.0f;
         float stereoWidth = 100.0f, targetStereoWidth = 100.0f;
-        float autoPanStereo = 1.0f, targetAutoPanStereo = 1.0f;
         float bassMonoCoefficient = 0.0f, targetBassMonoCoefficient = 0.0f;
         float bassMonoAmount = 0.0f, targetBassMonoAmount = 0.0f;
         std::array<float, 2> bassMonoSideLowState {}; // cascaded M/S side low-pass states
@@ -408,14 +385,6 @@ private:
             const float cutoffHz = parameter (node, 0, 60.0f, 250.0f);
             state.targetBassMonoCoefficient = dsp::onePoleLowpassCoefficient (cutoffHz, static_cast<float> (sampleRate));
             state.targetBassMonoAmount = parameter (node, 1, 0.0f, 100.0f);
-            return;
-        }
-        if (node.type == EffectType::AutoPan)
-        {
-            state.targetRate = parameter (node, 0, 0.05f, 10.0f);
-            state.targetDepth = parameter (node, 1, 0.0f, 1.0f);
-            state.targetAutoPanStereo = parameter (node, 2, 0.0f, 1.0f);
-            state.targetModMix = parameter (node, 3, 0.0f, 1.0f);
             return;
         }
         if (node.type == EffectType::ParametricEQ)
@@ -496,7 +465,6 @@ private:
             case EffectType::Bitcrusher: return 4;
             case EffectType::StereoWidener: return 1;
             case EffectType::BassMono: return 2;
-            case EffectType::AutoPan: return 4;
             default: return 0;
         }
     }

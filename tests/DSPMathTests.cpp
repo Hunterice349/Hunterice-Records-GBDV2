@@ -413,6 +413,28 @@ static void runDriveChainDSPTests()
         std::cerr << "Bass Mono measured low-band side ratio: " << bassSideRatio << '\n';
     check (bassSideRatio < 0.25f, "bass mono folds low-frequency side toward mono");
 
+    // AutoPan is a real stereo image movement effect in the ordered chain.
+    EffectChainModel autoPanModel;
+    const auto autoPanId = autoPanModel.add (EffectType::AutoPan, 4);
+    autoPanModel.setParameter (autoPanId, 0, (1.0f - 0.05f) / 9.95f); // 1 Hz
+    autoPanModel.setParameter (autoPanId, 1, 1.0f); // full depth
+    autoPanModel.setParameter (autoPanId, 2, 1.0f); // full stereo movement
+    autoPanModel.setParameter (autoPanId, 3, 1.0f); // full wet
+    EffectChainDSP autoPanDsp;
+    autoPanDsp.prepare (48000.0);
+    autoPanDsp.publish (autoPanModel.snapshot());
+    autoPanDsp.beginBlock();
+    float autoPanDifference = 0.0f;
+    for (int i = 0; i < 48000; ++i)
+    {
+        float panL = 0.5f, panR = 0.5f;
+        autoPanDsp.processSample (panL, panR, 2);
+        check (std::isfinite (panL) && std::isfinite (panR), "chain auto pan remains finite");
+        if (i > 12000)
+            autoPanDifference = std::max (autoPanDifference, std::abs (panL - panR));
+    }
+    check (autoPanDifference > 0.3f, "chain auto pan moves signal across stereo field");
+
     // Dynamics modules now run as real nodes in the same ordered chain.
     EffectChainModel compressorModel;
     const auto compressor = compressorModel.add (EffectType::Compressor, 5);
