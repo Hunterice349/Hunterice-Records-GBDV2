@@ -294,6 +294,62 @@ static void runDriveChainDSPTests()
     check (std::abs (driveModAL - driveModBL) > 1.0e-4f,
            "DRIVE and MODULATOR nodes obey their shared serial chain order");
 
+    // Ring modulation and bit reduction are active ordered-chain DSP nodes.
+    EffectChainModel ringModel;
+    const auto ringId = ringModel.add (EffectType::RingModulator, 3);
+    ringModel.setParameter (ringId, 0, 0.45f); // carrier around 911 Hz
+    ringModel.setParameter (ringId, 1, 0.5f);  // stereo phase spread
+    ringModel.setParameter (ringId, 2, 1.0f);
+    EffectChainDSP ringDsp;
+    ringDsp.prepare (48000.0);
+    ringDsp.publish (ringModel.snapshot());
+    ringDsp.beginBlock();
+    float ringLeft = 0.0f, ringRight = 0.0f, ringDifference = 0.0f;
+    for (int i = 0; i < 4096; ++i)
+    {
+        const float source = 0.5f * std::sin (6.28318530718f * 220.0f * static_cast<float> (i) / 48000.0f);
+        ringLeft = ringRight = source;
+        ringDsp.processSample (ringLeft, ringRight, 2);
+        check (std::isfinite (ringLeft) && std::isfinite (ringRight), "chain ring modulator remains finite");
+        ringDifference = std::max (ringDifference, std::abs (ringLeft - ringRight));
+    }
+    check (ringDifference > 0.05f, "ring modulator creates stereo carrier phase spread");
+
+    EffectChainModel ringDryModel;
+    const auto ringDryId = ringDryModel.add (EffectType::RingModulator, 3);
+    ringDryModel.setParameter (ringDryId, 2, 0.0f);
+    EffectChainDSP ringDryDsp;
+    ringDryDsp.prepare (48000.0);
+    ringDryDsp.publish (ringDryModel.snapshot());
+    ringDryDsp.beginBlock();
+    float ringDryL = 0.37f, ringDryR = -0.22f;
+    for (int i = 0; i < 32; ++i) ringDryDsp.processSample (ringDryL, ringDryR, 2);
+    near (ringDryL, 0.37f, 1.0e-5f, "ring modulator zero mix preserves left dry signal");
+    near (ringDryR, -0.22f, 1.0e-5f, "ring modulator zero mix preserves right dry signal");
+
+    EffectChainModel crusherModel;
+    const auto crusherId = crusherModel.add (EffectType::Bitcrusher, 4);
+    crusherModel.setParameter (crusherId, 0, 0.0f); // 4-bit quantization
+    crusherModel.setParameter (crusherId, 1, 0.5f); // approximately 17x sample hold
+    crusherModel.setParameter (crusherId, 2, 1.0f);
+    EffectChainDSP crusherDsp;
+    crusherDsp.prepare (48000.0);
+    crusherDsp.publish (crusherModel.snapshot());
+    crusherDsp.beginBlock();
+    float crusherL = 0.0f, crusherR = 0.0f;
+    float previousCrusher = 100.0f;
+    bool sawHeldSamples = false;
+    for (int i = 0; i < 2048; ++i)
+    {
+        const float source = 0.8f * std::sin (6.28318530718f * 997.0f * static_cast<float> (i) / 48000.0f);
+        crusherL = crusherR = source;
+        crusherDsp.processSample (crusherL, crusherR, 2);
+        check (std::isfinite (crusherL) && std::isfinite (crusherR), "chain bitcrusher remains finite");
+        if (i > 0 && crusherL == previousCrusher) sawHeldSamples = true;
+        previousCrusher = crusherL;
+    }
+    check (sawHeldSamples, "bitcrusher performs sample-rate reduction with held samples");
+
     // Dynamics modules now run as real nodes in the same ordered chain.
     EffectChainModel compressorModel;
     const auto compressor = compressorModel.add (EffectType::Compressor, 5);

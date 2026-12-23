@@ -177,6 +177,40 @@ public:
             if (required == 0 || node.parameterCount < required) continue;
 
             auto& state = runtime[i];
+            if (node.type == EffectType::RingModulator)
+            {
+                state.rate += smoothing * (state.targetRate - state.rate);
+                state.modMix += smoothing * (state.targetModMix - state.modMix);
+                state.ringStereo += smoothing * (state.targetRingStereo - state.ringStereo);
+                const float carrierL = static_cast<float> (std::sin (state.phase));
+                const float carrierR = static_cast<float> (std::sin (state.phase + state.ringStereo * 3.14159265359f));
+                const float wetL = dsp::ringModulatorSample (left, carrierL);
+                const float wetR = dsp::ringModulatorSample (right, carrierR);
+                left += state.modMix * (wetL - left);
+                if (channelCount > 1) right += state.modMix * (wetR - right);
+                state.phase += 6.28318530718 * static_cast<double> (state.rate) / sampleRate;
+                if (state.phase >= 6.28318530718) state.phase -= 6.28318530718;
+                if (! std::isfinite (left)) left = 0.0f;
+                if (! std::isfinite (right)) right = 0.0f;
+                continue;
+            }
+            if (node.type == EffectType::Bitcrusher)
+            {
+                state.crushMix += smoothing * (state.targetCrushMix - state.crushMix);
+                state.crushLevel += smoothing * (state.targetCrushLevel - state.crushLevel);
+                if (state.crushCounter <= 0)
+                {
+                    state.crushHeld[0] = dsp::bitcrusherQuantize (left, state.crushBitDepth);
+                    state.crushHeld[1] = dsp::bitcrusherQuantize (right, state.crushBitDepth);
+                }
+                left += state.crushMix * (state.crushHeld[0] * state.crushLevel - left);
+                if (channelCount > 1)
+                    right += state.crushMix * (state.crushHeld[1] * state.crushLevel - right);
+                if (++state.crushCounter >= state.crushPeriod) state.crushCounter = 0;
+                if (! std::isfinite (left)) left = 0.0f;
+                if (! std::isfinite (right)) right = 0.0f;
+                continue;
+            }
             if (node.type == EffectType::ParametricEQ)
             {
                 const float dryL = left, dryR = right;
@@ -242,6 +276,11 @@ private:
         float rate = 1.0f, depth = 0.0f, modMix = 1.0f, feedback = 0.0f;
         float targetRate = 1.0f, targetDepth = 0.0f, targetModMix = 1.0f, targetFeedback = 0.0f;
         float baseDelayMs = 12.0f, targetBaseDelayMs = 12.0f;
+        float ringStereo = 0.0f, targetRingStereo = 0.0f;
+        float crushBitDepth = 16.0f, crushMix = 1.0f, crushLevel = 1.0f;
+        float targetCrushMix = 1.0f, targetCrushLevel = 1.0f;
+        int crushPeriod = 1, crushCounter = 0;
+        std::array<float, 2> crushHeld {};
         float detectorEnvelope = 0.0f, attackCoefficient = 0.01f, releaseCoefficient = 0.001f;
         dsp::BiquadCoefficients eqCoefficients {};
         std::array<dsp::BiquadState, 2> eqStates {};
@@ -254,6 +293,23 @@ private:
 
     void updateTargets (const EffectNode& node, Runtime& state) const noexcept
     {
+        if (node.type == EffectType::RingModulator)
+        {
+            state.targetRate = parameter (node, 0, 20.0f, 2000.0f);
+            state.targetRingStereo = parameter (node, 1, 0.0f, 1.0f);
+            state.targetModMix = parameter (node, 2, 0.0f, 1.0f);
+            return;
+        }
+        if (node.type == EffectType::Bitcrusher)
+        {
+            state.crushBitDepth = parameter (node, 0, 4.0f, 16.0f);
+            state.crushPeriod = static_cast<int> (std::lround (parameter (node, 1, 1.0f, 32.0f)));
+            state.crushPeriod = std::clamp (state.crushPeriod, 1, 32);
+            state.targetCrushMix = parameter (node, 2, 0.0f, 1.0f);
+            state.targetCrushLevel = std::pow (10.0f, parameter (node, 3, -12.0f, 12.0f) / 20.0f);
+            state.crushCounter = 0;
+            return;
+        }
         if (node.type == EffectType::ParametricEQ)
         {
             const float frequency = 20.0f * std::pow (900.0f, parameter (node, 0, 0.0f, 1.0f));
@@ -328,6 +384,8 @@ private:
             case EffectType::Limiter: return 2;
             case EffectType::Expander: return 5;
             case EffectType::ParametricEQ: return 4;
+            case EffectType::RingModulator: return 3;
+            case EffectType::Bitcrusher: return 4;
             default: return 0;
         }
     }
