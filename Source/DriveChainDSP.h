@@ -181,6 +181,13 @@ public:
                 runtime[i].crushLevel = runtime[i].targetCrushLevel;
                 runtime[i].crushCounter = 0;
             }
+            if (newlyCreated[i] && current.nodes[i].type == EffectType::StereoWidener)
+                runtime[i].stereoWidth = runtime[i].targetStereoWidth;
+            if (newlyCreated[i] && current.nodes[i].type == EffectType::BassMono)
+            {
+                runtime[i].bassMonoCoefficient = runtime[i].targetBassMonoCoefficient;
+                runtime[i].bassMonoAmount = runtime[i].targetBassMonoAmount;
+            }
         }
     }
 
@@ -227,6 +234,31 @@ public:
                 if (++state.crushCounter >= state.crushPeriod) state.crushCounter = 0;
                 if (! std::isfinite (left)) left = 0.0f;
                 if (! std::isfinite (right)) right = 0.0f;
+                continue;
+            }
+            if (node.type == EffectType::StereoWidener)
+            {
+                state.stereoWidth += smoothing * (state.targetStereoWidth - state.stereoWidth);
+                if (channelCount > 1)
+                {
+                    const auto widened = dsp::stereoWidenerSample (left, right, state.stereoWidth);
+                    left = widened.left;
+                    right = widened.right;
+                }
+                continue;
+            }
+            if (node.type == EffectType::BassMono)
+            {
+                state.bassMonoCoefficient += smoothing * (state.targetBassMonoCoefficient - state.bassMonoCoefficient);
+                state.bassMonoAmount += smoothing * (state.targetBassMonoAmount - state.bassMonoAmount);
+                if (channelCount > 1)
+                {
+                    const float lowLeft = dsp::onePoleLowpassSample (left, state.bassMonoCoefficient, state.bassMonoLowState[0]);
+                    const float lowRight = dsp::onePoleLowpassSample (right, state.bassMonoCoefficient, state.bassMonoLowState[1]);
+                    const auto centred = dsp::bassMonoSample (left, right, lowLeft, lowRight, state.bassMonoAmount);
+                    left = centred.left;
+                    right = centred.right;
+                }
                 continue;
             }
             if (node.type == EffectType::ParametricEQ)
@@ -305,6 +337,10 @@ private:
         float eqMix = 1.0f;
         float thresholdDb = -18.0f, ratio = 3.0f, makeupGain = 1.0f, limiterCeiling = 0.8912509f;
         float expanderRangeDb = 24.0f;
+        float stereoWidth = 100.0f, targetStereoWidth = 100.0f;
+        float bassMonoCoefficient = 0.0f, targetBassMonoCoefficient = 0.0f;
+        float bassMonoAmount = 0.0f, targetBassMonoAmount = 0.0f;
+        std::array<float, 2> bassMonoLowState {};
         double phase = 0.0;
         std::array<std::array<float, 4>, 2> allpassInput {}, allpassOutput {};
     };
@@ -326,6 +362,18 @@ private:
             state.targetCrushMix = parameter (node, 2, 0.0f, 1.0f);
             state.targetCrushLevel = std::pow (10.0f, parameter (node, 3, -12.0f, 12.0f) / 20.0f);
             state.crushCounter = 0;
+            return;
+        }
+        if (node.type == EffectType::StereoWidener)
+        {
+            state.targetStereoWidth = parameter (node, 0, 0.0f, 200.0f);
+            return;
+        }
+        if (node.type == EffectType::BassMono)
+        {
+            const float cutoffHz = parameter (node, 0, 60.0f, 250.0f);
+            state.targetBassMonoCoefficient = dsp::onePoleLowpassCoefficient (cutoffHz, static_cast<float> (sampleRate));
+            state.targetBassMonoAmount = parameter (node, 1, 0.0f, 100.0f);
             return;
         }
         if (node.type == EffectType::ParametricEQ)
@@ -404,6 +452,8 @@ private:
             case EffectType::ParametricEQ: return 4;
             case EffectType::RingModulator: return 3;
             case EffectType::Bitcrusher: return 4;
+            case EffectType::StereoWidener: return 1;
+            case EffectType::BassMono: return 2;
             default: return 0;
         }
     }
