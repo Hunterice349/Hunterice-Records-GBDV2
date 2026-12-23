@@ -123,8 +123,7 @@ public:
         runtime = {};
         active = {};
         modulationWritePositions = {};
-        for (auto& node : modulationDelayBuffers)
-            for (auto& channel : node) channel.fill (0.0f);
+        modulationValidSamples = {};
         for (std::size_t i = 0; i < incoming.count; ++i)
         {
             const auto id = incoming.nodes[i].instanceId;
@@ -176,6 +175,7 @@ public:
                     right = processModulatorChannel (right, state, node.type, i, 1u, 1.57079632679f);
                 if (++modulationWritePositions[i] >= maxModulationDelaySamples)
                     modulationWritePositions[i] = 0;
+                modulationValidSamples[i] = std::min (modulationValidSamples[i] + 1, maxModulationDelaySamples);
                 state.phase += 6.28318530718 * static_cast<double> (state.rate) / sampleRate;
                 if (state.phase >= 6.28318530718) state.phase -= 6.28318530718;
                 if (! std::isfinite (left)) left = 0.0f;
@@ -311,13 +311,15 @@ private:
             while (readA < 0) readA += size;
             const int readB = (readA - 1 + size) % size;
             auto& line = modulationDelayBuffers[nodeIndex][channel];
-            const float delayed = dsp::linearInterpolate (line[static_cast<std::size_t> (readA)],
-                                                            line[static_cast<std::size_t> (readB)], fraction);
+            const float delayed = whole <= static_cast<int> (modulationValidSamples[nodeIndex])
+                ? dsp::linearInterpolate (line[static_cast<std::size_t> (readA)],
+                                          line[static_cast<std::size_t> (readB)], fraction)
+                : 0.0f;
             const float feedbackInput = type == EffectType::Flanger
                 ? dry + delayed * state.feedback : dry;
             line[modulationWritePositions[nodeIndex]] = std::clamp (
                 std::isfinite (feedbackInput) ? feedbackInput : 0.0f, -64.0f, 64.0f);
-            const float wet = type == EffectType::Vibrato ? delayed : delayed;
+            const float wet = delayed;
             const float output = dry + state.modMix * (wet - dry);
             return std::isfinite (output) ? std::clamp (output, -64.0f, 64.0f) : 0.0f;
         }
@@ -359,6 +361,7 @@ private:
     std::array<bool, maxChainNodes> active {};
     std::array<std::array<std::array<float, maxModulationDelaySamples>, 2>, maxChainNodes> modulationDelayBuffers {};
     std::array<std::size_t, maxChainNodes> modulationWritePositions {};
+    std::array<std::size_t, maxChainNodes> modulationValidSamples {};
     double sampleRate = 44100.0;
     float smoothing = 0.01f;
 };
