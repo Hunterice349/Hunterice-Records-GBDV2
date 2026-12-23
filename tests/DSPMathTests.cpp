@@ -41,6 +41,7 @@ void runEffectChainModelTests()
     check (chain.move (third, -1), "chain instance can move one position earlier");
     check (chain.get (1)->instanceId == third, "move preserves selected instance identity");
     check (! chain.move (third, 0), "invalid move direction is rejected");
+    check (chain.move (third, -1), "chain instance can move to first position");
     check (! chain.move (third, -1), "move beyond chain start is rejected");
     check (chain.setEnabled (second, false), "instance bypass state can be changed");
     check (! chain.setEnabled (999999u, false), "unknown instance cannot be changed");
