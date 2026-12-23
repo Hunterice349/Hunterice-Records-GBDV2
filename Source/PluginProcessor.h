@@ -6,6 +6,7 @@
 #include <array>
 #include <vector>
 #include "DSPMath.h"
+#include "EffectChainModel.h"
 
 class PlateReverbEngine
 {
@@ -198,6 +199,14 @@ public:
     void setLastEditorSize (int width, int height) noexcept;
     juce::Point<int> getLastEditorSize() const noexcept;
 
+    // Message/state-thread API only. The audio callback must never acquire this lock.
+    std::uint32_t addEffectToChain (gbdv::chain::EffectType type, std::uint8_t parameterCount, bool enabled = true);
+    bool removeEffectFromChain (std::uint32_t instanceId);
+    bool moveEffectInChain (std::uint32_t instanceId, int direction);
+    bool setEffectChainParameter (std::uint32_t instanceId, std::size_t parameterIndex, float normalizedValue);
+    bool setEffectChainEnabled (std::uint32_t instanceId, bool enabled);
+    gbdv::chain::EffectChainSnapshot getEffectChainSnapshot() const;
+
     juce::AudioProcessorValueTreeState parameters;
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
@@ -307,6 +316,8 @@ private:
     bool gateIsOpen = true;
     float expanderEnvelope = 0.0f, expanderGain = 1.0f;
     float compressorEnvelope = 0.0f, compressorGain = 1.0f;
+    mutable juce::CriticalSection effectChainLock;
+    gbdv::chain::EffectChainModel effectChain;
     std::atomic<int> lastEditorWidth { 760 }, lastEditorHeight { 560 };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HuntericeGPProcessor)
 };

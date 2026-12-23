@@ -1732,25 +1732,130 @@ void HuntericeGPProcessor::getStateInformation (juce::MemoryBlock& destData)
         const auto size = getLastEditorSize();
         settings->setAttribute ("width", size.x);
         settings->setAttribute ("height", size.y);
+
+        const auto chainSnapshot = getEffectChainSnapshot();
+        auto* chainXml = xml->createNewChildElement ("EFFECT_CHAIN_V1");
+        chainXml->setAttribute ("version", static_cast<int> (chainSnapshot.version));
+        chainXml->setAttribute ("nextId", static_cast<int> (chainSnapshot.nextInstanceId));
+        chainXml->setAttribute ("count", static_cast<int> (chainSnapshot.count));
+        for (std::size_t i = 0; i < chainSnapshot.count; ++i)
+        {
+            const auto& node = chainSnapshot.nodes[i];
+            auto* nodeXml = chainXml->createNewChildElement ("NODE");
+            nodeXml->setAttribute ("id", static_cast<int> (node.instanceId));
+            nodeXml->setAttribute ("type", static_cast<int> (node.type));
+            nodeXml->setAttribute ("enabled", node.enabled ? 1 : 0);
+            nodeXml->setAttribute ("parameterCount", static_cast<int> (node.parameterCount));
+            for (std::size_t p = 0; p < node.parameterCount; ++p)
+            {
+                auto* parameterXml = nodeXml->createNewChildElement ("PARAM");
+                parameterXml->setAttribute ("index", static_cast<int> (p));
+                parameterXml->setAttribute ("value", static_cast<double> (node.normalizedParameters[p]));
+            }
+        }
         copyXmlToBinary (*xml, destData);
     }
 }
 void HuntericeGPProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    // Hosts may restore an empty or invalid chunk after a failed/aborted state load.
-    // Reject it before asking JUCE to parse the binary XML payload.
     if (data == nullptr || sizeInBytes <= 0)
         return;
 
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
     {
         if (! xml->hasTagName (parameters.state.getType())) return;
+
         if (auto* settings = xml->getChildByName ("EDITOR_SETTINGS"))
         {
             setLastEditorSize (settings->getIntAttribute ("width", 760), settings->getIntAttribute ("height", 620));
             xml->removeChildElement (settings, true);
         }
+
+        gbdv::chain::EffectChainSnapshot chainSnapshot;
+        bool validChainSnapshot = false;
+        if (auto* chainXml = xml->getChildByName ("EFFECT_CHAIN_V1"))
+        {
+            validChainSnapshot = true;
+            chainSnapshot.version = static_cast<std::uint32_t> (chainXml->getIntAttribute ("version", 0));
+            chainSnapshot.nextInstanceId = static_cast<std::uint32_t> (chainXml->getIntAttribute ("nextId", 1));
+            const int declaredCount = chainXml->getIntAttribute ("count", 0);
+            if (declaredCount < 0 || declaredCount > static_cast<int> (gbdv::chain::maxChainNodes))
+                validChainSnapshot = false;
+
+            for (auto* nodeXml = chainXml->getFirstChildElement(); nodeXml != nullptr; nodeXml = nodeXml->getNextElement())
+            {
+                if (! nodeXml->hasTagName ("NODE") || chainSnapshot.count >= gbdv::chain::maxChainNodes)
+                    continue;
+                auto& node = chainSnapshot.nodes[chainSnapshot.count];
+                const int id = nodeXml->getIntAttribute ("id", 0);
+                const int type = nodeXml->getIntAttribute ("type", 0);
+                const int parameterCount = nodeXml->getIntAttribute ("parameterCount", 0);
+                if (id <= 0 || type <= 0 || type > 255 || parameterCount < 0
+                    || parameterCount > static_cast<int> (gbdv::chain::maxParametersPerNode))
+                {
+                    validChainSnapshot = false;
+                    continue;
+                }
+                node.instanceId = static_cast<std::uint32_t> (id);
+                node.type = static_cast<gbdv::chain::EffectType> (type);
+                node.enabled = nodeXml->getIntAttribute ("enabled", 1) != 0;
+                node.parameterCount = static_cast<std::uint8_t> (parameterCount);
+                for (auto* parameterXml = nodeXml->getFirstChildElement(); parameterXml != nullptr; parameterXml = parameterXml->getNextElement())
+                {
+                    if (! parameterXml->hasTagName ("PARAM")) continue;
+                    const int index = parameterXml->getIntAttribute ("index", -1);
+                    const double value = parameterXml->getDoubleAttribute ("value", 0.5);
+                    if (index < 0 || index >= parameterCount || ! std::isfinite (value))
+                    {
+                        validChainSnapshot = false;
+                        continue;
+                    }
+                    node.normalizedParameters[static_cast<std::size_t> (index)] = static_cast<float> (value);
+                }
+                ++chainSnapshot.count;
+            }
+            if (chainSnapshot.count != declaredCount)
+                validChainSnapshot = false;
+            xml->removeChildElement (chainXml, true);
+        }
+
+        {
+            const juce::ScopedLock lock (effectChainLock);
+            if (! validChainSnapshot || ! effectChain.restore (chainSnapshot))
+                effectChain.clear();
+        }
         parameters.replaceState (juce::ValueTree::fromXml (*xml));
     }
+}
+
+std::uint32_t HuntericeGPProcessor::addEffectToChain (gbdv::chain::EffectType type, std::uint8_t parameterCount, bool enabled)
+{
+    const juce::ScopedLock lock (effectChainLock);
+    return effectChain.add (type, parameterCount, enabled);
+}
+bool HuntericeGPProcessor::removeEffectFromChain (std::uint32_t instanceId)
+{
+    const juce::ScopedLock lock (effectChainLock);
+    return effectChain.remove (instanceId);
+}
+bool HuntericeGPProcessor::moveEffectInChain (std::uint32_t instanceId, int direction)
+{
+    const juce::ScopedLock lock (effectChainLock);
+    return effectChain.move (instanceId, direction);
+}
+bool HuntericeGPProcessor::setEffectChainParameter (std::uint32_t instanceId, std::size_t parameterIndex, float normalizedValue)
+{
+    const juce::ScopedLock lock (effectChainLock);
+    return effectChain.setParameter (instanceId, parameterIndex, normalizedValue);
+}
+bool HuntericeGPProcessor::setEffectChainEnabled (std::uint32_t instanceId, bool enabled)
+{
+    const juce::ScopedLock lock (effectChainLock);
+    return effectChain.setEnabled (instanceId, enabled);
+}
+gbdv::chain::EffectChainSnapshot HuntericeGPProcessor::getEffectChainSnapshot() const
+{
+    const juce::ScopedLock lock (effectChainLock);
+    return effectChain.snapshot();
 }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new HuntericeGPProcessor(); }

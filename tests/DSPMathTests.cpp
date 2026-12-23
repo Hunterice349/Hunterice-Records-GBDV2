@@ -1,4 +1,5 @@
 #include "DSPMath.h"
+#include "EffectChainModel.h"
 #include <cmath>
 #include <iostream>
 #include <limits>
@@ -13,6 +14,62 @@ void check (bool condition, const char* message)
 void near (float actual, float expected, float tolerance, const char* message)
 {
     check (std::abs (actual - expected) <= tolerance, message);
+}
+}
+
+
+namespace
+{
+void runEffectChainModelTests()
+{
+    using namespace gbdv::chain;
+    EffectChainModel chain;
+    const auto first = chain.add (EffectType::Fuzz, 5);
+    const auto second = chain.add (EffectType::Fuzz, 5);
+    const auto third = chain.add (EffectType::Delay, 4);
+    check (first != 0 && second != 0 && third != 0, "chain assigns nonzero instance IDs");
+    check (first != second, "repeated effect types receive independent IDs");
+    check (chain.size() == 3, "chain stores multiple effect instances");
+    check (chain.setParameter (first, 0, 0.2f), "first instance parameter can be set");
+    check (chain.setParameter (second, 0, 0.8f), "second instance parameter can be set independently");
+    check (chain.get (0)->normalizedParameters[0] == 0.2f, "first instance retains its own parameter value");
+    check (chain.get (1)->normalizedParameters[0] == 0.8f, "second instance retains its own parameter value");
+    check (! chain.setParameter (first, 0, std::numeric_limits<float>::quiet_NaN()), "non-finite parameter values are rejected");
+    check (chain.setParameter (first, 1, 4.0f), "finite out-of-range parameter is accepted and clamped");
+    check (chain.get (0)->normalizedParameters[1] == 1.0f, "normalized parameter is clamped to one");
+    check (! chain.setParameter (first, 5, 0.5f), "parameter index outside node schema is rejected");
+    check (chain.move (third, -1), "chain instance can move one position earlier");
+    check (chain.get (1)->instanceId == third, "move preserves selected instance identity");
+    check (! chain.move (third, 0), "invalid move direction is rejected");
+    check (! chain.move (third, -1), "move beyond chain start is rejected");
+    check (chain.setEnabled (second, false), "instance bypass state can be changed");
+    check (! chain.setEnabled (999999u, false), "unknown instance cannot be changed");
+    check (chain.remove (first), "selected instance can be removed by unique ID");
+    check (chain.find (first) == nullptr && chain.find (second) != nullptr, "removal does not remove a repeated sibling");
+
+    const auto saved = chain.snapshot();
+    EffectChainModel restored;
+    check (restored.restore (saved), "valid versioned chain snapshot restores");
+    check (restored.size() == chain.size(), "restored chain has same number of nodes");
+    check (restored.get (0)->instanceId == chain.get (0)->instanceId, "restored order and IDs are preserved");
+    check (! restored.get (1)->enabled, "restored per-instance bypass state is preserved");
+    check (restored.get (1)->normalizedParameters[0] == 0.8f, "restored independent parameters are preserved");
+
+    auto bad = saved;
+    bad.nodes[1].instanceId = bad.nodes[0].instanceId;
+    check (! restored.restore (bad), "duplicate instance IDs are rejected");
+    check (restored.size() == chain.size(), "failed restore leaves previous state intact");
+    auto unsupported = saved;
+    unsupported.version = chainStateVersion + 1;
+    check (! restored.restore (unsupported), "unsupported state version is rejected");
+
+    EffectChainModel bounded;
+    for (std::size_t i = 0; i < maxChainNodes; ++i)
+        check (bounded.add (EffectType::Chorus, 12) != 0, "chain accepts nodes up to fixed capacity");
+    check (bounded.size() == maxChainNodes, "chain capacity is fixed and bounded");
+    check (bounded.add (EffectType::Chorus, 1) == 0, "chain rejects nodes beyond fixed capacity");
+    check (bounded.add (static_cast<EffectType> (250), 1) == 0, "unknown effect type is rejected");
+    check (bounded.add (EffectType::Chorus, 13) == 0, "parameter schema beyond 12 is rejected");
 }
 }
 
