@@ -17,6 +17,9 @@ jobs:
       - name: Check legacy APVTS parameter IDs
         run: python tools/check_apvts_ids.py
 
+      - name: Check compact editor component lifecycle
+        run: python tools/check_compact_editor_lifecycle.py
+
       - name: Configure
         run: cmake -S . -B build -A x64
 

@@ -463,6 +463,9 @@ HuntericeGPEditor::HuntericeGPEditor (HuntericeGPProcessor& p)
             child->setVisible (false);
     compactScreen->setVisible (true);
     uiModeButton.setButtonText ("LEGACY UI");
+    // setSize() can trigger resized() before compactScreen is constructed.
+    // Run layout again now that every child component exists.
+    resized();
 }
 
 void HuntericeGPEditor::paint (juce::Graphics& g)
@@ -766,6 +769,7 @@ void HuntericeGPEditor::resized()
         rotarySliders[i]->setBounds (s (x), s (4828), s (165), s (45));
     }
     uiModeButton.setBounds (s (570), s (18), s (160), s (32));
-    compactScreen->setBounds (s (24), s (68), s (712), s (1008));
+    if (compactScreen != nullptr)
+        compactScreen->setBounds (s (24), s (68), s (712), s (1008));
     processor.setLastEditorSize (getWidth(), getHeight());
 }

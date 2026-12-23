@@ -1,6 +1,6 @@
 # GBDV 2 — Product and Interface Architecture
 
-Status: consolidated design baseline for the next implementation milestones. The compact screen-driven UI, dynamic chain engine, independent chain instances and preset browser are not yet implemented. The current editor remains the legacy parameter-heavy interface. The UI migration must be staged and retain a tested legacy fallback.
+Status: consolidated design baseline. A first compact screen-driven editor scaffold is implemented and CI-verified in build #214, with 27 existing DSP parameter pages and twelve APVTS-linked controls; the legacy interface remains available as a fallback. The dynamic chain engine, independent chain instances, functional PRESET / EFFECT / CHAIN encoders, preset browser and production-artwork integration are not yet implemented. The UI migration must remain staged and retain the legacy fallback.
 
 ## Product direction
 
