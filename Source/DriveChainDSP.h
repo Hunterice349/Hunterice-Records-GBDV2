@@ -80,7 +80,7 @@ private:
 
 class EffectChainDSP
 {
-    static constexpr std::size_t maxModulationDelaySamples = 4096;
+    static constexpr std::size_t maxModulationDelaySamples = 8192;
 public:
     void prepare (double rate) noexcept
     {
