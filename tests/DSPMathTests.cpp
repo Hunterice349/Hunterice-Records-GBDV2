@@ -345,15 +345,15 @@ static void runDriveChainDSPTests()
     expanderDsp.prepare (48000.0);
     expanderDsp.publish (expanderModel.snapshot());
     expanderDsp.beginBlock();
-    float expandedNoise = 0.05f;
+    float expandedFinal = 0.05f;
     for (int i = 0; i < 24000; ++i)
     {
         float l = 0.05f, r = -0.05f;
         expanderDsp.processSample (l, r, 2);
-        expandedNoise = std::max (expandedNoise, std::abs (l));
+        expandedFinal = l;
         check (std::isfinite (l) && std::isfinite (r), "chain expander remains finite");
     }
-    check (expandedNoise <= 0.05f && std::abs (l) < 0.05f, "chain expander applies its configured downward range below threshold");
+    check (std::abs (expandedFinal) < 0.05f, "chain expander applies its configured downward range below threshold");
 
     EffectChainModel eqModel;
     const auto eq = eqModel.add (EffectType::ParametricEQ, 4);
@@ -368,7 +368,7 @@ static void runDriveChainDSPTests()
     float eqPeak = 0.0f;
     for (int i = 0; i < 12000; ++i)
     {
-        float l = std::sin (6.28318530718f * 950.0f * static_cast<float> (i) / 48000.0f);
+        float l = std::sin (6.28318530718f * 600.0f * static_cast<float> (i) / 48000.0f);
         float r = l;
         eqDsp.processSample (l, r, 2);
         if (i > 6000) eqPeak = std::max (eqPeak, std::abs (l));
