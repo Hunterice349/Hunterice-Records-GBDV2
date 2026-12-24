@@ -258,7 +258,7 @@ public:
                 state.delayToneCoefficient += smoothing * (state.targetDelayToneCoefficient - state.delayToneCoefficient);
                 state.delayMix += smoothing * (state.targetDelayMix - state.delayMix);
                 const auto base = static_cast<std::size_t> (state.delaySlot) * 2 * maxDelaySamples;
-                const auto delaySamples = std::clamp (state.delayTimeSamples, 1.0f,
+                const auto delaySamples = std::clamp (state.delayTimeSamples, 0.001f * static_cast<float> (sampleRate),
                     static_cast<float> (std::min (maxDelaySamples - 2,
                         static_cast<std::size_t> (sampleRate) - 2)));
                 const auto whole = static_cast<std::size_t> (delaySamples);
@@ -475,7 +475,7 @@ private:
     {
         if (node.type == EffectType::Delay)
         {
-            state.targetDelayTimeSamples = parameter (node, 0, 1.0f, static_cast<float> (sampleRate));
+            state.targetDelayTimeSamples = parameter (node, 0, 0.001f * static_cast<float> (sampleRate), static_cast<float> (sampleRate));
             state.targetDelayFeedback = parameter (node, 1, 0.0f, 0.92f);
             const float cutoffHz = parameter (node, 2, 800.0f, 16000.0f);
             state.targetDelayToneCoefficient = 1.0f - std::exp (-6.28318530718f * cutoffHz / static_cast<float> (sampleRate));
