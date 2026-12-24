@@ -475,7 +475,7 @@ private:
     {
         if (node.type == EffectType::Delay)
         {
-            state.targetDelayTimeSamples = parameter (node, 0, 0.001f * static_cast<float> (sampleRate), static_cast<float> (sampleRate));
+            state.targetDelayTimeSamples = parameter (node, 0, 1.0f, 1000.0f) * 0.001f * static_cast<float> (sampleRate);
             state.targetDelayFeedback = parameter (node, 1, 0.0f, 0.92f);
             const float cutoffHz = std::min (parameter (node, 2, 800.0f, 16000.0f), 0.45f * static_cast<float> (sampleRate));
             state.targetDelayToneCoefficient = 1.0f - std::exp (-6.28318530718f * cutoffHz / static_cast<float> (sampleRate));
