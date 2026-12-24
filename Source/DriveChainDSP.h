@@ -81,6 +81,9 @@ private:
 class EffectChainDSP
 {
     static constexpr std::size_t maxModulationDelaySamples = 8192;
+    static constexpr std::size_t maxDelayInstances = 8;
+    static constexpr std::size_t maxDelaySamples = 192000;
+    static constexpr std::uint8_t noDelaySlot = 0xffu;
 public:
     // Maximum excursion of the delay line, including modulation depth.
     static constexpr float maximumModulationDelayMs (EffectType type) noexcept
@@ -96,6 +99,9 @@ public:
         smoothing = static_cast<float> (1.0 - std::exp (-1.0 / (sampleRate * 0.02)));
         // Allocate the fixed delay pool during preparation, never in processSample().
         modulationDelayBuffers.reset (new (std::nothrow) float[maxChainNodes * 2 * maxModulationDelaySamples] {});
+        // Eight independent one-second stereo delay lines at the maximum supported
+        // sample rate. The pool is fixed and allocated only during prepare().
+        delayBuffers.reset (new (std::nothrow) float[maxDelayInstances * 2 * maxDelaySamples] {});
         reset();
     }
 
@@ -108,6 +114,8 @@ public:
         modulationValidSamples = {};
         if (modulationDelayBuffers)
             std::fill_n (modulationDelayBuffers.get(), maxChainNodes * 2 * maxModulationDelaySamples, 0.0f);
+        if (delayBuffers)
+            std::fill_n (delayBuffers.get(), maxDelayInstances * 2 * maxDelaySamples, 0.0f);
     }
 
     void publish (const EffectChainSnapshot& snapshot) noexcept { mailbox.publish (snapshot); }
@@ -164,6 +172,29 @@ public:
             }
         }
         current = incoming;
+        std::array<bool, maxDelayInstances> usedDelaySlots {};
+        for (std::size_t i = 0; i < current.count; ++i)
+        {
+            if (current.nodes[i].type != EffectType::Delay) continue;
+            auto& delayState = runtime[i];
+            if (delayState.delaySlot < maxDelayInstances && ! usedDelaySlots[delayState.delaySlot])
+            {
+                usedDelaySlots[delayState.delaySlot] = true;
+                continue;
+            }
+            delayState.delaySlot = noDelaySlot;
+            for (std::size_t slot = 0; slot < maxDelayInstances; ++slot)
+                if (! usedDelaySlots[slot])
+                {
+                    delayState.delaySlot = static_cast<std::uint8_t> (slot);
+                    usedDelaySlots[slot] = true;
+                    if (delayBuffers)
+                        std::fill_n (delayBuffers.get() + slot * 2 * maxDelaySamples, 2 * maxDelaySamples, 0.0f);
+                    delayState.delayWritePosition = 0;
+                    delayState.delayToneState = {};
+                    break;
+                }
+        }
         for (std::size_t i = 0; i < current.count; ++i)
         {
             updateTargets (current.nodes[i], runtime[i]);
@@ -195,6 +226,13 @@ public:
                 runtime[i].autoPanStereo = runtime[i].targetAutoPanStereo;
                 runtime[i].modMix = runtime[i].targetModMix;
             }
+            if (newlyCreated[i] && current.nodes[i].type == EffectType::Delay)
+            {
+                runtime[i].delayTimeSamples = runtime[i].targetDelayTimeSamples;
+                runtime[i].delayFeedback = runtime[i].targetDelayFeedback;
+                runtime[i].delayToneCoefficient = runtime[i].targetDelayToneCoefficient;
+                runtime[i].delayMix = runtime[i].targetDelayMix;
+            }
         }
     }
 
@@ -212,6 +250,45 @@ public:
             if (required == 0 || node.parameterCount < required) continue;
 
             auto& state = runtime[i];
+            if (node.type == EffectType::Delay)
+            {
+                if (! delayBuffers || state.delaySlot >= maxDelayInstances) continue;
+                state.delayTimeSamples += smoothing * (state.targetDelayTimeSamples - state.delayTimeSamples);
+                state.delayFeedback += smoothing * (state.targetDelayFeedback - state.delayFeedback);
+                state.delayToneCoefficient += smoothing * (state.targetDelayToneCoefficient - state.delayToneCoefficient);
+                state.delayMix += smoothing * (state.targetDelayMix - state.delayMix);
+                const auto base = static_cast<std::size_t> (state.delaySlot) * 2 * maxDelaySamples;
+                const auto delaySamples = std::clamp (state.delayTimeSamples, 1.0f,
+                    static_cast<float> (std::min (maxDelaySamples - 2,
+                        static_cast<std::size_t> (sampleRate) - 2)));
+                const auto whole = static_cast<std::size_t> (delaySamples);
+                const float fraction = delaySamples - static_cast<float> (whole);
+                const auto readA = (state.delayWritePosition + maxDelaySamples - whole) % maxDelaySamples;
+                const auto readB = (readA + maxDelaySamples - 1) % maxDelaySamples;
+                const float dryL = std::isfinite (left) ? std::clamp (left, -64.0f, 64.0f) : 0.0f;
+                const float dryR = channelCount > 1 && std::isfinite (right)
+                    ? std::clamp (right, -64.0f, 64.0f) : 0.0f;
+                float wetL = delayBuffers[base + readA] + fraction
+                    * (delayBuffers[base + readB] - delayBuffers[base + readA]);
+                float wetR = delayBuffers[base + maxDelaySamples + readA] + fraction
+                    * (delayBuffers[base + maxDelaySamples + readB] - delayBuffers[base + maxDelaySamples + readA]);
+                state.delayToneState[0] += state.delayToneCoefficient * (wetL - state.delayToneState[0]);
+                state.delayToneState[1] += state.delayToneCoefficient * (wetR - state.delayToneState[1]);
+                wetL = state.delayToneState[0];
+                wetR = state.delayToneState[1];
+                delayBuffers[base + state.delayWritePosition] = std::clamp (dryL + wetL * state.delayFeedback, -64.0f, 64.0f);
+                if (channelCount > 1)
+                    delayBuffers[base + maxDelaySamples + state.delayWritePosition] =
+                        std::clamp (dryR + wetR * state.delayFeedback, -64.0f, 64.0f);
+                else
+                    delayBuffers[base + maxDelaySamples + state.delayWritePosition] = 0.0f;
+                if (++state.delayWritePosition >= maxDelaySamples) state.delayWritePosition = 0;
+                left = dryL + state.delayMix * (wetL - dryL);
+                if (channelCount > 1) right = dryR + state.delayMix * (wetR - dryR);
+                if (! std::isfinite (left)) left = 0.0f;
+                if (! std::isfinite (right)) right = 0.0f;
+                continue;
+            }
             if (node.type == EffectType::RingModulator)
             {
                 state.rate += smoothing * (state.targetRate - state.rate);
@@ -359,6 +436,13 @@ private:
     struct Runtime
     {
         std::uint32_t instanceId = 0;
+        std::uint8_t delaySlot = noDelaySlot;
+        std::size_t delayWritePosition = 0;
+        std::array<float, 2> delayToneState {};
+        float delayTimeSamples = 4800.0f, targetDelayTimeSamples = 4800.0f;
+        float delayFeedback = 0.35f, targetDelayFeedback = 0.35f;
+        float delayToneCoefficient = 0.25f, targetDelayToneCoefficient = 0.25f;
+        float delayMix = 0.35f, targetDelayMix = 0.35f;
         float driveGain = 1.0f, toneCoefficient = 0.5f, mix = 0.0f, level = 1.0f;
         float shape = 0.5f, bias = 0.5f, warmth = 0.5f;
         float targetDriveGain = 1.0f, targetToneCoefficient = 0.5f, targetMix = 0.0f, targetLevel = 1.0f;
@@ -389,6 +473,15 @@ private:
 
     void updateTargets (const EffectNode& node, Runtime& state) const noexcept
     {
+        if (node.type == EffectType::Delay)
+        {
+            state.targetDelayTimeSamples = parameter (node, 0, 1.0f, static_cast<float> (sampleRate));
+            state.targetDelayFeedback = parameter (node, 1, 0.0f, 0.92f);
+            const float cutoffHz = parameter (node, 2, 800.0f, 16000.0f);
+            state.targetDelayToneCoefficient = 1.0f - std::exp (-6.28318530718f * cutoffHz / static_cast<float> (sampleRate));
+            state.targetDelayMix = parameter (node, 3, 0.0f, 1.0f);
+            return;
+        }
         if (node.type == EffectType::RingModulator)
         {
             state.targetRate = parameter (node, 0, 20.0f, 2000.0f);
@@ -505,6 +598,7 @@ private:
             case EffectType::StereoWidener: return 1;
             case EffectType::BassMono: return 2;
             case EffectType::AutoPan: return 4;
+            case EffectType::Delay: return 4;
             default: return 0;
         }
     }
@@ -653,6 +747,7 @@ private:
     std::array<Runtime, maxChainNodes> runtime {};
     std::array<bool, maxChainNodes> active {};
     std::unique_ptr<float[]> modulationDelayBuffers;
+    std::unique_ptr<float[]> delayBuffers;
     std::array<std::size_t, maxChainNodes> modulationWritePositions {};
     std::array<std::size_t, maxChainNodes> modulationValidSamples {};
     double sampleRate = 44100.0;
