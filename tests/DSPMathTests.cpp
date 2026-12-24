@@ -435,6 +435,64 @@ static void runDriveChainDSPTests()
     }
     check (autoPanDifference > 0.3f, "chain auto pan moves signal across stereo field");
 
+    // Stereo Delay uses a bounded preallocated pool and independent per-instance state.
+    EffectChainModel delayModel;
+    const auto delayId = delayModel.add (EffectType::Delay, 4);
+    delayModel.setParameter (delayId, 0, (100.0f - 1.0f) / 7999.0f); // 100 ms at 8 kHz
+    delayModel.setParameter (delayId, 1, 0.5f); // 0.46 feedback
+    delayModel.setParameter (delayId, 2, 1.0f); // maximum tone cutoff
+    delayModel.setParameter (delayId, 3, 1.0f); // fully wet
+    EffectChainDSP delayDsp;
+    delayDsp.prepare (8000.0);
+    delayDsp.publish (delayModel.snapshot());
+    delayDsp.beginBlock();
+    float firstEchoL = 0.0f, firstEchoR = 0.0f, secondEchoL = 0.0f;
+    for (int i = 0; i <= 1600; ++i)
+    {
+        float delayL = i == 0 ? 1.0f : 0.0f;
+        float delayR = 0.0f;
+        delayDsp.processSample (delayL, delayR, 2);
+        if (i == 800) { firstEchoL = delayL; firstEchoR = delayR; }
+        if (i == 1600) secondEchoL = delayL;
+        check (std::isfinite (delayL) && std::isfinite (delayR), "chain delay remains finite");
+    }
+    check (firstEchoL > 0.95f, "chain delay produces the first echo at the requested time");
+    near (firstEchoR, 0.0f, 1.0e-6f, "chain delay keeps stereo channels independent");
+    check (secondEchoL > 0.35f && secondEchoL < 0.60f,
+           "chain delay feedback produces a controlled second echo");
+
+    EffectChainModel dryDelayModel;
+    const auto dryDelayId = dryDelayModel.add (EffectType::Delay, 4);
+    dryDelayModel.setParameter (dryDelayId, 3, 0.0f); // zero wet mix
+    EffectChainDSP dryDelayDsp;
+    dryDelayDsp.prepare (48000.0);
+    dryDelayDsp.publish (dryDelayModel.snapshot());
+    dryDelayDsp.beginBlock();
+    float dryDelayL = 0.375f, dryDelayR = -0.25f;
+    dryDelayDsp.processSample (dryDelayL, dryDelayR, 2);
+    near (dryDelayL, 0.375f, 1.0e-7f, "chain delay zero mix preserves left dry signal");
+    near (dryDelayR, -0.25f, 1.0e-7f, "chain delay zero mix preserves right dry signal");
+
+    EffectChainModel monoDelayModel;
+    const auto monoDelayId = monoDelayModel.add (EffectType::Delay, 4);
+    monoDelayModel.setParameter (monoDelayId, 0, (20.0f - 1.0f) / 47999.0f);
+    monoDelayModel.setParameter (monoDelayId, 2, 1.0f);
+    monoDelayModel.setParameter (monoDelayId, 3, 1.0f);
+    EffectChainDSP monoDelayDsp;
+    monoDelayDsp.prepare (48000.0);
+    monoDelayDsp.publish (monoDelayModel.snapshot());
+    monoDelayDsp.beginBlock();
+    float monoEcho = 0.0f;
+    for (int i = 0; i <= 960; ++i)
+    {
+        float sample = i == 0 ? 0.75f : 0.0f;
+        float unusedRight = 0.0f;
+        monoDelayDsp.processSample (sample, unusedRight, 1);
+        if (i == 960) monoEcho = sample;
+        check (std::isfinite (sample), "chain mono delay remains finite");
+    }
+    check (monoEcho > 0.70f, "chain mono delay returns an echo at the configured time");
+
     // Dynamics modules now run as real nodes in the same ordered chain.
     EffectChainModel compressorModel;
     const auto compressor = compressorModel.add (EffectType::Compressor, 5);
