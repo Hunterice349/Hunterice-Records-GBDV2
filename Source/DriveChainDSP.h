@@ -82,7 +82,6 @@ class EffectChainDSP
 {
     static constexpr std::size_t maxModulationDelaySamples = 8192;
     static constexpr std::size_t maxDelayInstances = 8;
-    static constexpr std::size_t maxDelaySamples = 192000;
     static constexpr std::uint8_t noDelaySlot = 0xffu;
 public:
     // Maximum excursion of the delay line, including modulation depth.
@@ -99,9 +98,10 @@ public:
         smoothing = static_cast<float> (1.0 - std::exp (-1.0 / (sampleRate * 0.02)));
         // Allocate the fixed delay pool during preparation, never in processSample().
         modulationDelayBuffers.reset (new (std::nothrow) float[maxChainNodes * 2 * maxModulationDelaySamples] {});
-        // Eight independent one-second stereo delay lines at the maximum supported
-        // sample rate. The pool is fixed and allocated only during prepare().
-        delayBuffers.reset (new (std::nothrow) float[maxDelayInstances * 2 * maxDelaySamples] {});
+        // Eight independent one-second stereo delay lines, sized to the active
+        // sample rate instead of reserving 192 kHz capacity in every DAW instance.
+        delayBufferSamples = static_cast<std::size_t> (sampleRate) + 2;
+        delayBuffers.reset (new (std::nothrow) float[maxDelayInstances * 2 * delayBufferSamples] {});
         reset();
     }
 
@@ -115,7 +115,7 @@ public:
         if (modulationDelayBuffers)
             std::fill_n (modulationDelayBuffers.get(), maxChainNodes * 2 * maxModulationDelaySamples, 0.0f);
         if (delayBuffers)
-            std::fill_n (delayBuffers.get(), maxDelayInstances * 2 * maxDelaySamples, 0.0f);
+            std::fill_n (delayBuffers.get(), maxDelayInstances * 2 * delayBufferSamples, 0.0f);
     }
 
     void publish (const EffectChainSnapshot& snapshot) noexcept { mailbox.publish (snapshot); }
@@ -189,7 +189,7 @@ public:
                     delayState.delaySlot = static_cast<std::uint8_t> (slot);
                     usedDelaySlots[slot] = true;
                     if (delayBuffers)
-                        std::fill_n (delayBuffers.get() + slot * 2 * maxDelaySamples, 2 * maxDelaySamples, 0.0f);
+                        std::fill_n (delayBuffers.get() + slot * 2 * delayBufferSamples, 2 * delayBufferSamples, 0.0f);
                     delayState.delayWritePosition = 0;
                     delayState.delayToneState = {};
                     break;
@@ -257,32 +257,32 @@ public:
                 state.delayFeedback += smoothing * (state.targetDelayFeedback - state.delayFeedback);
                 state.delayToneCoefficient += smoothing * (state.targetDelayToneCoefficient - state.delayToneCoefficient);
                 state.delayMix += smoothing * (state.targetDelayMix - state.delayMix);
-                const auto base = static_cast<std::size_t> (state.delaySlot) * 2 * maxDelaySamples;
+                const auto base = static_cast<std::size_t> (state.delaySlot) * 2 * delayBufferSamples;
                 const auto delaySamples = std::clamp (state.delayTimeSamples, 0.001f * static_cast<float> (sampleRate),
-                    static_cast<float> (std::min (maxDelaySamples - 2,
+                    static_cast<float> (std::min (delayBufferSamples - 2,
                         static_cast<std::size_t> (sampleRate) - 2)));
                 const auto whole = static_cast<std::size_t> (delaySamples);
                 const float fraction = delaySamples - static_cast<float> (whole);
-                const auto readA = (state.delayWritePosition + maxDelaySamples - whole) % maxDelaySamples;
-                const auto readB = (readA + maxDelaySamples - 1) % maxDelaySamples;
+                const auto readA = (state.delayWritePosition + delayBufferSamples - whole) % delayBufferSamples;
+                const auto readB = (readA + delayBufferSamples - 1) % delayBufferSamples;
                 const float dryL = std::isfinite (left) ? std::clamp (left, -64.0f, 64.0f) : 0.0f;
                 const float dryR = channelCount > 1 && std::isfinite (right)
                     ? std::clamp (right, -64.0f, 64.0f) : 0.0f;
                 float wetL = delayBuffers[base + readA] + fraction
                     * (delayBuffers[base + readB] - delayBuffers[base + readA]);
-                float wetR = delayBuffers[base + maxDelaySamples + readA] + fraction
-                    * (delayBuffers[base + maxDelaySamples + readB] - delayBuffers[base + maxDelaySamples + readA]);
+                float wetR = delayBuffers[base + delayBufferSamples + readA] + fraction
+                    * (delayBuffers[base + delayBufferSamples + readB] - delayBuffers[base + delayBufferSamples + readA]);
                 state.delayToneState[0] += state.delayToneCoefficient * (wetL - state.delayToneState[0]);
                 state.delayToneState[1] += state.delayToneCoefficient * (wetR - state.delayToneState[1]);
                 wetL = state.delayToneState[0];
                 wetR = state.delayToneState[1];
                 delayBuffers[base + state.delayWritePosition] = std::clamp (dryL + wetL * state.delayFeedback, -64.0f, 64.0f);
                 if (channelCount > 1)
-                    delayBuffers[base + maxDelaySamples + state.delayWritePosition] =
+                    delayBuffers[base + delayBufferSamples + state.delayWritePosition] =
                         std::clamp (dryR + wetR * state.delayFeedback, -64.0f, 64.0f);
                 else
-                    delayBuffers[base + maxDelaySamples + state.delayWritePosition] = 0.0f;
-                if (++state.delayWritePosition >= maxDelaySamples) state.delayWritePosition = 0;
+                    delayBuffers[base + delayBufferSamples + state.delayWritePosition] = 0.0f;
+                if (++state.delayWritePosition >= delayBufferSamples) state.delayWritePosition = 0;
                 left = dryL + state.delayMix * (wetL - dryL);
                 if (channelCount > 1) right = dryR + state.delayMix * (wetR - dryR);
                 if (! std::isfinite (left)) left = 0.0f;
@@ -748,6 +748,7 @@ private:
     std::array<bool, maxChainNodes> active {};
     std::unique_ptr<float[]> modulationDelayBuffers;
     std::unique_ptr<float[]> delayBuffers;
+    std::size_t delayBufferSamples = 48002;
     std::array<std::size_t, maxChainNodes> modulationWritePositions {};
     std::array<std::size_t, maxChainNodes> modulationValidSamples {};
     double sampleRate = 44100.0;
