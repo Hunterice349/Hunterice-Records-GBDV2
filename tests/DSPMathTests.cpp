@@ -438,7 +438,7 @@ static void runDriveChainDSPTests()
     // Stereo Delay uses a bounded preallocated pool and independent per-instance state.
     EffectChainModel delayModel;
     const auto delayId = delayModel.add (EffectType::Delay, 4);
-    delayModel.setParameter (delayId, 0, (100.0f - 1.0f) / 7999.0f); // 100 ms at 8 kHz
+    delayModel.setParameter (delayId, 0, (800.0f - 1.0f) / 7999.0f); // 100 ms at 8 kHz
     delayModel.setParameter (delayId, 1, 0.5f); // 0.46 feedback
     delayModel.setParameter (delayId, 2, 1.0f); // maximum tone cutoff
     delayModel.setParameter (delayId, 3, 1.0f); // fully wet
@@ -475,7 +475,7 @@ static void runDriveChainDSPTests()
 
     EffectChainModel monoDelayModel;
     const auto monoDelayId = monoDelayModel.add (EffectType::Delay, 4);
-    monoDelayModel.setParameter (monoDelayId, 0, (20.0f - 1.0f) / 47999.0f);
+    monoDelayModel.setParameter (monoDelayId, 0, (960.0f - 1.0f) / 47999.0f);
     monoDelayModel.setParameter (monoDelayId, 2, 1.0f);
     monoDelayModel.setParameter (monoDelayId, 3, 1.0f);
     EffectChainDSP monoDelayDsp;
