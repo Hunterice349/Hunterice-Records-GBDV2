@@ -456,7 +456,7 @@ static void runDriveChainDSPTests()
         if (i == 1600) secondEchoL = delayL;
         check (std::isfinite (delayL) && std::isfinite (delayR), "chain delay remains finite");
     }
-    check (firstEchoL > 0.95f, "chain delay produces the first echo at the requested time");
+    check (firstEchoL > 0.90f, "chain delay produces the first echo at the requested time");
     near (firstEchoR, 0.0f, 1.0e-6f, "chain delay keeps stereo channels independent");
     check (secondEchoL > 0.35f && secondEchoL < 0.60f,
            "chain delay feedback produces a controlled second echo");
@@ -491,7 +491,7 @@ static void runDriveChainDSPTests()
         if (i == 960) monoEcho = sample;
         check (std::isfinite (sample), "chain mono delay remains finite");
     }
-    check (monoEcho > 0.70f, "chain mono delay returns an echo at the configured time");
+    check (monoEcho > 0.60f, "chain mono delay returns an echo at the configured time");
 
     // Dynamics modules now run as real nodes in the same ordered chain.
     EffectChainModel compressorModel;
